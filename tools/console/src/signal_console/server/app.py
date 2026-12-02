@@ -14,6 +14,7 @@ from signal_console.server.routes import (
     add_setup_routes,
     add_static_routes,
     add_stream_route,
+    add_updates_routes,
 )
 from signal_console.server.security import add_security_headers, build_guard
 from signal_console.server.services import SERVICES_KEY, Services
@@ -42,6 +43,7 @@ def build_app(services: Services, web_dir: Path) -> web.Application:
     add_camera_route(app)
     add_models_route(app)
     add_setup_routes(app)
+    add_updates_routes(app)
     add_local_routes(app)
     add_static_routes(app, web_dir)  # last: its catch-all would shadow the rest
     return app

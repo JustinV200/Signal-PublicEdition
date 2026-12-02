@@ -5,9 +5,9 @@
 // and opens System, where the row has the fix. A failing check goes before
 // one that only needs a look. Nothing shows while every check is ok or none
 // was read; the mark repeats the words (a cross fails, a half disc needs a look).
-import type { ConsoleCheck } from "../api";
-import { useStore } from "../state";
-import { Button, Mark } from "../ui";
+import type { ConsoleCheck } from "../../api";
+import { useStore } from "../../state";
+import { Button, Mark } from "../../ui";
 
 // Checks the page already words live, so the pointer never repeats them: the
 // claim is the connection words (`No Claude session`, `Claude session closed`),

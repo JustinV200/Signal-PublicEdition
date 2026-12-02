@@ -21,6 +21,8 @@ export * from "./setup";
 export { createSseParser } from "./sse";
 export type { SseEvent, SseParser } from "./sse";
 export { getToken } from "./token";
+export { checkUpdates, getUpdatePrompt, getUpdates, parseUpdates, runUpdate } from "./updates";
+export type { UpdateRun, UpdatesPayload, UpdateStateName } from "./updates";
 export { SESSION_HOOK_CHECK, TURN_HOOK_CHECK } from "./types";
 export type {
   ActionArgs,

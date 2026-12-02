@@ -45,20 +45,23 @@ function takeRecord(raw: string, result: SetupResult, onLine?: (line: string) =>
 }
 
 /**
- * Runs `request` and resolves when the command ends. `onLine` sees each output
- * line as it arrives. Rejects on a 400 (with the server's reason), on a 409 or
- * a busy record (a SetupBusyError: another command is running), or on a
- * dropped connection; a command that fails still resolves, with its exit code.
+ * POSTs `body` to `path` and reads its NDJSON answer as it streams (also used
+ * by the update button's apply and undo). Resolves when the command ends.
+ * `onLine` sees each output line as it arrives. Rejects on a 400 (with the
+ * server's reason), on a 409 or a busy record (a SetupBusyError: another
+ * command is running), or on a dropped connection; a command that fails still
+ * resolves, with its exit code.
  */
-export async function runSetup(
-  request: SetupRequest,
+export async function streamNdjson(
+  path: string,
+  body: unknown,
   onLine?: (line: string) => void,
 ): Promise<SetupResult> {
-  const response = await post(RUN_PATH, request);
+  const response = await post(path, body);
   rejectUnauthorized(response);
   if (response.status === HTTP_CONFLICT)
-    throw new SetupBusyError(await errorMessage(RUN_PATH, response));
-  if (!response.ok || !response.body) throw new Error(await errorMessage(RUN_PATH, response));
+    throw new SetupBusyError(await errorMessage(path, response));
+  if (!response.ok || !response.body) throw new Error(await errorMessage(path, response));
   // -1 until the exit record arrives: a stream cut short reads as a failure.
   const result: SetupResult = { exit: -1, lines: [] };
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -75,6 +78,14 @@ export async function runSetup(
   isBusy = takeRecord(buffered, result, onLine) || isBusy;
   if (isBusy) throw new SetupBusyError(result.lines.at(-1) ?? "another setup step is running");
   return result;
+}
+
+/** Runs one setup CLI command (see streamNdjson for how it ends and fails). */
+export function runSetup(
+  request: SetupRequest,
+  onLine?: (line: string) => void,
+): Promise<SetupResult> {
+  return streamNdjson(RUN_PATH, request, onLine);
 }
 
 /**

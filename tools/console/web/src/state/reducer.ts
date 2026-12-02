@@ -1,8 +1,9 @@
 // The console's single reducer: session auth, connection, server snapshot,
 // the task list, the message stream with local delivery status (and how many
 // of its rows are new to the owner), the voice feed, the console's health
-// checks, how fresh the data is (and the Refresh button's tick), the setup
-// wizard's page, drafts and picks, the console tour's stop, and UI mode.
+// checks, the public edition's update status, how fresh the data is (and the
+// Refresh button's tick), the setup wizard's page, drafts and picks, the
+// console tour's stop, and UI mode.
 import { NOT_SIGNED_IN } from "../api";
 import type { ServerEvent, ServerState } from "../api";
 import { toMs } from "../time";
@@ -45,6 +46,9 @@ export const initialState: AppState = {
   refreshTick: 0,
   health: { checks: null, error: null, loading: false },
   healthTick: 0,
+  updates: null,
+  updatesTick: 0,
+  updateIntent: null,
   setupTool: null,
   setupCheck: null,
   setupPage: null,
@@ -222,6 +226,15 @@ export function reduce(state: AppState, action: StoreAction): AppState {
       return { ...state, health: action.health };
     case "recheckHealth":
       return { ...state, healthTick: state.healthTick + 1 };
+    case "updates":
+      return { ...state, updates: action.updates };
+    case "recheckUpdates":
+      return { ...state, updatesTick: state.updatesTick + 1 };
+    case "updateIntent":
+      // Asking for something opens System, where the card is; clearing it leaves the view alone.
+      return action.intent === null
+        ? { ...state, updateIntent: null }
+        : { ...openView(state, "system"), updateIntent: action.intent };
     case "openSetup":
       // The wizard's own `tool: null` (the jump is done) keeps the check and the page;
       // a new jump replaces both.

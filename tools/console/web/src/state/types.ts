@@ -11,6 +11,7 @@ import type {
   ServerState,
   TasksPayload,
   ToolHealth,
+  UpdatesPayload,
   VoiceEvent,
 } from "../api";
 
@@ -56,6 +57,9 @@ export interface ConsoleHealth {
   loading: boolean;
 }
 
+/** What a Commands entry asks the System Updates card to do once it opens. */
+export type UpdateIntent = "check" | "update" | "undo";
+
 export interface AppState {
   auth: Auth;
   /** Why the page is signed out, in the server's words; null when it never said (or signed in). */
@@ -92,6 +96,12 @@ export interface AppState {
   health: ConsoleHealth;
   /** Bumped by System's Check again; useConsoleHealth re-reads when it moves. */
   healthTick: number;
+  /** The last GET /api/updates; null before the first read and in the private edition (no update surface shows). */
+  updates: UpdatesPayload | null;
+  /** Bumped after a check, update or undo; useUpdates re-reads when it moves. */
+  updatesTick: number;
+  /** A Commands entry's request for the Updates card (it takes it on mounting); null when none. */
+  updateIntent: UpdateIntent | null;
   /** The tool the setup wizard should open at (a System tools row's button or `#t=`); null: resume. */
   setupTool: string | null;
   /** The failing check a Fix button opened Setup for; its tool page leads with it. Cleared on leaving Setup. */
@@ -124,6 +134,10 @@ export type StoreAction =
   | { type: "refresh" }
   | { type: "health"; health: ConsoleHealth }
   | { type: "recheckHealth" }
+  | { type: "updates"; updates: UpdatesPayload | null }
+  | { type: "recheckUpdates" }
+  /** Opens System and leaves `intent` for its Updates card. */
+  | { type: "updateIntent"; intent: UpdateIntent | null }
   | { type: "openSetup"; tool: string | null; check?: ToolHealth }
   | { type: "setupPage"; page: string }
   /** `text` null forgets the draft (the saved value shows again). */

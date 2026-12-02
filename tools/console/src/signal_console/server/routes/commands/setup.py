@@ -6,17 +6,15 @@ fixed setup CLI command (signal_console.setup_cli builds its argv) and streams i
 output as NDJSON: `{"line": "..."}` per output line, then `{"exit": <code>}`.
 """
 
-import contextlib
 import json
 
 from aiohttp import web
 
 from signal_console.paths import REPO_ROOT
+from signal_console.server.routes.commands.ndjson import close_ndjson, open_ndjson
 from signal_console.server.routes.json_body import bad_request, read_json_object
 from signal_console.server.services import SERVICES_KEY
 from signal_console.setup_cli import SetupBusy, SetupRequestError, build_call, open_terminal
-
-NDJSON = "application/x-ndjson"
 
 
 def add_setup_routes(app: web.Application) -> None:
@@ -45,22 +43,14 @@ async def run_setup(request: web.Request) -> web.StreamResponse:
         raise web.HTTPConflict(
             text=json.dumps({"error": str(error)}), content_type="application/json"
         ) from error
-    response = web.StreamResponse(headers={"Content-Type": NDJSON, "Cache-Control": "no-store"})
-    await response.prepare(request)
-
-    async def send(record: dict) -> None:
-        await response.write((json.dumps(record) + "\n").encode("utf-8"))
-
+    response, send = await open_ndjson(request)
     try:
         code = await runner.run(call, lambda line: send({"line": line}))
     except SetupBusy as error:  # lost a race with another click since check_free
         # Marked busy, so the page words it like a 409: nothing failed, nothing to hand off.
         await send({"line": str(error), "busy": True})
         code = 1
-    # The page may have gone away; the command already finished and saved its progress.
-    with contextlib.suppress(ConnectionError, RuntimeError):
-        await send({"exit": code})
-        await response.write_eof()
+    await close_ndjson(response, send, code)
     return response
 
 

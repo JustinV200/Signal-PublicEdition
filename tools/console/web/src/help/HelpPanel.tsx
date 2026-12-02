@@ -31,7 +31,7 @@ export const VIEW_HELP = [
   ],
   [
     "System",
-    "Here / Away; the console's own checks and every tool's health (a row that isn't ok says how to fix it); the devices, checked every 5 s while System is open (Open camera only shows the webcam, it moves nothing); the model and effort for new Claude sessions and for Voice (a pick saves at once); dark or light.",
+    "Here / Away; the console's own checks and every tool's health (a row that isn't ok says how to fix it); the devices, checked every 5 s while System is open (Open camera only shows the webcam, it moves nothing); the model and effort for new Claude sessions and for Voice (a pick saves at once); dark or light. In the public edition an Updates card checks for a newer version, updates in one click (your own edits are saved in a commit first), hands a clash to Claude, and can undo the last update.",
   ],
   [
     "Setup",

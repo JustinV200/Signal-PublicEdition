@@ -3,12 +3,13 @@
 // view is scrolled), the server-down notice and the active view in one
 // scrolling <main>, the result strip (every view but Chat) and the input
 // line. It works out whether the Setup tab shows (views/setup's useSetupTab)
-// for the status line, and keeps the console's health checks read (useConsoleHealth) for
-// the status line and System. A view switch fades the incoming view in (the
-// first paint does not animate) and opens it at its top, except Chat and
-// Voice, which follow their own end. The window title carries the counts
-// (`(2 new, 1 needs you) Signal console`), so they show from another
-// browser tab.
+// for the status line, keeps the console's health checks read (useConsoleHealth)
+// for the status line and System, and the public edition's update status
+// (useUpdates) for the status line, System and Commands. A view switch fades
+// the incoming view in (the first paint does not animate) and opens it at its
+// top, except Chat and Voice, which follow their own end. The window title
+// carries the counts (`(2 new, 1 needs you) Signal console`), so they show
+// from another browser tab.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HelpPanel, TourBar } from "../help";
 import { InputLine } from "../input";
@@ -27,6 +28,7 @@ import styles from "./app.module.css";
 import { OfflineNotice } from "./OfflineNotice";
 import { ResultStrip } from "./ResultStrip";
 import { useConsoleHealth } from "./useConsoleHealth";
+import { useUpdates } from "./useUpdates";
 
 // The logs pin themselves to their end (scroll's useFollow); every other view opens at its top.
 const FOLLOWING_VIEWS: ReadonlySet<View> = new Set(["chat", "voice"]);
@@ -55,6 +57,7 @@ export function Shell() {
   });
   const showSetupTab = useSetupTab(state.view === "setup");
   useConsoleHealth(state.view === "system");
+  useUpdates();
   useWindowTitle(chatNewCount(state), state.tasks?.needsYou ?? 0);
 
   // The views share one scroller, which would otherwise keep the last view's offset (a long Chat's end).

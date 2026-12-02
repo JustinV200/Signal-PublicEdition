@@ -21,3 +21,8 @@
   display: flex;
   gap: 1ch;
 }
+
+/* The Updates card's status: the mark and words say it, in 600. */
+.updateStatus {
+  font-weight: 600;
+}

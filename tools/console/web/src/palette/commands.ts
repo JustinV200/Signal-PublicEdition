@@ -1,11 +1,12 @@
 // The Commands list for Ctrl+K, in the buttons' words. Every command either
 // calls /api/action (through the confirm gate, like the buttons), sets away
 // mode (like System's YOU buttons), changes a local setting, opens help or
-// re-reads the state; nothing else is reachable from here. Only the commands
-// that apply now are listed: the fixed ones first, the saved boards last.
-import type { ActionArgs, ActionName, AwayState } from "../api";
+// re-reads the state, or asks System's Updates card (public edition only);
+// nothing else is reachable from here. Only the commands that apply now are
+// listed: the fixed ones first, the saved boards last.
+import type { ActionArgs, ActionName, AwayState, UpdatesPayload } from "../api";
 import { actionLabel, VIEWS } from "../state";
-import type { Theme, View } from "../state";
+import type { Theme, UpdateIntent, View } from "../state";
 
 export interface Command {
   label: string;
@@ -25,6 +26,8 @@ export interface CommandContext {
   away: AwayState | null;
   /** The theme on the page now: only the other one is offered. */
   theme: Theme;
+  /** The update status; null in the private edition, which lists no update command. */
+  updates: Pick<UpdatesPayload, "state" | "canUndo"> | null;
   /** The open view: its own `Go to` is left out. */
   view: View;
   /** Runs an action, asking first where the confirm rule says so (the buttons' gate). */
@@ -33,6 +36,8 @@ export interface CommandContext {
   setTheme: (theme: Theme) => void;
   /** Turns away mode on (for the brief's default 3 days) or off, like System's YOU buttons. */
   setAway: (isAway: boolean) => void;
+  /** Opens System and asks its Updates card to check, update or undo. */
+  requestUpdate: (intent: UpdateIntent) => void;
   openHelp: () => void;
   /** Re-reads everything now, like the status line's Refresh (which shows only when stale or offline). */
   refresh: () => void;
@@ -74,6 +79,20 @@ function boardCommands(ctx: CommandContext): Command[] {
   return [...views, ...calibration];
 }
 
+/** The public edition's update commands: check always, update when one is waiting, undo when one can be. */
+function updateCommands(ctx: CommandContext): Command[] {
+  const { updates } = ctx;
+  if (!updates) return [];
+  const isWaiting = updates.state === "available" || updates.state === "needs_claude";
+  return [
+    { label: "Check for updates", run: () => ctx.requestUpdate("check") },
+    ...(isWaiting ? [{ label: "Update Signal", run: () => ctx.requestUpdate("update") }] : []),
+    ...(updates.canUndo
+      ? [{ label: "Undo last update", run: () => ctx.requestUpdate("undo") }]
+      : []),
+  ];
+}
+
 /** Builds the palette's commands for the current state. */
 export function buildCommands(ctx: CommandContext): Command[] {
   return [
@@ -85,6 +104,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
     })),
     themeCommand(ctx),
     ...awayCommands(ctx),
+    ...updateCommands(ctx),
     { label: "Help", run: ctx.openHelp },
     { label: "Refresh", run: ctx.refresh },
     // Saved boards last: there can be many, and the fixed commands stay near the top.

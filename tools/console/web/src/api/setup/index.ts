@@ -12,7 +12,7 @@ export {
   parseTools,
   parseTour,
 } from "./parse";
-export { openSetupTerminal, runSetup, SetupBusyError } from "./run";
+export { openSetupTerminal, runSetup, SetupBusyError, streamNdjson } from "./run";
 export type {
   AutoStop,
   HealthState,

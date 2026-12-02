@@ -1,0 +1,17 @@
+# updates
+
+The public edition's update button (spec: `refdocs/specs/public-update-button/spec.md`). Off unless the repo root has a `.signal-edition` file reading `public`, which only the public checkout commits; this private repo has none, so every route is a 404 and the timer never runs.
+
+- `edition.py`: `is_public_edition(repo_root)`, the gate.
+- `gitops.py`: `Git(repo_root)`, a thin git runner (60 s timeout, no credential prompts, `GitError` on failure), plus `identity_flags()`: `-c user.name=... -c user.email=...` only when no identity is configured, so the update's own commits work without ever writing git config.
+- `check.py`: `run_check(git, upstream_url)`. Blocked when git is older than 2.38, the folder isn't a clone, a merge/rebase/cherry-pick is in progress, or HEAD isn't `main`. Adds the `upstream` remote (`UPSTREAM_URL`, a constant, never from a request) when missing and refuses when `upstream` already points elsewhere; `origin` is never touched. Fetches `upstream main`, counts commits each way, then test-merges with `git merge-tree --write-tree`. Uncommitted edits go into the test through a throwaway commit built with a temporary index (`GIT_INDEX_FILE`), so the working tree and index never change. States: `up_to_date`, `available`, `needs_claude` (with the clashing paths), `blocked`, `error` (fetch failed: the last good counts are kept). Missing git is `blocked`. Every git call runs with `GIT_OPTIONAL_LOCKS=0`, so even `git status` leaves `.git/index` alone.
+- `apply.py`: `apply_update(...)` records the pre-update sha, commits uncommitted edits (`git add -A`, honouring .gitignore), `git merge --no-edit upstream/main`, logs git's own words when the merge fails, then: with unmerged paths or a MERGE_HEAD, `git merge --abort` (a failed abort raises `GitError`) and `needs_claude`; any other failure is `error`. On success it records `post_update_sha`. Then the post-steps.
+- `undo.py`: `undo_update(...)`, only while HEAD is still `post_update_sha` (so commits made since are never dropped; otherwise it refuses and says to ask Claude) and the tree is clean: `git reset --keep` to the commit of local edits (or the pre-update sha), then a mixed reset to the pre-update sha so those edits are back as uncommitted changes, exactly as before the update. Then the post-steps.
+- `poststeps/`: what to sync, build and restart from the changed paths (see its README).
+- `restart/`: restarting the console server after an update (see its README).
+- `prompt.py`: `build_prompt(state, head_sha)`, the Hand to Claude merge request; its reset point is the current HEAD, never the older pre-update sha.
+- `state.py`: `.state/update.json`, written atomically: `{state, behind, ahead, dirty, conflicts, checked_at, message, pre_update_sha, local_commit_sha, post_update_sha, running, last_result}`. `running` is the pid of the process running an update, so the CLI and the server never run one at once and a crash never locks updates for good.
+- `service.py`: `UpdateService(repo_root, state_path, post_tools, upstream_url, on_stream_end)`, which the routes and the CLI share: `view()`, `check()`, `apply(log)`, `undo(log)`, `apply_refusal()`, `undo_refusal()`, `prompt()` and `stream_ended()` (starts the asked-for restart after the route's reply has ended).
+- `scheduler.py`: `run_update_checks(service)`, started with the server: a check at start, then every 6 hours.
+
+Public API: `signal_console.updates`. Depends on `psutil`, `hub`, `launch`, `paths`, `process_tree`, `setup_cli` and `state_files`.

@@ -41,6 +41,7 @@ export type {
   LocalMessage,
   Origin,
   StoreAction,
+  UpdateIntent,
   View,
 } from "./types";
 export { readHashLink, startSession, takeHashKey, takeHashLink } from "./session";

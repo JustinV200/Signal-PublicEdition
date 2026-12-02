@@ -141,3 +141,16 @@ life/analyses/**/data/raw/
 life/analyses/**/data/clean/
 life/analyses/**/models/
 life/analyses/**/.venv/
+
+# Google OAuth client and token files: secrets, never committed
+client_secret*.json
+credentials*.json
+
+# Tool caches (e.g. a uv or browser cache folder inside a tool)
+**/.cache/
+
+# Log files
+*.log
+
+# TypeScript incremental build info (written by tsc -b)
+*.tsbuildinfo

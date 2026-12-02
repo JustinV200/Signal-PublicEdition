@@ -40,6 +40,15 @@ export function exitLook(exit: number): ExitLook {
   );
 }
 
+/** A run failed: its request was refused or dropped, or it exited with a code that isn't done (0) or needs-you (3). A busy answer (409) is no failure. */
+export function hasRunFailed({
+  exit,
+  error,
+  busy,
+}: Pick<SetupRun, "exit" | "error" | "busy">): boolean {
+  return !busy && (error !== null || (exit !== null && exit !== 0 && exit !== EXIT_NEEDS_YOU));
+}
+
 /** A finished run's result line: exit 3 quotes what it needs, or points at the stops below. */
 function finishedLook(exit: number, lines: readonly string[], hasStopsBelow: boolean): ExitLook {
   if (exit !== EXIT_NEEDS_YOU) return exitLook(exit);
@@ -47,15 +56,17 @@ function finishedLook(exit: number, lines: readonly string[], hasStopsBelow: boo
 }
 
 interface OutputLogProps {
-  run: SetupRun;
+  run: Pick<SetupRun, "lines" | "exit" | "running" | "error" | "busy">;
   /** What was being done, for the hand-off, e.g. "Mail: Sign in". */
   what: string;
   /** A batch whose stops AutoStops lists under the log, so "needs you" points down. */
   hasStopsBelow?: boolean;
+  /** The whole hand-off message, when the caller has a better one than the failed-step default. */
+  handOffText?: string;
 }
 
 /** The log; nothing until the control has run something. */
-export function OutputLog({ run, what, hasStopsBelow = false }: OutputLogProps) {
+export function OutputLog({ run, what, hasStopsBelow = false, handOffText }: OutputLogProps) {
   const { lines, exit, running, error, busy } = run;
   const logRef = useRef<HTMLPreElement>(null);
   useEffect(() => {
@@ -63,7 +74,7 @@ export function OutputLog({ run, what, hasStopsBelow = false }: OutputLogProps) 
     if (log) log.scrollTop = log.scrollHeight; // follow live output
   }, [lines.length]);
   if (!running && exit === null && !error) return null;
-  const failed = !busy && (error !== null || (exit !== null && exit !== 0 && exit !== 3));
+  const failed = hasRunFailed(run);
   const look: ExitLook | null = running
     ? { mark: null, words: "… running" }
     : error
@@ -85,7 +96,11 @@ export function OutputLog({ run, what, hasStopsBelow = false }: OutputLogProps) 
         </pre>
       )}
       {failed && !running && (
-        <HandToClaude what={what} output={[...lines.slice(-HANDOFF_LINES), error ?? ""]} />
+        <HandToClaude
+          what={what}
+          output={[...lines.slice(-HANDOFF_LINES), error ?? ""]}
+          prompt={handOffText}
+        />
       )}
     </div>
   );

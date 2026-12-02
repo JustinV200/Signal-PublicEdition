@@ -37,29 +37,57 @@ export function handOffPrompt(what: string, output: readonly string[]): string {
   ].join("\n");
 }
 
+/**
+ * The one hand-off path: a linked session gets `text` as a typed message, else it
+ * is copied for pasting. `isLinked` says which; `handOff` does it and resolves
+ * with the note to show (it rejects when the copy is refused).
+ */
+export function useHandOff(): { isLinked: boolean; handOff: (text: string) => Promise<string> } {
+  const { state, sender } = useStore();
+  const { server } = state;
+  const isLinked = server !== null && claudeLink(server.orchestrator) === "linked";
+  const handOff = async (text: string) => {
+    if (isLinked) {
+      void sender.send(text);
+      return AFTER_SEND;
+    }
+    await navigator.clipboard.writeText(text);
+    return PASTE_INTO_CLAUDE_NOTE;
+  };
+  return { isLinked, handOff };
+}
+
 interface HandToClaudeProps {
   what: string;
   output: readonly string[];
+  /** The whole message, replacing the failed-step one (the Updates card's conflict hand-off). */
+  prompt?: string;
+  /** The words beside the button before it is sent. */
+  beforeSend?: string;
 }
 
 /** The button, and what happened after a click. */
-export function HandToClaude({ what, output }: HandToClaudeProps) {
-  const { state, sender } = useStore();
+export function HandToClaude({
+  what,
+  output,
+  prompt: promptOverride,
+  beforeSend = BEFORE_SEND,
+}: HandToClaudeProps) {
+  const { isLinked, handOff } = useHandOff();
   const [isSent, setIsSent] = useState(false);
-  const prompt = handOffPrompt(what, output);
-  const { server } = state;
+  const prompt = promptOverride ?? handOffPrompt(what, output);
 
-  if (server && claudeLink(server.orchestrator) === "linked") {
+  if (isLinked) {
     // No jump to Chat: the owner stays on the step, and a failed send shows in Chat as any message's does.
     const send = () => {
-      void sender.send(prompt);
+      void handOff(prompt);
       setIsSent(true);
     };
     return (
       <div className={styles.controls}>
         <Button onClick={send}>Hand to Claude</Button>
         <span className={styles.note} role="status">
-          {isSent ? AFTER_SEND : BEFORE_SEND}
+          {isSent ? AFTER_SEND : beforeSend}
         </span>
       </div>
     );

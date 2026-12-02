@@ -1,7 +1,8 @@
 // The status line: the quiet app name and the connection in words (inert text; the
 // full words and the claimed session's label are in its tooltip), the owner's
 // away state while not Here (`Away until Thu 17:00`, `Away`, `Asleep`), the pointer
-// to System while one of the console's checks isn't ok, how fresh the data is
+// to System while one of the console's checks isn't ok, the `↑ Update` button while an
+// update is available (public edition only), how fresh the data is
 // with the Refresh button (only when stale or offline), and the Help button
 // on the right; then the tab row (TabRow), whose short status
 // words keep it to one row at 1280px and 1024px.
@@ -12,9 +13,10 @@ import { Button } from "../ui";
 import { titleAwayWords } from "./awayWords";
 import { connectionWords } from "./connectionWords";
 import { Freshness } from "./Freshness";
-import { HealthPointer } from "./HealthPointer";
+import { HealthPointer } from "./pointers/HealthPointer";
 import styles from "./status.module.css";
 import { TabRow } from "./tabs/TabRow";
+import { UpdatePointer } from "./pointers/UpdatePointer";
 import { APP_NAME } from "./titleWords";
 
 const TICK_MS = 1000;
@@ -61,6 +63,7 @@ export function StatusLine({ showSetupTab }: { showSetupTab: boolean }) {
             </span>
           )}
           <span className={styles.help}>
+            <UpdatePointer />
             <span className={styles.pointer}>
               <HealthPointer />
             </span>

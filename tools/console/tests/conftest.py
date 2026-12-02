@@ -33,6 +33,7 @@ from signal_console.server.tasks_feed import TasksFeed
 from signal_console.setup_cli import SetupRunner
 from signal_console.status import DeviceReader
 from signal_console.turns import TurnReport
+from signal_console.updates import PostStepTools, UpdateService
 
 LOCAL_KEY = "local-key-for-tests"
 # A stand-in setup CLI: prints its arguments and stdin, exits with the code `exit=N` asks for.
@@ -180,6 +181,24 @@ def tmp_model_files(folder: Path) -> ModelFiles:
     )
 
 
+def fake_post_tools(calls: list[tuple[str, ...]] | None = None) -> PostStepTools:
+    """Post-step tools that run nothing: each command, voice or console restart is
+    recorded in `calls` (when given) and succeeds; voice reads as running."""
+    record = calls if calls is not None else []
+
+    def run_command(argv: list[str], cwd: Path, log: Any) -> int:
+        record.append(("run", cwd.name, *argv))
+        return 0
+
+    return PostStepTools(
+        run_command=run_command,
+        is_voice_running=lambda: True,
+        restart_voice=lambda: record.append(("voice",)),
+        restart_console=lambda sync: record.append(("console", str(sync))),
+        setup_prefix=["setup"],
+    )
+
+
 def tmp_health_paths(folder: Path) -> HealthPaths:
     """Every file the health checks read, under `folder`: never the real .state or settings."""
     return HealthPaths(
@@ -222,6 +241,8 @@ async def console(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncItera
             tmp_model_files(tmp_path / "models"),
             SetupRunner([sys.executable, str(FAKE_SETUP_CLI)], tmp_path),
             tmp_health_paths(tmp_path),
+            # No .signal-edition in tmp_path: the private edition, so the update routes 404.
+            UpdateService(tmp_path, tmp_path / "update.json", fake_post_tools()),
         )
         app = build_app(services, tmp_path / "dist")
         async with TestClient(TestServer(app, host="127.0.0.1")) as client:

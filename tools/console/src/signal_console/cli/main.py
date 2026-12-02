@@ -3,6 +3,7 @@
 The orchestrator runs these to carry out what the owner asks for in the console
 (e.g. `console hub start`), runs `console claim` once per session, and
 reports its tasks with `console tasks set|done|rm|show`. `console doctor` checks the setup.
+`console update` checks for, applies or undoes a public-edition update (cli/update_command.py).
 """
 
 import argparse
@@ -14,6 +15,7 @@ from signal_console.cli.doctor_command import run_doctor
 from signal_console.cli.open_command import open_console
 from signal_console.cli.server_log import LOG_FORMAT, print_to_server_log
 from signal_console.cli.tasks_command import add_tasks_parser
+from signal_console.cli.update_command import add_update_parser
 from signal_console.health import HealthPaths
 from signal_console.paths import DEFAULT_PORT, STATE_DIR
 
@@ -73,4 +75,5 @@ def _parser() -> argparse.ArgumentParser:
     doctor.set_defaults(run=run_doctor)
 
     add_tasks_parser(commands)
+    add_update_parser(commands)
     return parser

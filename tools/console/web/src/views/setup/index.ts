@@ -1,6 +1,7 @@
 // Public entry point of the setup wizard view (and the health lists, Add to
 // Claude Code runner and its result line that System's CONSOLE and TOOLS
-// groups share, and the Setup tab rule the shell reads).
+// groups share, the streamed-run log and hand-off the Updates card reuses,
+// and the Setup tab rule the shell reads).
 export {
   checkCounts,
   consoleItem,
@@ -25,4 +26,16 @@ export {
 } from "./wizardScreens";
 export { stripSections } from "./head";
 export { changedValues, fieldKind, valueText } from "./settings";
-export { AddResult, ANOTHER_RUNNING, buttonLook, handOffPrompt, useAddToClaude } from "./run";
+export {
+  AddResult,
+  ANOTHER_RUNNING,
+  buttonLook,
+  HandToClaude,
+  handOffPrompt,
+  useHandOff,
+  hasRunFailed,
+  OutputLog,
+  useAddToClaude,
+  useStreamRun,
+} from "./run";
+export type { SetupRun } from "./run";

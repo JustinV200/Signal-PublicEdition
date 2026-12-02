@@ -23,7 +23,7 @@ import { toggleAway } from "./toggleAway";
 export function useCommands(isOpen: boolean): Command[] {
   const { state, dispatch } = useStore();
   const { request } = useConfirmGate();
-  const { server, view } = state;
+  const { server, view, updates } = state;
   return useMemo(() => {
     if (!isOpen) return [];
     return buildCommands({
@@ -33,13 +33,15 @@ export function useCommands(isOpen: boolean): Command[] {
       voiceRunning: server?.voice.running ?? false,
       away: server?.away?.state ?? null,
       theme: currentTheme(),
+      updates,
       view,
       runAction: request,
       setView: (next) => dispatch({ type: "view", view: next }),
       setTheme,
       setAway: (isAway) => void toggleAway(isAway, dispatch),
+      requestUpdate: (intent) => dispatch({ type: "updateIntent", intent }),
       openHelp: () => dispatch({ type: "help", open: true }),
       refresh: () => dispatch({ type: "refresh" }),
     });
-  }, [isOpen, server, view, request, dispatch]);
+  }, [isOpen, server, updates, view, request, dispatch]);
 }

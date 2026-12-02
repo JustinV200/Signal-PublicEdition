@@ -15,11 +15,13 @@ const BASE: CommandContext = {
   voiceRunning: false,
   away: "here",
   theme: "dark",
+  updates: null,
   view: "scope",
   runAction: NOOP,
   setView: NOOP,
   setTheme: NOOP,
   setAway: NOOP,
+  requestUpdate: NOOP,
   openHelp: NOOP,
   refresh: NOOP,
 };
@@ -61,6 +63,18 @@ describe("Commands", () => {
     ["send", {}, "send", FULL_LIST.filter((label) => label.startsWith("Send to projector"))],
     ["projector, any word order", {}, "lecture projector", ['Send to projector: "lecture"']],
     ["to-do", {}, "to-do", ["Send to projector: to-do list"]],
+    [
+      "public edition: update waiting and undo",
+      { updates: { state: "available", canUndo: true } },
+      "update",
+      ["Check for updates", "Update Signal", "Undo last update"],
+    ],
+    [
+      "public edition: up to date, nothing to undo",
+      { updates: { state: "up_to_date", canUndo: false } },
+      "update",
+      ["Check for updates"],
+    ],
     ["typed without the apostrophe", {}, "im away", ["I'm away"]],
   ])("%s: %j finds the right ones", (_, overrides, query, expected) => {
     const commands = buildCommands({ ...BASE, ...overrides });

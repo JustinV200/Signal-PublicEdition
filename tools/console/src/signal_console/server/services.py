@@ -18,6 +18,7 @@ from signal_console.server.tasks_feed import TasksFeed
 from signal_console.setup_cli import SetupRunner
 from signal_console.status import DeviceReader
 from signal_console.turns import TurnReport
+from signal_console.updates import UpdateService
 
 
 class StatusSource(Protocol):
@@ -63,6 +64,7 @@ class Services:
         models: The model strip's files (settings, session models, voice's pick).
         setup: Runs the setup CLI for Setup and System's Tools list.
         health: Where /api/health's checks read (signal_console.health).
+        updates: The public edition's update button (signal_console.updates).
     """
 
     events: EventHub
@@ -79,6 +81,7 @@ class Services:
     models: ModelFiles
     setup: SetupRunner
     health: HealthPaths
+    updates: UpdateService
 
 
 SERVICES_KEY = web.AppKey("services", Services)

@@ -2,7 +2,8 @@
 
 It binds 127.0.0.1:<port>, then writes .state/local-key and .state/daemon.json
 (so a server that fails to bind never clobbers a running one's files), and
-polls status and the task list until cancelled. On a clean exit it removes daemon.json if that
+polls status and the task list until cancelled (and, in the public edition,
+checks for updates every 6 hours). On a clean exit it removes daemon.json if that
 still names this process.
 """
 
@@ -47,6 +48,13 @@ from signal_console.state_files import (
     write_secret,
 )
 from signal_console.status import DeviceReader
+from signal_console.updates import (
+    UPDATE_FILE,
+    ConsoleRestarter,
+    UpdateService,
+    real_post_tools,
+    run_update_checks,
+)
 
 SHUTDOWN_TIMEOUT_S = 2.0
 
@@ -92,6 +100,7 @@ async def serve(port: int, state_dir: Path, web_dir: Path) -> None:
             model_files,
             SetupRunner(default_prefix(REPO_ROOT), REPO_ROOT),
             HealthPaths(state_dir=state_dir, web_dist_dir=web_dir),
+            _update_service(port, state_dir),
         )
         runner = web.AppRunner(
             build_app(services, web_dir), access_log=None, shutdown_timeout=SHUTDOWN_TIMEOUT_S
@@ -110,10 +119,20 @@ async def serve(port: int, state_dir: Path, web_dir: Path) -> None:
             }
             write_json(state_dir / DAEMON_FILE, daemon)
             log.info("Signal console on http://%s:%d/", LOOPBACK_HOST, port)
-            await asyncio.gather(status.run(), tasks.run())
+            # The update timer returns at once outside the public edition.
+            await asyncio.gather(status.run(), tasks.run(), run_update_checks(services.updates))
         finally:
             _forget_daemon(state_dir)
             await runner.cleanup()
+
+
+def _update_service(port: int, state_dir: Path) -> UpdateService:
+    # The post-steps ask the restarter; it starts once the update's reply has ended.
+    restarter = ConsoleRestarter(port, state_dir, asyncio.get_running_loop())
+    post_tools = real_post_tools(REPO_ROOT, state_dir, restarter)
+    return UpdateService(
+        REPO_ROOT, state_dir / UPDATE_FILE, post_tools, on_stream_end=restarter.start_pending
+    )
 
 
 def _forget_daemon(state_dir: Path) -> None:
