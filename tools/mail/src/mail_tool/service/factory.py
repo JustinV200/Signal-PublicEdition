@@ -21,4 +21,5 @@ def build_service() -> MailService:
         TokenStore(ACCOUNTS_DIR),
         GoogleSessions(CLIENT_SECRETS_PATH),
         SendGate(settings.send_confirm),
+        settings,
     )

@@ -1,13 +1,11 @@
 """Message views: Gmail message JSON -> the dicts the tools return, with email text wrapped.
 
 Ids, labels and Gmail's own receive time are trusted. Everything that came
-from the email (headers, snippet, body, attachment names) is wrapped by
-wrap_untrusted, except attachment MIME types, which are checked against a strict
-type/subtype pattern instead.
+from the email (headers, snippet, body, attachment names and MIME types) is
+wrapped by wrap_untrusted.
 """
 
 import html
-import re
 from datetime import datetime
 from typing import Any
 
@@ -17,9 +15,6 @@ from mail_tool.service.untrusted import wrap_untrusted
 MS_PER_SECOND = 1000
 ADDRESS_HEADERS = ("from", "to")
 TRUNCATION_NOTE = "\n[... truncated]"
-# The sender writes Content-Type, so only a plain type/subtype is passed through unwrapped.
-_MIME_TYPE_PATTERN = re.compile(r"[a-z0-9.+-]{1,64}/[a-z0-9.+-]{1,64}")
-FALLBACK_MIME_TYPE = "application/octet-stream"
 
 
 def summary_view(message: dict[str, Any]) -> dict[str, Any]:
@@ -65,8 +60,11 @@ def message_view(
     view["attachments"] = [
         {
             "filename": wrap_untrusted(item.filename),
-            "mime_type": _safe_mime_type(item.mime_type),
+            # The sender writes Content-Type, so it's sender text like the name.
+            "mime_type": wrap_untrusted(item.mime_type),
             "size": item.size,
+            # Gmail's part id, not sender text; mail_attachment takes it.
+            "attachment_id": item.part_id,
         }
         for item in content.attachments
     ]
@@ -91,12 +89,6 @@ def _received_at(message: dict[str, Any]) -> str:
     except (OverflowError, OSError, ValueError):  # out of the platform's range (Windows: pre-1970)
         return ""
     return moment.isoformat(timespec="minutes")
-
-
-def _safe_mime_type(mime_type: str) -> str:
-    """The MIME type if it is a plain type/subtype, else application/octet-stream."""
-    lowered = mime_type.lower()
-    return lowered if _MIME_TYPE_PATTERN.fullmatch(lowered) else FALLBACK_MIME_TYPE
 
 
 def _payload(message: dict[str, Any]) -> dict[str, Any]:

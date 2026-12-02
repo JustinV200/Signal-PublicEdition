@@ -1,17 +1,29 @@
-"""Draft MIME: build the RFC 2822 message Gmail's drafts.create wants, including reply headers.
+"""Draft MIME: build the RFC 2822 message Gmail's drafts.create wants, with reply headers
+and attachments.
 
-Gmail only files a draft into a thread when it has the thread id, In-Reply-To
-and References pointing at the original, and a matching subject. Gmail fills
-in From itself.
+A draft with attachments is multipart/mixed: the text body first, then one
+base64 part per file with its Content-Type and file name. Gmail only files a
+draft into a thread when it has the thread id, In-Reply-To and References
+pointing at the original, and a matching subject. Gmail fills in From itself.
 """
 
 import base64
 from dataclasses import dataclass, replace
 from email.message import EmailMessage
+from typing import NamedTuple
 
 from mail_tool.errors import MailError
 
 REPLY_PREFIX = "Re: "
+FALLBACK_MIME = ("application", "octet-stream")
+
+
+class DraftAttachment(NamedTuple):
+    """One file to attach: its name, bytes and MIME type ("type/subtype")."""
+
+    name: str
+    data: bytes
+    mime: str
 
 
 @dataclass(frozen=True)
@@ -23,6 +35,7 @@ class DraftContent:
     body: str
     in_reply_to: str = ""
     references: str = ""
+    attachments: tuple[DraftAttachment, ...] = ()
 
 
 def as_reply(content: DraftContent, original_headers: dict[str, str]) -> DraftContent:
@@ -48,6 +61,15 @@ def encode_draft(content: DraftContent) -> str:
     Raises:
         MailError: A header (to, subject) contains a line break.
     """
+    return base64.urlsafe_b64encode(draft_bytes(content)).decode("ascii")
+
+
+def draft_bytes(content: DraftContent) -> bytes:
+    """The draft as RFC 2822 bytes, attachments included (what Gmail's upload endpoint takes).
+
+    Raises:
+        MailError: A header (to, subject) contains a line break.
+    """
     message = EmailMessage()
     try:
         message["To"] = content.to
@@ -60,7 +82,13 @@ def encode_draft(content: DraftContent) -> str:
         # The email package refuses CR/LF in headers, which would let text inject new headers.
         raise MailError("`to` and `subject` can't contain line breaks.") from None
     message.set_content(content.body)
-    return base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+    for attachment in content.attachments:
+        maintype, _, subtype = attachment.mime.partition("/")
+        maintype, subtype = (maintype, subtype) if subtype else FALLBACK_MIME
+        message.add_attachment(
+            attachment.data, maintype=maintype, subtype=subtype, filename=attachment.name
+        )
+    return message.as_bytes()
 
 
 def _reply_subject(original: str) -> str:

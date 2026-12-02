@@ -19,7 +19,8 @@ from mail_tool.mcp_server.tools import MailTools
 SERVER_NAME = "mail"
 
 _READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
-_WRITES_DRAFT = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True)
+# Writes a draft in Gmail, or a file in the downloads folder; nothing is lost.
+_WRITES = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True)
 _SENDS = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=True)
 
 
@@ -64,6 +65,7 @@ def _tool_specs(tools: MailTools) -> tuple[_ToolSpec, ...]:
         _ToolSpec("mail_search", tools.mail_search, descriptions.MAIL_SEARCH, _READ_ONLY),
         _ToolSpec("mail_read", tools.mail_read, descriptions.MAIL_READ, _READ_ONLY),
         _ToolSpec("mail_thread", tools.mail_thread, descriptions.MAIL_THREAD, _READ_ONLY),
-        _ToolSpec("mail_draft", tools.mail_draft, descriptions.MAIL_DRAFT, _WRITES_DRAFT),
+        _ToolSpec("mail_attachment", tools.mail_attachment, descriptions.MAIL_ATTACHMENT, _WRITES),
+        _ToolSpec("mail_draft", tools.mail_draft, descriptions.MAIL_DRAFT, _WRITES),
         _ToolSpec("mail_send_draft", tools.mail_send_draft, descriptions.MAIL_SEND_DRAFT, _SENDS),
     )

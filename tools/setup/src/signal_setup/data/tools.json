@@ -625,7 +625,7 @@
     {
       "id": "mail",
       "name": "Gmail",
-      "description": "Search, read and draft mail in your Gmail accounts. Sending needs you to click Allow on your PC.",
+      "description": "Search, read and draft mail in your Gmail accounts, with attachments. Sending needs you to click Allow on your PC.",
       "consent": "Claude can search, read and draft mail without asking each time. Sending still asks.",
       "group": "Everyday",
       "cost": "15 min, Google account",
@@ -698,6 +698,13 @@
             "{email}"
           ],
           "opens_browser": true
+        },
+        {
+          "id": "config",
+          "title": "Create tools/mail/.state/mail.toml and choose its settings (send dialog, attachment folders and types)",
+          "kind": "settings",
+          "optional": true,
+          "default": false
         },
         {
           "id": "more-accounts",

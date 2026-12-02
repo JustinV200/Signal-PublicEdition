@@ -1,7 +1,7 @@
 """Send-dialog regressions: no recipient can be hidden, and odd recipient lists are refused."""
 
 import pytest
-from support.fakes import FakeOwner, FakeSession, make_service, text_part
+from support.fakes import FakeOwner, FakeSession, attachment_part, make_service, text_part
 
 from mail_tool.errors import SendRefused
 from mail_tool.service.send_gate import MAX_DIALOG_CHARS
@@ -66,3 +66,26 @@ def test_too_many_or_unreadable_recipients_are_refused_without_a_dialog(to_heade
 
     assert owner.asked == []
     assert session.posted("drafts/send") == []
+
+
+def test_the_dialog_names_every_attachment_with_its_size() -> None:
+    routes = _draft_routes([("To", "bob@example.com"), ("Subject", "Report")])
+    routes[("GET", "drafts/r-1")]["message"]["payload"]["parts"] += [
+        attachment_part("report.pdf", "application/pdf", 1_572_864, "2"),
+        attachment_part("notes.txt", "text/plain", 512, "3"),
+        # No file name: still an attachment, so it can't go out unseen.
+        {"partId": "4", "mimeType": "application/octet-stream", "body": {"size": 2048}},
+    ]
+    owner = FakeOwner(answer=False)
+
+    with pytest.raises(SendRefused):
+        make_service(FakeSession(routes), owner).send_draft("personal", "r-1")
+
+    [(_title, text)] = owner.asked
+    lines = text.split("\n")
+    attachments_at = lines.index("Attachments (3):")
+    assert lines[attachments_at + 1 : attachments_at + 4] == [
+        "report.pdf (1.5 MB)",
+        "notes.txt (512 bytes)",
+        "(unnamed) (2 KB)",
+    ]

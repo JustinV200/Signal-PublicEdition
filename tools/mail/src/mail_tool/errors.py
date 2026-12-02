@@ -46,3 +46,7 @@ class GmailNotFound(GmailError):
 
 class SendRefused(MailError):
     """The owner denied (or didn't answer) the send confirmation."""
+
+
+class FileRefused(MailError):
+    """A local file to attach, or an attachment to save, broke a file rule; nothing happened."""

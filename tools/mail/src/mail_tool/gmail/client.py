@@ -4,11 +4,15 @@ Every library failure becomes a MailError with a fixed, secret-free message:
 refresh failures (invalid_grant means "re-run mail add"), network errors, and
 Gmail's own error responses. GETs (idempotent) are retried a few times on
 rate limits, Gmail 5xx answers and network errors; POSTs never are, so a send
-can't go out twice. The session is an AuthorizedSession in production
+can't go out twice. A draft with attachments goes to Gmail's upload endpoint
+as multipart/related (JSON metadata, then the message), since the plain JSON
+`raw` field is meant for small messages. The session is an AuthorizedSession in production
 and a fake in tests.
 """
 
+import json
 import re
+import secrets
 import time
 from typing import Any, Protocol
 
@@ -18,7 +22,12 @@ from google.auth.exceptions import RefreshError, TransportError
 from mail_tool.errors import GmailError, GmailNotFound, MailError, OfflineError, ReauthRequired
 
 API_BASE = "https://gmail.googleapis.com/gmail/v1/users/me/"
+UPLOAD_BASE = "https://gmail.googleapis.com/upload/gmail/v1/users/me/"
 REQUEST_TIMEOUT_S = 30
+# Up to 25 MB of attachments can take a while on a slow uplink.
+UPLOAD_TIMEOUT_S = 180
+# MIME line ending in the multipart/related upload body.
+CRLF = "\r\n"
 MAX_ERROR_CHARS = 300
 MAX_SHOWN_ID_CHARS = 80
 # Wait before each GET retry (so 3 attempts in all); a Retry-After header can lengthen it.
@@ -28,6 +37,9 @@ RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 NOT_FOUND = 404
 # Gmail ids are hex; draft ids look like "r-123...". Anything else could rewrite the URL path.
 _ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}")
+# Gmail's attachment ids are long base64url strings (hundreds of characters).
+_ATTACHMENT_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,4096}")
+ATTACHMENT_KIND = "attachment"
 # OAuth error codes are short snake_case words such as invalid_grant or invalid_client.
 _OAUTH_ERROR_CODE = re.compile(r"[a-z_]{1,64}")
 
@@ -50,9 +62,10 @@ def checked_id(value: str, kind: str) -> str:
     """Return a Gmail message/thread/draft id unchanged, or refuse it.
 
     Raises:
-        GmailError: It isn't 1-128 letters, digits, '-' or '_'.
+        GmailError: It isn't 1-128 letters, digits, '-' or '_' (1-4096 for kind "attachment").
     """
-    if not _ID_PATTERN.fullmatch(value):
+    pattern = _ATTACHMENT_ID_PATTERN if kind == ATTACHMENT_KIND else _ID_PATTERN
+    if not pattern.fullmatch(value):
         raise GmailError(f"Invalid Gmail {kind} id {value[:MAX_SHOWN_ID_CHARS]!r}.")
     return value
 
@@ -89,16 +102,68 @@ class GmailClient:
         """POST a JSON body to users/me/<path>. Raises as get() does."""
         return _parse(self._send("POST", path, json=body))
 
-    def _send(self, method: str, path: str, **kwargs: Any) -> HttpResponse:
-        url = API_BASE + path
+    def upload(self, path: str, metadata: dict[str, Any], message: bytes) -> dict[str, Any]:
+        """POST an RFC 2822 message plus JSON metadata to the upload endpoint (never retried).
+
+        Args:
+            path: Below users/me/, e.g. "drafts".
+            metadata: The JSON resource without `raw`, e.g. {"message": {"threadId": ...}}.
+            message: The whole message's bytes.
+
+        Raises:
+            As get().
+        """
+        body, content_type = _multipart_related(metadata, message)
+        return _parse(
+            self._send(
+                "POST",
+                path,
+                base=UPLOAD_BASE,
+                timeout=UPLOAD_TIMEOUT_S,
+                params={"uploadType": "multipart"},
+                data=body,
+                headers={"Content-Type": content_type},
+            )
+        )
+
+    def _send(
+        self,
+        method: str,
+        path: str,
+        base: str = API_BASE,
+        timeout: float = REQUEST_TIMEOUT_S,
+        **kwargs: Any,
+    ) -> HttpResponse:
+        url = base + path
         # from None below: library exceptions may hold the token request/response.
         try:
-            response = self._session.request(method, url, timeout=REQUEST_TIMEOUT_S, **kwargs)
+            response = self._session.request(method, url, timeout=timeout, **kwargs)
         except RefreshError as error:
             raise _refresh_failure(self._alias, error) from None
         except (TransportError, requests.RequestException) as error:
             raise OfflineError(f"Can't reach Google ({type(error).__name__}).") from None
         return response
+
+
+def _multipart_related(metadata: dict[str, Any], message: bytes) -> tuple[bytes, str]:
+    """The upload body (JSON part, then message/rfc822 part) and its Content-Type."""
+    boundary = secrets.token_hex(16)
+    while boundary.encode("ascii") in message:  # the body text could, in theory
+        boundary = secrets.token_hex(16)
+    parts = [
+        f"--{boundary}",
+        "Content-Type: application/json; charset=UTF-8",
+        "",
+        json.dumps(metadata),
+        f"--{boundary}",
+        "Content-Type: message/rfc822",
+        "",
+        "",
+    ]
+    head = CRLF.join(parts)
+    tail = f"{CRLF}--{boundary}--{CRLF}"
+    body = head.encode("utf-8") + message + tail.encode("ascii")
+    return body, f"multipart/related; boundary={boundary}"
 
 
 def _retry_after(response: HttpResponse, default_s: float) -> float:

@@ -35,18 +35,29 @@ def _mail_asks_its_optional_step_first(root: Path, monkeypatch) -> None:
 
 
 @pytest.mark.parametrize(
-    ("arrange", "picks", "tool_id", "status", "chosen"),
+    ("arrange", "picks", "declines", "tool_id", "status", "chosen"),
     [
         # Mail isn't picked: no record is made for it, so it goes on reading as found.
-        (_brief_set_up_through_setup, [], "mail", "", ["brief"]),
+        (_brief_set_up_through_setup, [], 0, "mail", "", ["brief"]),
         # A declined required step on a tool only picked: no record, and it is un-picked.
-        (_job_runner_set_up_by_hand, ["jobhunt"], "jobhunt", "", []),
-        # A declined optional step on a found tool takes it on: it stays done.
-        (_mail_asks_its_optional_step_first, ["mail"], "mail", progress.DONE, ["mail"]),
+        (_job_runner_set_up_by_hand, ["jobhunt"], 1, "jobhunt", "", []),
+        # Declined optional steps (settings, more accounts) on a found tool take it on:
+        # it stays done.
+        (_mail_asks_its_optional_step_first, ["mail"], 2, "mail", progress.DONE, ["mail"]),
     ],
 )
 def test_terminal_setup_leaves_tools_set_up_by_hand_as_they_are(
-    tmp_path: Path, monkeypatch, capsys, machine, by_hand, arrange, picks, tool_id, status, chosen
+    tmp_path: Path,
+    monkeypatch,
+    capsys,
+    machine,
+    by_hand,
+    arrange,
+    picks,
+    declines,
+    tool_id,
+    status,
+    chosen,
 ) -> None:
     # Regressions: picking in the terminal marked every other tool skipped, a declined
     # step left a found tool half done or skipped, and the terminal's wire then stripped
@@ -54,9 +65,9 @@ def test_terminal_setup_leaves_tools_set_up_by_hand_as_they_are(
     arrange(tmp_path, monkeypatch)
     ids = [tool.id for tool in registry.load()]
     ticks = [str(ids.index(pick) + 1) for pick in picks]
-    # The checklist (ticks, then Enter), "n" to the one step that asks, "y" to Add to
+    # The checklist (ticks, then Enter), "n" to each step that asks, "y" to Add to
     # Claude Code, "n" to the tour. One prompt too many ends the test.
-    answers = iter([*ticks, "", *(["n"] if picks else []), "y", "n"])
+    answers = iter([*ticks, "", *(["n"] * declines), "y", "n"])
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
 
     flow.run_setup(tmp_path)

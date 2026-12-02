@@ -49,11 +49,27 @@ class MailTools:
         return await _run(self._service.thread, account, thread_id)
 
     async def mail_draft(
-        self, account: str, to: str, subject: str, body: str, reply_to_message_id: str = ""
+        self,
+        account: str,
+        to: str,
+        subject: str,
+        body: str,
+        reply_to_message_id: str = "",
+        attachments: list[str] | None = None,
     ) -> str:
         """See descriptions.MAIL_DRAFT."""
         content = DraftContent(to=to, subject=subject, body=body)
-        return await _run(self._service.create_draft, account, content, reply_to_message_id or None)
+        return await _run(
+            self._service.create_draft,
+            account,
+            content,
+            reply_to_message_id or None,
+            tuple(attachments or ()),
+        )
+
+    async def mail_attachment(self, account: str, message_id: str, attachment_id: str) -> str:
+        """See descriptions.MAIL_ATTACHMENT."""
+        return await _run(self._service.save_attachment, account, message_id, attachment_id)
 
     async def mail_send_draft(self, account: str, draft_id: str) -> str:
         """See descriptions.MAIL_SEND_DRAFT."""

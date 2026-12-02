@@ -1,0 +1,34 @@
+# Mail tool settings. Copy to tools/mail/.state/mail.toml (gitignored) to change any of them;
+# every key is optional and these are the defaults. An unknown section or key is an error.
+# Folder paths are relative to tools/mail, or absolute drive paths. Network shares are refused.
+
+[send]
+# Ask the owner in an Allow/Deny dialog before mail_send_draft sends. The dialog
+# names the account, every recipient, the subject, each attachment (name and
+# size) and the start of the body.
+confirm = true
+
+[uploads]
+# Folders mail_draft may attach files from. A file must resolve, with no symlink,
+# junction or short name on the way, to a regular file inside one of them. The
+# repo's life/ folder by default. .env*, *.env, key files (.pem, .key, .pfx,
+# id_rsa...), credential files (credentials*.json, client_secret*.json,
+# token*.json, .netrc, .git-credentials), .profile*, .state, .ssh, .aws and
+# vault folders are always refused.
+roots = ["../../life"]
+# The cap on one draft's attachments together, in MB (25 at most). 18 because
+# base64 makes attachments about a third bigger in the sent message, and Gmail's
+# 25 MB limit counts that.
+max_mb = 18.0
+
+[downloads]
+# Where mail_attachment saves attachments. Gitignored. Files get a neutral name
+# (attachment-<message id>-<part id>.<ext>), never the sender's, and a clash
+# gets " (1)", " (2)"... added, so nothing is overwritten.
+# Files are never opened or run.
+folder = ".downloads"
+# A bigger attachment is refused before it's fetched (25 at most).
+max_mb = 25.0
+# Only these types are saved. Macro-enabled Office files (.xlsm, .docm, .pptm)
+# and programs aren't listed, so they're refused.
+extensions = [".xlsx", ".pptx", ".docx", ".pdf", ".csv", ".txt", ".png", ".jpg"]

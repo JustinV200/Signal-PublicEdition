@@ -28,6 +28,7 @@ EXPECTED_TOOLS = {
     "mail_search",
     "mail_read",
     "mail_thread",
+    "mail_attachment",
     "mail_draft",
     "mail_send_draft",
 }

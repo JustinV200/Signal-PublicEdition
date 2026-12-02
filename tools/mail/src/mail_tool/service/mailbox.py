@@ -1,4 +1,5 @@
-"""MailService: the mail tool's operations - accounts, search, read, thread, draft, send.
+"""MailService: the mail tool's operations - accounts, search, read, thread, draft, send,
+and saving attachments.
 
 Both the MCP tools and the CLI call these (send_to_self is CLI-only). Each takes
 `account` as an alias or an email address. Results are plain dicts and lists
@@ -6,22 +7,17 @@ Both the MCP tools and the CLI call these (send_to_self is CLI-only). Each takes
 block on the network, so async callers run them in a worker thread.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from typing import Any
 
 from mail_tool.auth import AccountRecord, TokenStore
+from mail_tool.config import Settings
 from mail_tool.errors import GmailNotFound, MailError, OfflineError, ReauthRequired, SendRefused
-from mail_tool.gmail import (
-    DraftContent,
-    GmailClient,
-    HttpSession,
-    as_reply,
-    checked_id,
-    encode_draft,
-    header_map,
-)
+from mail_tool.gmail import DraftContent, GmailClient, HttpSession, checked_id
+from mail_tool.service.downloads import save_attachment
+from mail_tool.service.drafting import save_draft, with_attachments
 from mail_tool.service.recipients import normalized_to
 from mail_tool.service.self_send import SELF_ADDRESS, self_message
 from mail_tool.service.send_gate import SendGate
@@ -44,11 +40,19 @@ SEARCH_HEADERS = ["From", "To", "Subject"]
 class MailService:
     """The mail operations over the saved accounts."""
 
-    def __init__(self, store: TokenStore, open_session: SessionOpener, send_gate: SendGate) -> None:
-        """Args: store: saved accounts; open_session: HTTP per account; send_gate: send approval."""
+    def __init__(
+        self,
+        store: TokenStore,
+        open_session: SessionOpener,
+        send_gate: SendGate,
+        settings: Settings | None = None,
+    ) -> None:
+        """Args: store: saved accounts; open_session: HTTP per account; send_gate: send
+        approval; settings: the [uploads] and [downloads] rules (defaults when None)."""
         self._store = store
         self._open_session = open_session
         self._send_gate = send_gate
+        self._settings = settings or Settings()
 
     def list_accounts(self) -> list[dict[str, str]]:
         """Every saved account with a live status: "ok", "needs re-auth", "offline" or "error".
@@ -146,7 +150,11 @@ class MailService:
         return result
 
     def create_draft(
-        self, account: str, content: DraftContent, reply_to_message_id: str | None = None
+        self,
+        account: str,
+        content: DraftContent,
+        reply_to_message_id: str | None = None,
+        attachment_paths: Sequence[str] = (),
     ) -> dict[str, Any]:
         """Save a draft (never sends). A reply joins the original's thread.
 
@@ -154,11 +162,14 @@ class MailService:
             account: Alias or address.
             content: To, subject and body. Replying with an empty subject uses "Re: <original>".
             reply_to_message_id: The message being answered, if any.
+            attachment_paths: Local files to attach, each read once, here, under the
+                [uploads] rules (files.read_attachments).
 
         Returns:
             {"draft_id", "message_id", "thread_id"}.
 
         Raises:
+            FileRefused: An attachment breaks an [uploads] rule (before any network call).
             MailError: No recipient, a `to` that send couldn't parse, line breaks in
                 headers, or as read().
         """
@@ -166,21 +177,9 @@ class MailService:
             raise MailError("A draft needs at least one recipient in `to`.")
         # Checked as send checks it, so every saved draft can be sent.
         content = replace(content, to=normalized_to(content.to))
-        client = self._client_for(account)
-        message: dict[str, Any] = {}
-        if reply_to_message_id:
-            path = f"messages/{checked_id(reply_to_message_id, 'message')}"
-            original = client.get(path, {"format": "metadata"})
-            content = as_reply(content, header_map(original.get("payload") or {}))
-            message["threadId"] = original.get("threadId")
-        message["raw"] = encode_draft(content)
-        draft = client.post("drafts", {"message": message})
-        sent_message = draft.get("message") or {}
-        return {
-            "draft_id": draft.get("id"),
-            "message_id": sent_message.get("id"),
-            "thread_id": sent_message.get("threadId"),
-        }
+        if attachment_paths:
+            content = with_attachments(content, tuple(attachment_paths), self._settings.uploads)
+        return save_draft(self._client_for(account), content, reply_to_message_id)
 
     def send_draft(self, account: str, draft_id: str) -> dict[str, Any]:
         """Send a saved draft, after the owner approves it (config send.confirm).
@@ -209,6 +208,19 @@ class MailService:
             )
         sent = client.post("drafts/send", {"id": draft_id})
         return {"sent": True, "message_id": sent.get("id"), "thread_id": sent.get("threadId")}
+
+    def save_attachment(self, account: str, message_id: str, attachment_id: str) -> dict[str, Any]:
+        """Save one received attachment into the [downloads] folder (downloads.save_attachment).
+
+        Returns:
+            {"path", "size", "original_name"}.
+
+        Raises:
+            FileRefused: A type not on the allowlist, or too big.
+            MailError: As read(), or no such attachment.
+        """
+        client = self._client_for(account)
+        return save_attachment(client, message_id, attachment_id, self._settings.downloads)
 
     def send_to_self(self, subject: str, body: str) -> dict[str, Any]:
         """Send a plain-text email from SELF_ADDRESS's account to SELF_ADDRESS, with no dialog.

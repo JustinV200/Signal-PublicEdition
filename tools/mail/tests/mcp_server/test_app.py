@@ -23,10 +23,11 @@ EXPECTED_TOOLS = (
     "mail_search",
     "mail_read",
     "mail_thread",
+    "mail_attachment",
     "mail_draft",
     "mail_send_draft",
 )
-CONTENT_TOOLS = ("mail_search", "mail_read", "mail_thread")
+CONTENT_TOOLS = ("mail_search", "mail_read", "mail_thread", "mail_attachment")
 # One call per tool, with arguments that hit every fake route below.
 CALLS = (
     ("mail_accounts", {}),

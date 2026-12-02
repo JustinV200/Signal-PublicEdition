@@ -105,6 +105,10 @@ Schools and companies that run Google Workspace decide whether outside apps may 
   Claude then reads it there, for example `mail_search personal "to:you@school.example.edu"`. Some organisations also turn off forwarding; if the option is missing, that's why. Replies drafted this way come from your Gmail account, not the blocked one.
 - **Ask the IT admins** to allow the app by its client ID. It's the `client_id` value in `google_client.json`, which isn't secret.
 
+## 7. Optional: settings
+
+Nothing else is needed. To change a default, run `setup config mail` (or copy `tools/mail/mail.example.toml` to `tools/mail/.state/mail.toml` and edit it). It holds the send dialog switch, the folders attachments may come from (`[uploads] roots`, default the repo's `life/` folder; add the folders holding files you want Claude to attach, such as `C:\Users\you\Documents`), where received attachments are saved (`[downloads] folder`, default `tools/mail/.downloads/`), the size caps and the allowed attachment types. Restart Claude Code afterwards so the `mail` server reads it.
+
 ## Where the console may differ (unverified)
 
 These points weren't checked against the live console:

@@ -9,13 +9,16 @@ from collections.abc import Callable
 from typing import Any
 
 from mail_tool.auth import AccountRecord
+from mail_tool.config import Settings
 from mail_tool.errors import AccountError
-from mail_tool.gmail import API_BASE
+from mail_tool.gmail import API_BASE, UPLOAD_BASE
 from mail_tool.service import MailService, SendGate
 
 # Planted secrets: tests assert these never show up in any output or error.
 SECRET_REFRESH_TOKEN = "1//REFRESH-TOKEN-must-never-leak"
 SECRET_CLIENT_SECRET = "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k"
+
+UPLOAD_ROUTE = "upload/"
 
 PERSONAL = AccountRecord("personal", "owner@example.com", SECRET_REFRESH_TOKEN)
 # The account whose address is the self-only send's SELF_ADDRESS.
@@ -52,7 +55,10 @@ class FakeSession:
         self.calls: list[tuple[str, str, dict[str, Any]]] = []
 
     def request(self, method: str, url: str, **kwargs: Any) -> FakeResponse:
-        path = url.removeprefix(API_BASE)
+        # Upload-endpoint calls are routed as "upload/<path>", so tests can tell them apart.
+        is_upload = url.startswith(UPLOAD_BASE)
+        path = UPLOAD_ROUTE + url.removeprefix(UPLOAD_BASE) if is_upload else url
+        path = path.removeprefix(API_BASE)
         self.calls.append((method, path, kwargs))
         outcome = self.routes.get((method, path))
         if isinstance(outcome, list):
@@ -102,12 +108,15 @@ class FakeOwner:
 
 
 def make_service(
-    session: FakeSession, owner: Callable[..., bool] | None = None, *records: AccountRecord
+    session: FakeSession,
+    owner: Callable[..., bool] | None = None,
+    *records: AccountRecord,
+    settings: Settings | None = None,
 ) -> MailService:
-    """A MailService over FakeStore(records or PERSONAL), `session` and a fake dialog."""
+    """A MailService over FakeStore(records or PERSONAL), `session`, a fake dialog and settings."""
     store = FakeStore(*(records or (PERSONAL,)))
     gate = SendGate(is_enabled=True, ask=owner or FakeOwner(False))
-    return MailService(store, lambda _record: session, gate)
+    return MailService(store, lambda _record: session, gate, settings)
 
 
 def b64(text: str, charset: str = "utf-8") -> str:
@@ -126,9 +135,10 @@ def text_part(mime_type: str, text: str, charset: str = "utf-8") -> dict[str, An
     }
 
 
-def attachment_part(filename: str, mime_type: str, size: int) -> dict[str, Any]:
+def attachment_part(filename: str, mime_type: str, size: int, part_id: str = "1") -> dict[str, Any]:
     """An attachment part (no data, like Gmail's format=full)."""
     return {
+        "partId": part_id,
         "mimeType": mime_type,
         "filename": filename,
         "body": {"size": size, "attachmentId": "ANGjdJ-att"},

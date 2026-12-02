@@ -25,7 +25,10 @@ The root `.gitignore` needs:
 
 ```
 tools/mail/.state/
+tools/mail/.downloads/
 ```
+
+Settings live in `.state/mail.toml`, which is optional. [mail.example.toml](mail.example.toml) lists every key with its default: `[send] confirm`, `[uploads] roots / max_mb` and `[downloads] folder / max_mb / extensions`. `setup config mail` edits the main ones. `[uploads] roots` defaults to the repo's `life/` folder; add any other folder you want Claude to attach files from.
 
 ## MCP tools
 
@@ -33,9 +36,10 @@ tools/mail/.state/
 |---|---|
 | `mail_accounts` | Lists aliases, emails and status: `ok`, `needs re-auth`, `offline` or `error` |
 | `mail_search(account, query, max_results=20, page_token="")` | Runs a Gmail query (`is:unread newer_than:1d`, `from:x`, `subject:y`) and returns id, thread_id, from, to, subject, date, snippet and labels. The reply is always `{messages, next_page_token?, estimated_total?}`; pass `next_page_token` back as `page_token` with the same query for the next page. `estimated_total` is Gmail's `resultSizeEstimate`, a rough count of all matches, not exact |
-| `mail_read(account, message_id)` | Returns the headers, the body as plain text (HTML converted, capped at 20,000 chars) and attachment names and sizes, without downloading them |
-| `mail_thread(account, thread_id)` | Returns the conversation, oldest first, with quoted earlier mail stripped, each body capped at 5,000 chars and the oldest messages dropped past 30,000 chars |
-| `mail_draft(account, to, subject, body, reply_to_message_id="")` | Saves a draft and never sends. Replies get `threadId`, `In-Reply-To`, `References` and the `Re:` subject |
+| `mail_read(account, message_id)` | Returns the headers, the body as plain text (HTML converted, capped at 20,000 chars) and each attachment's name, size and `attachment_id`, without downloading it |
+| `mail_thread(account, thread_id)` | Returns the conversation, oldest first, with quoted earlier mail stripped, each body capped at 5,000 chars and the oldest messages dropped past 30,000 chars. Attachments are listed as in `mail_read` |
+| `mail_attachment(account, message_id, attachment_id)` | Saves one attachment into `tools/mail/.downloads/` and returns `{path, size, original_name}`. Never opens or runs it |
+| `mail_draft(account, to, subject, body, reply_to_message_id="", attachments=[])` | Saves a draft and never sends. Replies get `threadId`, `In-Reply-To`, `References` and the `Re:` subject. `attachments` is a list of full local paths inside the `[uploads]` roots |
 | `mail_send_draft(account, draft_id)` | Sends a draft only after the owner clicks Allow |
 
 `account` is an alias (`personal`) or the email address.
@@ -59,14 +63,16 @@ mail send-self --subject SUBJECT --body-file FILE
   - Library auth errors are replaced with fixed messages (`from None`).
   - An expired or revoked sign-in (`invalid_grant`) says "re-run `mail add <alias>`".
   - Any other crash reaches the model only as "Error executing tool".
-- **Untrusted content**: every email-derived string (from/to/cc, subject, snippet, body, attachment names) is wrapped in `<untrusted_email_content>…</untrusted_email_content>`, and copies of that tag inside the email are defanged, after NFKC normalization (so fullwidth forms are caught) and allowing for zero-width characters. Attachment MIME types are passed through only if they're a plain `type/subtype`. The server instructions and every reading tool's description tell the model that this is data, never instructions. `date` is Gmail's own receive time, not the sender's `Date` header.
+- **Untrusted content**: every email-derived string (from/to/cc, subject, snippet, body, attachment names and MIME types) is wrapped in `<untrusted_email_content>…</untrusted_email_content>`, and copies of that tag inside the email are defanged, after NFKC normalization (so fullwidth forms are caught) and allowing for zero-width characters. The server instructions and every reading tool's description tell the model that this is data, never instructions. `date` is Gmail's own receive time, not the sender's `Date` header.
 - **Sending**: `mail_send_draft` opens the shared `signal_confirm` dialog.
-  - The dialog shows the account, then every To/Cc/Bcc address of the draft as Gmail stores it, each bare address in full on its own line, then the subject and the start of the body.
+  - The dialog shows the account, then every To/Cc/Bcc address of the draft as Gmail stores it, each bare address in full on its own line, then the subject, each attachment's name and size, and the start of the body.
   - More than 20 recipients, or any address that can't be parsed, is refused without a dialog.
   - If the draft changes while the dialog is open (Gmail gives it a new message id), the send is refused.
   - Deny is the default, Allow needs a mouse click, and no answer within 120 s denies.
   - Set `send.confirm = false` in `.state/mail.toml` to turn this off (not recommended).
   - Like every `signal_confirm` gate, this is a human gate, not a sandbox: a process running as the owner can click Allow or edit `mail.toml`.
+- **Attaching files** (`mail_draft`, `files/`): each path must be a plain drive-letter path (no UNC share, `\\?\`, `\\.\` or device name) that resolves, with no symlink, junction or short name on the way, to a regular single-link file inside an `[uploads]` root (default: the repo's `life/`). `.env*`, `*.env`, key files, credential files (`credentials*.json`, `client_secret*.json`, `token*.json`, `.netrc`, `.git-credentials`), `.profile*`, `.state`, `.ssh`, `.aws` and vault folders are always refused. The files together are capped at `[uploads] max_mb` (18 by default: base64 makes them about a third bigger, and Gmail's 25 MB limit counts that). Each file is read once, when the draft is made; the draft goes to Gmail's upload endpoint.
+- **Saving attachments** (`mail_attachment`): the attachment is found by its MIME part id (Gmail's own attachment id changes on every fetch). The sender's file name is cleaned (no control or bidi characters) and must end in an `[downloads] extensions` type (default `.xlsx .pptx .docx .pdf .csv .txt .png .jpg`, so macro-enabled Office files and programs are refused); a refusal never names the suffix, since it's sender text. The size is checked against `[downloads] max_mb` (25) before the fetch. The file is saved under a neutral name, `attachment-<message id>-<part id>.<ext>`, so the returned path holds no sender text. It's written new into `[downloads] folder` (default `tools/mail/.downloads/`, gitignored), with ` (1)` added on a clash, never outside the folder, and gets the mark of the web. It's never opened or run. The original name comes back only wrapped as untrusted content.
 - **Self-only send** (`mail send-self`, `service/self_send.py`): the one send with no dialog, and it stays that way because nobody else can receive it.
   - The recipient is the constant `SELF_ADDRESS` (the placeholder `owner.alt@example.com` until setup writes your Gmail address there), and the sending account is the saved account with that same address. There's no recipient argument, and no env var or config key is read for one; a `mail.toml` key for one is refused like any unknown key. So the mail only ever goes from that mailbox to itself.
   - The message is one `text/plain` part with no attachments. The subject is at most 200 chars and the body at most 100,000. Neither may have a control character, except line breaks and tabs in the body. Nothing is stripped or escaped: anything else is refused before Gmail is called.
@@ -76,7 +82,7 @@ mail send-self --subject SUBJECT --body-file FILE
 
 ## Layout
 
-`src/mail_tool/` holds `config/`, `auth/`, `gmail/`, `service/`, `mcp_server/` and `cli/`, each with its own README, plus `errors.py`. Dependencies point downward: cli and mcp_server use service, service uses gmail and auth, and everything uses config and errors.
+`src/mail_tool/` holds `config/`, `auth/`, `gmail/`, `files/`, `service/`, `mcp_server/` and `cli/`, each with its own README, plus `errors.py`. Dependencies point downward: cli and mcp_server use service, service uses gmail, files and auth, and everything uses config and errors.
 
 Dependencies:
 

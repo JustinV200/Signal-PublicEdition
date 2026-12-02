@@ -24,3 +24,12 @@ ACCOUNTS_DIR: Path = STATE_DIR / "accounts"
 
 # Optional settings ([send] confirm = true). Kept in .state so one gitignore line covers it.
 CONFIG_PATH: Path = STATE_DIR / "mail.toml"
+
+
+def resolve_tool_path(value: str) -> Path:
+    """An absolute path for a config folder: absolute as given, else relative to TOOL_ROOT.
+
+    Nothing is created or checked on disk.
+    """
+    path = Path(value)
+    return path if path.is_absolute() else TOOL_ROOT / path

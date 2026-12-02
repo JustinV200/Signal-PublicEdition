@@ -43,6 +43,8 @@ tools/whiteboard/whiteboard.toml
 
 # mail tool local state: Google OAuth client file, DPAPI-encrypted sign-ins, config
 tools/mail/.state/
+# mail tool attachments saved by mail_attachment
+tools/mail/.downloads/
 
 # mail digest local state: search windows, announced items, run log
 tools/mail-digest/.state/
