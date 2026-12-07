@@ -58,6 +58,10 @@ On demand, say "check my assignments". It opens your school's Moodle and Google 
 
 "Analyse how rent changed in my city since 2020" drafts a plan for you to check, then collects data, analyses it, has a fresh critic review the work and leaves a report and an agent you can ask follow-up questions. Runs happen in a local daemon, which can start at every login (setup's optional startup step). Runs that touch personal data stay in a folder outside the repo (`private_root` in `setup config analysis-chamber`); the rest go in `life/analyses/`. See [tools/analysis-chamber/README.md](tools/analysis-chamber/README.md).
 
+## Council
+
+Say "/council should I take the job offer or stay?" (or "ask the council about X") for a debate on any question or decision. A President picks 3, 5 or 7 members with sharply different views, who give openings, rebut each other, propose and vote by instant-runoff; the President signs the winner or vetoes it back for another session (at most three). It costs about 17 agent calls for 5 members with no veto. Add `--show` to watch it live as an animated chamber in your browser, where you can speak from the gallery (no vote). Records go to `life/councils/<date>-<slug>/` (`transcript.json` and `ruling.md`). The gallery shows your name from `SIGNAL_OWNER_NAME` in `.env`. See [.claude/skills/council/SKILL.md](.claude/skills/council/SKILL.md).
+
 ## Whiteboard
 
 A projector and webcam turn a physical whiteboard into one Claude can see and draw on. "Look at the board", "draw a sequence diagram of the login flow", "show my TODO list". Calibrate once with "calibrate the board". When idle it shows the time, weather and news.

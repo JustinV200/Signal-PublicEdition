@@ -1,0 +1,195 @@
+/* effects.css: everything that moves. Bots blinking, fidgeting, walking,
+   talking, flinching, thinking and cheering; the President's gavel; the citizen's wave; the
+   session banner, the VETO / SIGNED stamp, the "deliberating" notice, confetti
+   and the final card. Stage and bubble classes are set by the js/view files. */
+
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes talk { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(3.2); } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes waddle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+@keyframes wave { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-150deg); } }
+@keyframes flinch { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px) rotate(-5deg); } 60% { transform: translateX(4px) rotate(4deg); } }
+@keyframes jump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-20px); } }
+@keyframes think { 0%, 100% { opacity: 0.35; transform: translate(-50%, 0); } 50% { opacity: 1; transform: translate(-50%, -4px); } }
+@keyframes march { to { stroke-dashoffset: -38; } }
+@keyframes pop { 0% { transform: scale(0.95); } 60% { transform: scale(1.02); } 100% { transform: scale(1); } }
+@keyframes drop-in { 0% { transform: translateY(-40px); opacity: 0; } 70% { transform: translateY(5px); } 100% { transform: translateY(0); opacity: 1; } }
+@keyframes slam { 0% { transform: rotate(-11deg) scale(3.4); opacity: 0; } 55% { transform: rotate(-11deg) scale(0.92); opacity: 1; } 75% { transform: rotate(-11deg) scale(1.06); } 100% { transform: rotate(-11deg) scale(1); } }
+@keyframes settle { to { transform: translate(190px, -165px) rotate(-11deg) scale(0.36); } }
+@keyframes shake { 0%, 100% { transform: translate(0, 0); } 15% { transform: translate(-9px, 4px); } 35% { transform: translate(8px, -5px); } 55% { transform: translate(-6px, 3px); } 75% { transform: translate(4px, -2px); } }
+@keyframes bang { 0% { transform: rotate(0); } 30% { transform: rotate(-32deg); } 55% { transform: rotate(48deg); } 70% { transform: rotate(30deg); } 85% { transform: rotate(48deg); } 100% { transform: rotate(0); } }
+@keyframes sign { to { stroke-dashoffset: 0; } }
+@keyframes rise { 0% { transform: translateY(60px) scale(0.92); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+@keyframes fall { to { transform: translateY(760px) rotate(340deg); } }
+@keyframes slide-in { 0% { transform: translateX(40px); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+
+/* Idle fidgets. glance: eyes drift toward the rostrum (--glance-x/y, set per bot by stage.js), then blink. */
+@keyframes glance {
+  0%, 36%, 64%, 91%, 100% { transform: translate(0, 0) scaleY(1); }
+  43%, 57% { transform: translate(var(--glance-x, 0), var(--glance-y, 0)) scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes sway { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2.6deg); } 75% { transform: rotate(2.6deg); } }
+@keyframes tap { 0%, 58%, 100% { transform: rotate(0); } 63%, 73%, 83% { transform: rotate(var(--tap, -24deg)); } 68%, 78%, 88% { transform: rotate(0); } }
+@keyframes hat-fix { 0%, 68%, 100% { transform: translateY(0) rotate(0); } 77% { transform: translateY(-4px) rotate(-9deg); } 88% { transform: translateY(1px) rotate(4deg); } }
+@keyframes reach-up { 0%, 64%, 100% { transform: rotate(0); } 73%, 91% { transform: rotate(-152deg); } }
+@keyframes check-watch { 0%, 52%, 100% { transform: rotate(0); } 60%, 84% { transform: rotate(-96deg); } }
+@keyframes peer-down { 0%, 54%, 100% { transform: rotate(0); } 62%, 84% { transform: rotate(7deg); } }
+
+/* ---- bots ---- */
+.bot-eye { animation: blink 4.6s infinite; }
+.bot[data-seat="1"] .bot-eye, .bot[data-seat="4"] .bot-eye { animation-delay: 1.3s; }
+.bot[data-seat="2"] .bot-eye, .bot[data-seat="5"] .bot-eye { animation-delay: 2.7s; }
+
+/* Waiting their turn, bots fidget: every one glances at the rostrum, and each
+   has one of five habits (data-fidget). Cycle lengths differ and the negative
+   delays start each seat partway through, so no two bots move in step. */
+.bot.is-idle .bot-eye { animation: glance 5.3s infinite; animation-delay: calc(var(--seat, 0) * -1.9s); }
+.bot.is-idle[data-fidget="0"] .bot-figure { animation: sway 3.4s ease-in-out infinite; }
+.bot.is-idle[data-fidget="1"] .bot-arm-left { animation: tap 4.3s infinite; }
+.bot.is-idle[data-fidget="2"] .bot-hat { animation: hat-fix 6.1s infinite; }
+.bot.is-idle[data-fidget="2"] .bot-arm-right { animation: reach-up 6.1s infinite; }
+.bot.is-idle[data-fidget="3"] .bot-arm-left { animation: check-watch 7.3s infinite; }
+.bot.is-idle[data-fidget="3"] .bot-head { animation: peer-down 7.3s infinite; }
+.bot.is-idle[data-fidget="4"] .bot-figure { animation: sway 4.7s ease-in-out infinite; }
+.bot.is-idle[data-fidget="4"] .bot-arm-right { --tap: 24deg; animation: tap 5.9s infinite; }
+/* [data-fidget] lifts this above the habit rules, whose shorthand would reset the delay. */
+.bot.is-idle[data-fidget] .bot-figure, .bot.is-idle[data-fidget] .bot-arm,
+.bot.is-idle[data-fidget] .bot-hat, .bot.is-idle[data-fidget] .bot-head {
+  animation-delay: calc(var(--seat, 0) * -1.37s);
+}
+
+.bot.is-walking .bot-art { animation: waddle 0.3s 4; }
+/* Called to the rostrum: a little hop first, then the walk. */
+.bot.is-walking.is-speaking .bot-art { animation: jump 0.4s 1, waddle 0.3s 0.4s 3; }
+.bot.is-speaking .bot-figure { animation: bob 0.55s infinite; }
+.bot.is-speaking .bot-mouth, #president.is-speaking .bot-mouth { animation: talk 0.26s infinite; }
+.bot.is-speaking .bot-arm-right { animation: wave 1.4s infinite; }
+.bot.is-targeted .bot-art { animation: flinch 0.6s 2; }
+.bot.is-cheering .bot-art, #scene.is-glad .bot-art { animation: jump 0.6s 4; animation-delay: calc(var(--seat, 0) * 0.09s); }
+#scene.is-celebrating .bot.is-cheering .bot-art { animation-iteration-count: infinite; }
+.bot.is-cheering .bot-arm { animation: wave 0.6s infinite; }
+
+/* "!" over a member being answered; "..." over everyone while the council thinks. */
+.bot.is-targeted::after, .bot.is-thinking::after {
+  position: absolute;
+  top: -30px;
+  left: 50%;
+  min-width: 26px;
+  padding: 0 6px;
+  color: var(--ink);
+  font: 800 17px/22px "Segoe UI", system-ui, sans-serif;
+  text-align: center;
+  content: "!";
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: 13px;
+  transform: translateX(-50%);
+}
+.bot.is-thinking::after { content: "\2026"; animation: think 1.5s infinite; animation-delay: calc(var(--seat, 0) * 0.2s); }
+
+.rebuttal-line { animation: march 0.9s linear infinite; }
+
+/* ---- President and gallery ---- */
+#president.is-banging .gavel-arm { animation: bang 0.9s 2; }
+#president.is-speaking #president-bot { animation: bob 0.7s infinite; }
+#gallery.is-speaking #citizen { animation: jump 0.7s 3; }
+#gallery.is-speaking .citizen-arm, #gallery.is-waving .citizen-arm { animation: wave 0.7s 4; }
+#gallery.is-speaking { border-style: dashed; }
+
+/* ---- panels ---- */
+#bubble.pop { animation: pop 0.3s ease-out; }
+.prop-row.is-new { animation: slide-in 0.45s ease-out; }
+.prop-row.is-out-now { animation: flinch 0.5s 2; }
+.prop-row.is-winner { animation: pop 0.5s 3; }
+
+/* ---- banner, waiting notice ---- */
+#banner, #waiting {
+  position: absolute;
+  top: 566px;
+  right: 340px;
+  left: 340px;
+  z-index: 950;
+  width: fit-content;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 7px 18px;
+  font: 700 19px Georgia, serif;
+  text-align: center;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.35);
+}
+#banner.drop-in { animation: drop-in 0.5s ease-out; }
+#waiting { z-index: 960; font-size: 16px; border-style: dashed; }
+/* Moving dots only while a live council is really thinking, not on a finished file. */
+#waiting.is-live::after { display: inline-block; width: 1.2em; text-align: left; content: ""; animation: dots 1.6s steps(1) infinite; }
+
+/* ---- the President's stamp ---- */
+#stamp {
+  position: absolute;
+  inset: 250px 340px auto;
+  z-index: 1200;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 6px 30px 10px;
+  color: var(--ink);
+  text-align: center;
+  background: var(--paper);
+  border: 9px double var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 0 0 5px var(--paper), 8px 12px 0 5px rgba(0, 0, 0, 0.4);
+  transform: rotate(-11deg);
+}
+/* Slam down in the middle, hold for the flourish, then settle by the dais so the floor shows again. */
+#stamp.slam { animation: slam 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2), settle 0.7s 2.8s ease-in-out forwards; }
+#stamp-word { display: block; font: 900 84px/1 Georgia, serif; letter-spacing: 0.06em; }
+#stamp-sub { display: block; font: 700 17px "Segoe UI", system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; }
+/* Veto: heavy solid frame with cross-hatching. Signed: double frame with a signature. */
+#stamp[data-decision="veto"] {
+  border-style: solid;
+  background: repeating-linear-gradient(45deg, var(--paper) 0 14px, #ecd9c2 14px 17px);
+}
+#stamp-flourish { display: none; width: 300px; height: 46px; margin: -4px auto 0; }
+#stamp[data-decision="sign"] #stamp-flourish { display: block; }
+#stamp-flourish path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 620;
+  stroke-dashoffset: 620;
+}
+#stamp.slam #stamp-flourish path { animation: sign 1.5s 0.6s ease-in-out forwards; }
+#scene.is-shaken { animation: shake 0.5s 0.3s; }
+
+/* ---- final ruling ---- */
+#final-card.rise { animation: rise 0.6s ease-out; }
+#scene.is-celebrating::before {
+  /* Confetti: one small square whose shadows are the other pieces. Decoration only. */
+  position: absolute;
+  top: -700px;
+  left: 0;
+  z-index: 2900;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
+  content: "";
+  background: var(--gold);
+  box-shadow:
+    90px 80px var(--paper), 180px 420px var(--gold), 260px 210px #f6a08a, 350px 600px var(--paper),
+    430px 40px #a5d6c8, 520px 340px var(--gold), 610px 520px var(--paper), 700px 150px #f6a08a,
+    790px 460px #a5d6c8, 880px 20px var(--gold), 960px 300px var(--paper), 1040px 580px #f6a08a,
+    1120px 120px var(--gold), 1200px 400px #a5d6c8, 140px 640px #f6a08a, 660px 680px var(--gold);
+  animation: fall 7s linear infinite;
+}
+
+/* No motion: for viewers who ask for it, and for #still links (see main.js). */
+.is-still #stage *, .is-still #stage *::before, .is-still #stage *::after { animation: none !important; transition: none !important; }
+.is-still #stamp-flourish path { stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: reduce) {
+  #stage *, #stage *::before, #stage *::after { animation: none !important; transition: none !important; }
+  #stamp-flourish path { stroke-dashoffset: 0; }
+}

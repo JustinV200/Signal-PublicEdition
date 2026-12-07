@@ -1,0 +1,188 @@
+<!--
+  art/cast.html: the drawings of everyone in the chamber, inlined into
+  chamber.html by show.py. Original artwork, no logos.
+  - Symbols: one hat per seat (hat-0..6) and one face/neck feature each
+    (feature-*), reused by bots.js through <use>. Hat symbols are drawn around
+    (0,0) = top centre of a head; feature symbols share the bot's 80x100 box.
+  - Templates: the member robot, President Fable (a generalissimo robot with
+    far too many medals), and the citizen.
+-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1 L11 6 L1 11 Z" fill="#fbf3e4" stroke="#241a14" stroke-width="1.5"/>
+    </marker>
+
+    <symbol id="hat-0" viewBox="-26 -32 52 38"><!-- top hat -->
+      <rect x="-12" y="-27" width="24" height="24" rx="2" fill="#241a14"/>
+      <rect x="-12" y="-12" width="24" height="5" fill="#e7bd5f"/>
+      <rect x="-20" y="-5" width="40" height="6" rx="3" fill="#241a14" stroke="#fbf3e4" stroke-width="1"/>
+    </symbol>
+    <symbol id="hat-1" viewBox="-26 -32 52 38"><!-- mortarboard -->
+      <path d="M-13 -11 h26 v10 h-26 z" fill="#241a14"/>
+      <path d="M0 -24 L25 -14 L0 -4 L-25 -14 Z" fill="#241a14" stroke="#fbf3e4" stroke-width="1.2"/>
+      <path d="M0 -14 L18 -11 V0" fill="none" stroke="#e7bd5f" stroke-width="2.2"/>
+      <circle cx="18" cy="1" r="3" fill="#e7bd5f" stroke="#241a14" stroke-width="1"/>
+    </symbol>
+    <symbol id="hat-2" viewBox="-26 -32 52 38"><!-- party hat -->
+      <path d="M-12 1 L0 -27 L12 1 Z" fill="#fbf3e4" stroke="#241a14" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M-8 -9 H8 M-4.5 -17 H4.5" stroke="#241a14" stroke-width="2.6"/>
+      <circle cx="0" cy="-27" r="4.2" fill="#e7bd5f" stroke="#241a14" stroke-width="1.8"/>
+    </symbol>
+    <symbol id="hat-3" viewBox="-26 -32 52 38"><!-- hard hat -->
+      <path d="M-17 -3 A17 17 0 0 1 17 -3 Z" fill="#e7bd5f" stroke="#241a14" stroke-width="2.2"/>
+      <path d="M0 -20 V-4" stroke="#241a14" stroke-width="3.4"/>
+      <rect x="-23" y="-5" width="46" height="6" rx="3" fill="#e7bd5f" stroke="#241a14" stroke-width="2.2"/>
+    </symbol>
+    <symbol id="hat-4" viewBox="-26 -32 52 38"><!-- antenna -->
+      <path d="M0 1 V-17" stroke="#241a14" stroke-width="3.4"/>
+      <circle cx="0" cy="-21" r="5.5" fill="#e7bd5f" stroke="#241a14" stroke-width="2.2"/>
+      <path d="M-11 -14 q-6 -7 0 -14 M11 -14 q6 -7 0 -14" fill="none" stroke="#241a14" stroke-width="2.2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="hat-5" viewBox="-26 -32 52 38"><!-- beret -->
+      <ellipse cx="-3" cy="-7" rx="21" ry="9" fill="#241a14" stroke="#fbf3e4" stroke-width="1"/>
+      <rect x="-15" y="-4" width="30" height="5" rx="2.5" fill="#241a14"/>
+      <path d="M2 -15 q2 -7 8 -6" fill="none" stroke="#241a14" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="hat-6" viewBox="-26 -32 52 38"><!-- cowboy hat -->
+      <path d="M-25 -4 Q-13 5 0 -1 Q13 5 25 -4 Q13 -10 0 -7 Q-13 -10 -25 -4 Z" fill="#8a5533" stroke="#241a14" stroke-width="2"/>
+      <path d="M-11 -6 Q-13 -24 -4 -21 Q0 -18 4 -21 Q13 -24 11 -6 Z" fill="#8a5533" stroke="#241a14" stroke-width="2"/>
+      <path d="M-11 -9 H11" stroke="#e7bd5f" stroke-width="3"/>
+    </symbol>
+
+    <symbol id="feature-mustache" viewBox="0 0 80 100">
+      <path d="M40 44 q-5 -4 -10 0 q-4 3 -9 -1 q2 8 10 7 q6 -1 9 -4 q3 3 9 4 q8 1 10 -7 q-5 4 -9 1 q-5 -4 -10 0 z" fill="#241a14"/>
+    </symbol>
+    <symbol id="feature-glasses" viewBox="0 0 80 100">
+      <g fill="rgba(255,255,255,0.35)" stroke="#241a14" stroke-width="2.4">
+        <circle cx="30" cy="36" r="8.5"/><circle cx="50" cy="36" r="8.5"/>
+        <path d="M38.5 36 h3 M21.5 36 h-6 M58.5 36 h6" fill="none"/>
+      </g>
+    </symbol>
+    <symbol id="feature-monocle" viewBox="0 0 80 100">
+      <circle cx="50" cy="36" r="9" fill="rgba(255,255,255,0.4)" stroke="#241a14" stroke-width="3.6"/>
+      <circle cx="50" cy="36" r="9" fill="none" stroke="#e7bd5f" stroke-width="1.8"/>
+      <path d="M58 41 q7 9 3 22" fill="none" stroke="#241a14" stroke-width="1.6" stroke-dasharray="2.5 2"/>
+    </symbol>
+    <symbol id="feature-bowtie" viewBox="0 0 80 100">
+      <path d="M40 63 l-11 -6.5 v13 z M40 63 l11 -6.5 v13 z" fill="#241a14" stroke="#fbf3e4" stroke-width="1"/>
+      <circle cx="40" cy="63" r="3" fill="#e7bd5f" stroke="#241a14" stroke-width="1.2"/>
+    </symbol>
+    <symbol id="feature-eyebrows" viewBox="0 0 80 100">
+      <path d="M22 25.5 l12 5 M58 25.5 l-12 5" stroke="#241a14" stroke-width="3.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="feature-beard" viewBox="0 0 80 100">
+      <path d="M17 49 Q19 64 40 68 Q61 64 63 49 Q52 56 40 56 Q28 56 17 49 Z" fill="#fbf3e4" stroke="#241a14" stroke-width="2"/>
+      <path d="M32 59 v4 M40 59 v6 M48 59 v4" stroke="#241a14" stroke-width="1.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="feature-scarf" viewBox="0 0 80 100">
+      <path d="M21 57 Q40 66 59 57 L60 65 Q40 74 20 65 Z" fill="#fbf3e4" stroke="#241a14" stroke-width="2"/>
+      <path d="M55 66 L68 79 L60 86 L51 71 Z" fill="#fbf3e4" stroke="#241a14" stroke-width="2"/>
+      <path d="M30 61 l-1 8 M40 63 v8 M50 61 l1 8 M56 75 l8 -5" stroke="#241a14" stroke-width="2.4"/>
+    </symbol>
+    <!-- Medals for the President's uniform, drawn hanging from (0,0). Made-up shapes, no real insignia. -->
+    <g id="medal-a">
+      <rect x="-2.7" y="0" width="5.4" height="4.6" fill="#7b2f3b" stroke="#241a14" stroke-width="0.8"/>
+      <circle cy="7.5" r="3" fill="#e7bd5f" stroke="#241a14" stroke-width="0.9"/>
+    </g>
+    <g id="medal-b">
+      <rect x="-2.7" y="0" width="5.4" height="4.6" fill="#fbf3e4" stroke="#241a14" stroke-width="0.8"/>
+      <path d="M0 0 v4.6" stroke="#1f2a55" stroke-width="1.8"/>
+      <path d="M0 4.4 l3.1 3.1 -3.1 3.1 -3.1 -3.1 z" fill="#e7bd5f" stroke="#241a14" stroke-width="0.9"/>
+    </g>
+    <g id="medal-c">
+      <rect x="-2.7" y="0" width="5.4" height="4.6" fill="#1f2a55" stroke="#241a14" stroke-width="0.8"/>
+      <circle cy="7.5" r="3" fill="#fbf3e4" stroke="#241a14" stroke-width="0.9"/>
+      <circle cy="7.5" r="1.1" fill="#7b2f3b"/>
+    </g>
+  </defs>
+</svg>
+
+<template id="tpl-bot">
+  <svg viewBox="0 0 80 100" class="bot-svg" aria-hidden="true">
+    <ellipse cx="40" cy="96" rx="24" ry="4" fill="rgba(0,0,0,0.3)"/>
+    <g class="bot-figure">
+      <rect class="bot-fill" x="24" y="87" width="13" height="9" rx="3.5"/>
+      <rect class="bot-fill" x="43" y="87" width="13" height="9" rx="3.5"/>
+      <rect class="bot-fill bot-arm bot-arm-left" x="11" y="61" width="10" height="21" rx="5"/>
+      <rect class="bot-fill bot-arm bot-arm-right" x="59" y="61" width="10" height="21" rx="5"/>
+      <rect class="bot-fill" x="21" y="57" width="38" height="33" rx="10"/>
+      <circle cx="40" cy="77" r="8.5" fill="#fbf3e4" stroke="#241a14" stroke-width="1.6"/>
+      <text class="bot-number" x="40" y="81.5" text-anchor="middle">1</text>
+      <g class="bot-head">
+        <rect class="bot-fill" x="10" y="19" width="60" height="41" rx="15"/>
+        <rect x="16" y="24" width="48" height="31" rx="11" fill="#fbf3e4" stroke="#241a14" stroke-width="1.4"/>
+        <ellipse class="bot-eye" cx="30" cy="36" rx="3.6" ry="5.2" fill="#241a14"/>
+        <ellipse class="bot-eye" cx="50" cy="36" rx="3.6" ry="5.2" fill="#241a14"/>
+        <rect class="bot-mouth" x="35" y="48.5" width="10" height="3" rx="1.5" fill="#241a14"/>
+        <use class="bot-hat" x="14" y="-12" width="52" height="38"/>
+        <use class="bot-feature" width="80" height="100"/>
+      </g>
+    </g>
+  </svg>
+</template>
+
+<template id="tpl-president">
+  <!-- President Fable: a comically over-decorated generalissimo robot. A made-up
+       character: soft olive cap with a cog badge, aviator shades, big epaulettes,
+       a sash, far too many medals (some on the sleeve) and a cigar-shaped gavel. -->
+  <svg viewBox="0 0 150 140" class="president-svg" aria-hidden="true">
+    <g class="gavel-arm">
+      <path d="M96 86 L117 64" stroke="#241a14" stroke-width="15" stroke-linecap="round"/>
+      <path d="M96 86 L117 64" stroke="#66753f" stroke-width="10.5" stroke-linecap="round"/>
+      <use href="#medal-a" x="108" y="68" transform="rotate(-44 108 68)"/>
+      <path d="M114 70 L128 42" stroke="#241a14" stroke-width="7" stroke-linecap="round"/>
+      <path d="M114 70 L128 42" stroke="#8a5533" stroke-width="4" stroke-linecap="round"/>
+      <g transform="rotate(27 129 36)">
+        <rect x="111" y="28" width="36" height="16" rx="8" fill="#6b4226" stroke="#241a14" stroke-width="2.2"/>
+        <rect x="119" y="28" width="6" height="16" fill="#e7bd5f" stroke="#241a14" stroke-width="1.2"/>
+        <path d="M140 29.4 A7 7 0 0 1 140 42.6 Z" fill="#cfc6b8" stroke="#241a14" stroke-width="1.2"/>
+      </g>
+    </g>
+    <path d="M34 86 L22 106" stroke="#241a14" stroke-width="15" stroke-linecap="round"/>
+    <path d="M34 86 L22 106" stroke="#66753f" stroke-width="10.5" stroke-linecap="round"/>
+    <use href="#medal-b" x="29" y="88" transform="rotate(31 29 88)"/><use href="#medal-c" x="24" y="96" transform="rotate(31 24 96)"/>
+    <rect x="37" y="76" width="56" height="48" rx="12" fill="#66753f" stroke="#241a14" stroke-width="2.5"/>
+    <path d="M40 81 L90 120 V107 L52 77 Z" fill="#7b2f3b" stroke="#e7bd5f" stroke-width="1.6"/>
+    <use href="#medal-a" x="52" y="84"/><use href="#medal-b" x="60" y="84"/><use href="#medal-c" x="68" y="84"/><use href="#medal-a" x="76" y="84"/>
+    <use href="#medal-c" x="44" y="95"/><use href="#medal-a" x="52" y="95"/><use href="#medal-b" x="60" y="95"/><use href="#medal-c" x="68" y="95"/><use href="#medal-a" x="76" y="95"/><use href="#medal-b" x="84" y="95"/>
+    <use href="#medal-a" x="44" y="106"/><use href="#medal-b" x="52" y="106"/><use href="#medal-c" x="60" y="106"/><use href="#medal-a" x="68" y="106"/><use href="#medal-b" x="76" y="106"/><use href="#medal-c" x="84" y="106"/>
+    <g stroke-linecap="round">
+      <path d="M27 81 v8 M32 82 v8 M37 83 v8 M42 83 v8 M88 83 v8 M93 83 v8 M98 82 v8 M103 81 v8" stroke="#241a14" stroke-width="4.4"/>
+      <path d="M27 81 v8 M32 82 v8 M37 83 v8 M42 83 v8 M88 83 v8 M93 83 v8 M98 82 v8 M103 81 v8" stroke="#e7bd5f" stroke-width="2.6"/>
+    </g>
+    <ellipse cx="35" cy="78" rx="12.5" ry="6" fill="#e7bd5f" stroke="#241a14" stroke-width="1.8"/>
+    <ellipse cx="95" cy="78" rx="12.5" ry="6" fill="#e7bd5f" stroke="#241a14" stroke-width="1.8"/>
+    <g class="bot-head">
+      <rect x="30" y="26" width="70" height="50" rx="18" fill="#fbf3e4" stroke="#241a14" stroke-width="2.5"/>
+      <rect x="37" y="37" width="56" height="33" rx="12" fill="#f0e2c6" stroke="#241a14" stroke-width="1.4"/>
+      <path d="M41 44 h22 q1 13 -10 13.5 q-11 0 -12 -13.5 z M67 44 h22 q-1 13.5 -12 13.5 q-11 -.5 -10 -13.5 z" fill="#241a14" stroke="#e7bd5f" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M63 45.5 h4" stroke="#e7bd5f" stroke-width="2.2"/>
+      <path class="bot-eye" d="M45.5 47.5 h6 M71.5 47.5 h6" stroke="#fbf3e4" stroke-width="1.8" stroke-linecap="round"/>
+      <rect class="bot-mouth" x="59" y="62.5" width="12" height="3.4" rx="1.7" fill="#241a14"/>
+      <path d="M27 31 Q23 10 40 7 Q65 1 90 7 Q107 10 103 31 Z" fill="#66753f" stroke="#241a14" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M37 13 Q65 6 93 13" fill="none" stroke="#4a5630" stroke-width="2"/>
+      <path d="M25 30 Q65 20 105 30 Q109 38 100 37.5 Q65 28 30 37.5 Q21 38 25 30 Z" fill="#4a5630" stroke="#241a14" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="65" cy="16" r="6.4" fill="none" stroke="#e7bd5f" stroke-width="2.6" stroke-dasharray="2.2 2.27"/>
+      <circle cx="65" cy="16" r="5" fill="#e7bd5f" stroke="#241a14" stroke-width="1.3"/>
+      <circle cx="65" cy="16" r="1.8" fill="#241a14"/>
+    </g>
+  </svg>
+</template>
+
+<template id="tpl-citizen">
+  <svg viewBox="0 0 76 84" class="citizen-svg" aria-hidden="true">
+    <g class="citizen-arm">
+      <path d="M52 58 Q62 50 64 34" fill="none" stroke="#241a14" stroke-width="12" stroke-linecap="round"/>
+      <path d="M52 58 Q62 50 64 34" fill="none" stroke="#5c6f8f" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="64" cy="30" r="5.5" fill="#f1c9a5" stroke="#241a14" stroke-width="1.8"/>
+    </g>
+    <path d="M12 84 V64 Q12 48 36 48 Q60 48 60 64 V84 Z" fill="#5c6f8f" stroke="#241a14" stroke-width="2.2"/>
+    <path d="M29 49 l7 10 l7 -10" fill="none" stroke="#241a14" stroke-width="1.8"/>
+    <circle cx="36" cy="29" r="17.5" fill="#f1c9a5" stroke="#241a14" stroke-width="2.2"/>
+    <path d="M18.5 28 Q19 8 38 9 Q56 10 53.5 28 Q45 17 31 19.5 Q22 21 18.5 28 Z" fill="#3a2a20"/>
+    <circle cx="30" cy="31" r="2.3" fill="#241a14"/>
+    <circle cx="43" cy="31" r="2.3" fill="#241a14"/>
+    <path class="citizen-mouth" d="M31 38 q5.5 4.5 11 0" fill="none" stroke="#241a14" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+</template>

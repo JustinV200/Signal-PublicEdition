@@ -1,0 +1,206 @@
+/* cast.css: everyone and everything standing on the chamber floor: the
+   backdrop, the gallery with the citizen, President Fable's dais, the
+   members' robots and desks, the microphone, and the lines drawn between them.
+   Body colours are flair only; seat number, hat, feature and name tag identify
+   a member. */
+
+#backdrop, #links { position: absolute; inset: 0; width: 1280px; height: 624px; }
+#links { z-index: 200; pointer-events: none; }
+
+/* ---- gallery (top left) ---- */
+#gallery {
+  position: absolute;
+  top: 8px;
+  left: 16px;
+  z-index: 880;
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  width: 312px;
+  height: 132px;
+  padding: 0 14px 22px;
+  background: #17142b;
+  border: 3px solid var(--gold);
+  border-radius: 90px 90px 8px 8px;
+}
+/* The balcony rail, in front of the citizen. */
+#gallery::after {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  left: -3px;
+  height: 26px;
+  content: "";
+  background: repeating-linear-gradient(90deg, var(--wood) 0 10px, var(--wood-2) 10px 14px);
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+}
+#citizen { width: 84px; height: 93px; margin-left: 26px; transform-origin: 50% 100%; }
+.citizen-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.citizen-arm { transform: rotate(38deg); transform-origin: 52px 58px; transform-box: view-box; }
+.gallery-label {
+  margin-bottom: 26px;
+  color: var(--paper);
+  font: 700 17px/1.15 Georgia, serif;
+}
+.gallery-label small { display: block; font: 600 11.5px "Segoe UI", system-ui, sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
+
+/* ---- the President (top centre) ---- */
+#president { position: absolute; top: 14px; left: 540px; z-index: 250; width: 200px; height: 200px; }
+#president-bot { width: 190px; height: 177px; margin-left: 15px; }
+.president-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.gavel-arm { transform-origin: 96px 86px; transform-box: view-box; }
+#president .nameplate {
+  position: absolute;
+  top: 150px;
+  right: 0;
+  left: 0;
+  padding: 8px 4px 11px;
+  color: var(--paper);
+  font: 700 14px Georgia, serif;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+  background: var(--wood);
+  border: 3px solid var(--ink);
+  border-radius: 8px 8px 3px 3px;
+  box-shadow: inset 0 -8px 0 var(--wood-2);
+}
+
+/* ---- microphone on the rostrum ---- */
+#mic {
+  position: absolute;
+  top: 262px;
+  left: 686px;
+  z-index: 345;
+  width: 4px;
+  height: 78px;
+  background: var(--ink);
+  border-radius: 2px;
+}
+#mic::before {
+  position: absolute;
+  top: -12px;
+  left: -8px;
+  width: 16px;
+  height: 20px;
+  content: "";
+  background: repeating-linear-gradient(0deg, #cfc6b8 0 3px, #8d8478 3px 5px);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  transform: rotate(-24deg);
+}
+
+/* ---- member robots ---- */
+.bot {
+  /* Anchored at the feet: bots.js translates this point to a scene position. */
+  position: absolute;
+  top: -96px;
+  left: -40px;
+  width: 80px;
+  height: 100px;
+  cursor: pointer;
+  transition: transform calc(1.15s / var(--speed)) cubic-bezier(0.45, 0.05, 0.3, 1);
+}
+.bot-art { width: 100%; height: 100%; transform-origin: 50% 96%; }
+#scene[data-count="7"] .bot-svg { transform: scale(0.9); transform-origin: 50% 96%; }
+.bot-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.bot-fill { fill: var(--bot, #d97757); stroke: var(--ink); stroke-width: 2.2; }
+.bot-number { fill: var(--ink); font: 800 13px "Segoe UI", system-ui, sans-serif; }
+.bot-head, .bot-figure, .bot-eye, .bot-mouth, .bot-arm, .bot-hat { transform-box: fill-box; transform-origin: 50% 100%; }
+.bot-eye { transform-origin: 50% 50%; }
+.bot-arm { transform-origin: 50% 10%; }
+.bot-plain { display: grid; place-items: center; height: 100%; font-weight: 800; background: var(--paper); border-radius: 50%; }
+
+/* Seven body colours that also differ in lightness. Flair, never the only cue. */
+.bot[data-seat="0"] { --bot: #d97757; }
+.bot[data-seat="1"] { --bot: #f6e6bf; }
+.bot[data-seat="2"] { --bot: #2e6c70; }
+.bot[data-seat="3"] { --bot: #f0b94a; }
+.bot[data-seat="4"] { --bot: #5b4588; }
+.bot[data-seat="5"] { --bot: #a5d6c8; }
+.bot[data-seat="6"] { --bot: #a54b4b; }
+
+/* Hover or focus a bot to read its philosophy. */
+.bot-card {
+  position: absolute;
+  bottom: 112px;
+  left: 50%;
+  display: none;
+  width: 250px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.35;
+  cursor: default;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.35);
+  transform: translateX(-50%);
+}
+.bot-card strong { display: block; font: 700 15px Georgia, serif; }
+.bot-card span { display: block; margin: 3px 0; font-style: italic; }
+.bot-card em { display: block; font-style: normal; font-weight: 600; }
+.bot:hover, .bot:focus-visible { z-index: 2500 !important; }
+.bot:hover .bot-card, .bot:focus-visible .bot-card { display: block; }
+
+/* ---- desks ---- */
+.desk {
+  position: absolute;
+  top: -9px;
+  left: -55px;
+  display: flex;
+  align-items: center;
+  width: 110px;
+  height: 52px;
+  padding: 4px 5px 9px;
+  background: var(--wood);
+  border: 2.5px solid var(--ink);
+  border-radius: 9px 9px 4px 4px;
+  box-shadow: inset 0 -7px 0 var(--wood-2);
+}
+#scene[data-count="7"] .desk { left: -47px; width: 94px; padding: 4px 4px 8px; }
+.desk-seat {
+  /* Pinned to the desk's corner so the nameplate gets the full width. */
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--paper);
+  font-weight: 800;
+  font-size: 12px;
+  background: var(--ink);
+  border: 1.5px solid var(--paper);
+  border-radius: 50%;
+}
+.desk-name {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  padding: 1px 3px;
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.12;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+}
+
+/* ---- bubble tail and rebuttal lines (drawn in #links, behind the bots) ---- */
+.tail { fill: var(--paper); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.rebuttal-line {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 10 9;
+}

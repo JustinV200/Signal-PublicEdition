@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<!--
+  chamber.html: markup shell of the council chamber animation.
+  show.py inlines the css/, js/ and art/ files into the slots below and fills
+  the TRANSCRIPT, LIVE_TOKEN and CITIZEN_NAME slots, giving one self-contained page (no network,
+  no external fonts). Everything is laid out on a fixed 1280x720 stage that
+  js/controls/controls.js scales to fit the window. Transcript text is only ever set with
+  textContent (see js/dom.js).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:">
+<title>Council Chamber</title>
+<link rel="icon" href="data:,">
+<style>/*__CHAMBER_CSS__*/</style>
+</head>
+<body>
+<div id="stage">
+  <header id="topbar">
+    <span class="seal" aria-hidden="true">&#9878;</span>
+    <h1 id="question" title="The question before the council"></h1>
+    <span id="session-pill" class="pill"></span>
+    <span id="phase-pill" class="pill"></span>
+    <span id="live-pill" class="pill" hidden></span>
+  </header>
+
+  <main id="scene">
+    <!--__CHAMBER_BACKDROP__-->
+    <div id="gallery" title="The citizen in the gallery: can speak but has no vote.">
+      <div id="citizen"></div>
+      <div class="gallery-label"><span id="citizen-name">Citizen</span><small>gallery &middot; no vote</small></div>
+    </div>
+    <div id="president" title="President Fable signs or vetoes what the congress passes.">
+      <div id="president-bot"></div>
+      <div class="nameplate" id="president-name">President Fable</div>
+    </div>
+    <div id="mic" aria-hidden="true"></div>
+    <div id="desks"></div>
+    <div id="bots"></div>
+    <svg id="links" viewBox="0 0 1280 624" aria-hidden="true"></svg>
+
+    <section id="bubble" aria-live="polite">
+      <header id="bubble-head">
+        <span id="bubble-who"></span>
+        <span id="bubble-kind" class="tag"></span>
+      </header>
+      <h2 id="bubble-title"></h2>
+      <div id="bubble-body" tabindex="0"></div>
+      <button type="button" id="bubble-more" title="There is more text below: click or scroll" hidden>&#9660; more below</button>
+    </section>
+
+    <section id="board" aria-label="Board">
+      <h2 id="board-title"></h2>
+      <div id="board-body"></div>
+      <p id="board-note"></p>
+    </section>
+
+    <div id="banner" hidden></div>
+    <div id="stamp" hidden><span id="stamp-word"></span>
+      <svg id="stamp-flourish" viewBox="0 0 300 46" aria-hidden="true"><path d="M8 30 C30 2 44 44 62 22 S92 4 104 26 S128 42 146 20 S176 6 190 28 S230 40 292 12"/></svg>
+      <span id="stamp-sub"></span>
+    </div>
+    <div id="waiting" hidden></div>
+
+    <section id="final-card" class="overlay" hidden aria-label="Final ruling">
+      <h2 id="final-heading"></h2>
+      <p id="final-outcome"></p>
+      <h3 id="final-title"></h3>
+      <div id="final-text"></div>
+      <h4>The President's reason</h4>
+      <div id="final-reason"></div>
+      <div class="overlay-buttons">
+        <button type="button" id="final-close">Back to the chamber</button>
+        <button type="button" id="final-replay">Replay from the start (R)</button>
+      </div>
+    </section>
+
+    <section id="roster" class="overlay" hidden aria-label="Members">
+      <h2>The members</h2>
+      <div id="roster-list"></div>
+      <div class="overlay-buttons"><button type="button" id="roster-close">Close (M)</button></div>
+    </section>
+
+    <section id="detail" class="overlay" hidden aria-label="Proposal">
+      <h2 id="detail-title"></h2>
+      <p id="detail-by"></p>
+      <div id="detail-text"></div>
+      <div class="overlay-buttons"><button type="button" id="detail-close">Close (Esc)</button></div>
+    </section>
+  </main>
+
+  <footer id="controls">
+    <div id="beat-progress" aria-hidden="true"><div id="beat-progress-fill"></div></div>
+    <div class="control-row">
+      <button type="button" id="btn-restart" title="Restart (R)">&#8634; Restart</button>
+      <button type="button" id="btn-prev" title="Previous step (Left arrow)">&#9664; Back</button>
+      <button type="button" id="btn-play" title="Play or pause (Space)">Pause</button>
+      <button type="button" id="btn-next" title="Next step (Right arrow)">Next &#9654;</button>
+      <button type="button" id="btn-phase" title="Skip to the next phase (N)">Next phase &#9197;</button>
+      <button type="button" id="btn-latest" title="Jump to the latest step (L)" hidden>Latest &#8677;</button>
+      <label class="speed">Speed
+        <select id="speed" title="Speed ([ slower, ] faster)">
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1x</option>
+          <option value="2">2x</option>
+          <option value="4">4x</option>
+        </select>
+      </label>
+      <span id="step-count" class="pill"></span>
+      <span id="keys-hint">Space play &middot; &larr; &rarr; step &middot; N next phase &middot; B back a phase &middot; R restart &middot; T full statements &middot; M members &middot; F fullscreen</span>
+      <span class="spacer"></span>
+      <form id="floor-form" hidden>
+        <label for="floor-text">Speak from the gallery (no vote):</label>
+        <input id="floor-text" type="text" maxlength="1000" autocomplete="off" placeholder="Speak from the gallery (no vote)">
+        <button type="submit" id="floor-send" title="Send your remark to the floor (Enter)">Send</button>
+        <span id="floor-status" role="status"></span>
+      </form>
+      <button type="button" id="btn-ruling" hidden>Show the ruling</button>
+      <button type="button" id="btn-roster" title="Show the members (M)">Members</button>
+      <button type="button" id="btn-full" title="Fullscreen (F)">Fullscreen</button>
+    </div>
+  </footer>
+</div>
+
+<!--__CHAMBER_CAST__-->
+
+<script>
+const TRANSCRIPT = /*__TRANSCRIPT__*/null;
+const LIVE_TOKEN = /*__LIVE_TOKEN__*/null;
+const CITIZEN_NAME = /*__CITIZEN_NAME__*/null;
+</script>
+<script>/*__CHAMBER_JS__*/</script>
+</body>
+</html>

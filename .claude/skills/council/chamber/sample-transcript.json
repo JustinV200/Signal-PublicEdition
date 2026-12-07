@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "question": "Should I rewrite my working Python side project in Rust over winter break?",
+  "created": "2026-12-07T15:02:11-05:00",
+  "president": {"name": "President Fable", "model": "fable"},
+  "members": [
+    {"id": "m1", "name": "Sen. Shipley Fridays",
+     "philosophy": "Working software in someone's hands beats perfect software in a branch.",
+     "seat_role": "Polish and rewrites that quietly replace shipping."},
+    {"id": "m2", "name": "Sen. Ferris Borrow-Checker",
+     "philosophy": "If the compiler can prove it, you never have to debug it at 3 a.m.",
+     "seat_role": "Whole classes of bugs that Python lets through and Rust would refuse."},
+    {"id": "m3", "name": "Sen. Yagni Occam",
+     "philosophy": "The best code is the code you never write.",
+     "seat_role": "Work nobody asked for, dressed up as a requirement."},
+    {"id": "m4", "name": "Sen. Cassandra Techdebt",
+     "philosophy": "Every shortcut is a loan, and the interest compounds while you sleep.",
+     "seat_role": "Long-run costs nobody is pricing in today."},
+    {"id": "m5", "name": "Sen. Mea Sure-Twice",
+     "philosophy": "Measure first; opinions are free and mostly wrong.",
+     "seat_role": "Decisions made on vibes instead of numbers."}
+  ],
+  "sessions": [
+    {
+      "n": 1,
+      "remarks": [
+        {"before": "rebuttals", "text": "For the record: the only slow part is the loop that redraws the chart. Everything else feels fine. Also, I would like to actually have a winter break."}
+      ],
+      "openings": [
+        {"member": "m1", "headline": "No rewrite. Spend the break shipping the two features users keep asking for.", "text": "The project works. People use it. A rewrite ships nothing new for a month and then, if we are lucky, ships the same thing again with a crab on it. Winter break is three weeks of rare free time. Spend it on the two features users keep asking for. Rust will still exist in the spring. My answer: no rewrite, ship features."},
+        {"member": "m2", "headline": "Rewrite all of it in Rust: argue with the compiler now, not production later.", "text": "Last month this project crashed on a None that a type checker would have caught before lunch. Python lets you write the bug today and meet it in production. Rust makes you argue with the compiler now, which is cheaper than arguing with a stack trace later. Break is the one time there is room for the learning curve. My answer: rewrite it, all of it, properly."},
+        {"member": "m3", "headline": "Do nothing. It works, and a break is called a break for a reason.", "text": "I notice nobody has said what is wrong with the thing. It works. A rewrite is forty hours to arrive where we already are. New features are also work nobody has proven is needed. My answer: do nothing. Close the laptop. The cheapest, most reliable code change is the one that stays unwritten, and the break is called a break for a reason."},
+        {"member": "m4", "headline": "Rust or Python matters less than tests, a deadline and paying down debt.", "text": "Doing nothing is also a decision, and it bills monthly. The code has no tests, one 900-line file, and a dependency two major versions behind. Whether the language is Python or Rust matters less than whether anyone can change it safely a year from now. My answer: if there is a rewrite, it gets a hard deadline and tests; if not, pay down the debt we already have."},
+        {"member": "m5", "headline": "No verdict until someone profiles it. Five senators, zero numbers.", "text": "Five senators, zero numbers. Is it slow? Where? How slow? We are debating a cure before anyone has taken a temperature. One afternoon with a profiler tells us whether Rust buys ten percent or ten times. My answer: no verdict yet. Profile it first, then decide with the flame graph on the table."}
+      ],
+      "rebuttals": [
+        {"member": "m1", "targets": ["m2", "m3"], "headline": "A full rewrite for one None is burning the house to kill a spider.", "text": "m2, a full rewrite to fix one None is burning the house down to kill a spider. Add a type checker; it takes an evening. m3, 'do nothing' ignores that the gallery just told us one loop is slow. Something is wrong, it is just small. Fix the small thing and ship."},
+        {"member": "m2", "targets": ["m1", "m5"], "headline": "Features on a crashing base is a second floor on a tent.", "text": "m1, shipping features on a base that crashes is building a second floor on a tent. m5, profiling tells you about speed, not correctness; a flame graph never caught a None. The gallery says one loop is slow. I say one loop is slow so far."},
+        {"member": "m3", "targets": ["m2", "m4"], "headline": "A deadline on work we do not need is still work we do not need.", "text": "m2, 'so far' is how every unneeded project begins. m4, a deadline on work we do not need is still work we do not need. The gallery wants a break. I am the only senator who has proposed giving them one."},
+        {"member": "m4", "targets": ["m3", "m1"], "headline": "I can live with Python, but somebody must write down what done means.", "text": "m3, the gallery asked for a break, not for a codebase that rots while they are on it. m1, features on a 900-line file with no tests is how you get a 1,400-line file with no tests. I can live with Python. I cannot live with nobody writing down what done means."},
+        {"member": "m5", "targets": ["m2", "m3"], "headline": "One slow loop and one None is a sample size of two.", "text": "m2, you want to rewrite everything because one loop is slow and one None got through. That is a sample size of two. m3, 'do nothing' is also unmeasured; you have not shown the slow loop is tolerable. The gallery gave us our first data point. I would like a second."}
+      ],
+      "proposals": [
+        {"id": "p1", "author": "m1", "title": "Ship Python, skip the rewrite", "text": "Keep the project in Python. No rewrite over break. Add a type checker in one evening, then spend the break shipping the two most-requested features."},
+        {"id": "p2", "author": "m2", "title": "Full Rust rewrite", "text": "Rewrite the whole project in Rust over winter break, module by module, with the Python version frozen until the Rust one passes the same manual checks."},
+        {"id": "p3", "author": "m3", "title": "Do nothing", "text": "Change nothing over break. Revisit in January only if someone other than the author complains about speed."},
+        {"id": "p4", "author": "m4", "title": "Rewrite with a deadline", "text": "Rewrite in Rust only with a written definition of done, tests first, and a hard stop on day 14. If it is not done by then, the Python version stays and the Rust branch is deleted."},
+        {"id": "p5", "author": "m5", "title": "Profile first", "text": "Spend one afternoon profiling. Decide on a rewrite only after the numbers are in, and write the numbers down."}
+      ],
+      "votes": [
+        {"member": "m1", "ranking": ["p1", "p5", "p4", "p3", "p2"], "reason": "Shipping first; measuring is at least quick; a full rewrite is last."},
+        {"member": "m2", "ranking": ["p2", "p4", "p5", "p1", "p3"], "reason": "Rust first, bounded Rust second, and doing nothing is not a plan."},
+        {"member": "m3", "ranking": ["p3", "p1", "p5", "p4", "p2"], "reason": "Least work first. The full rewrite is the most work, so it is last."},
+        {"member": "m4", "ranking": ["p4", "p5", "p2", "p1", "p3"], "reason": "Anything with a definition of done beats anything without one."},
+        {"member": "m5", "ranking": ["p5", "p1", "p4", "p3", "p2"], "reason": "Measure first; failing that, at least do not bet the break on a guess."}
+      ],
+      "runoff": [
+        {"round": 1, "counts": {"p1": 1, "p2": 1, "p3": 1, "p4": 1, "p5": 1}, "eliminated": "p3",
+         "tiebreak": {"by": "president", "reason": "A five-way tie on first choices, and the full rewrite and doing nothing tie on Borda points too. I drop doing nothing: a council that resolves to do nothing did not need convening."}},
+        {"round": 2, "counts": {"p1": 2, "p2": 1, "p4": 1, "p5": 1}, "eliminated": "p2"},
+        {"round": 3, "counts": {"p1": 2, "p4": 2, "p5": 1}, "eliminated": "p5"},
+        {"round": 4, "counts": {"p1": 3, "p4": 2}, "eliminated": null}
+      ],
+      "resolution": {"proposal": "p1"},
+      "president": {"decision": "veto", "reason": "I veto. The resolution settles the question without the one thing Sen. Sure-Twice asked for and nobody supplied: a measurement. The gallery told this chamber exactly where it hurts, one loop that redraws the chart, and the winning text does not mention it. Sen. Techdebt is also right that shipping features with no definition of done is how debt compounds. Bring me a resolution that measures the slow loop, fixes it at the smallest scale that works, and has a stop date. And leave the citizen some of their break."}
+    },
+    {
+      "n": 2,
+      "remarks": [],
+      "openings": [
+        {"member": "m1", "headline": "Fair veto. Measure the loop, fix the loop, ship, in days not weeks.", "text": "Fine. The veto is fair: I answered 'what should we ship' when the question was 'what is wrong'. Revised: measure the loop, fix the loop, ship. I still say the fix should take days, not the whole break."},
+        {"member": "m2", "headline": "Port only the hot loop to Rust: a beachhead, not an invasion.", "text": "I heard the chamber. A full rewrite lost and I will not pretend otherwise. But a slow hot loop is exactly where Rust earns its keep. Revised: port that one loop to Rust as a native extension. A beachhead, not an invasion."},
+        {"member": "m3", "headline": "Try the boring Python fix first; the Rust question may answer itself.", "text": "The President wants the smallest thing that works. That is my whole platform. Revised: try the boring fix first. Cache the chart data and redraw only what changed. If an afternoon of Python fixes it, the Rust question answers itself."},
+        {"member": "m4", "headline": "Any plan, if it writes down the target, the stop date and the fallback.", "text": "Revised: I will back any plan that has three things written down before work starts: the number we are trying to hit, the date we stop, and what happens if we miss. The language is negotiable. Those three are not."},
+        {"member": "m5", "headline": "Profile first, name a threshold in advance, port the loop only if we miss.", "text": "I would like the record to show that the veto asked for a measurement. Revised: profile the redraw loop first. If the boring fix gets it under a threshold we name in advance, stop. If not, port that loop only."}
+      ],
+      "rebuttals": [
+        {"member": "m1", "targets": ["m2"], "headline": "A native extension is a lot of ceremony for one loop.", "text": "m2, a native extension means a build step, a toolchain and a wheel for every platform. That is a lot of ceremony for one loop. Try m3's afternoon first."},
+        {"member": "m2", "targets": ["m3"], "headline": "Boring first, then Rust if the number says so. Keep the number honest.", "text": "m3, caching fixes this loop today. It does not fix the next one. But I accept the order: boring first, then Rust if the number says so. I only ask that the number be honest."},
+        {"member": "m3", "targets": ["m4"], "headline": "Three written rules is two too many, but they all prevent work.", "text": "m4, three written rules is two more than I would like, but they all prevent work, so I will allow it."},
+        {"member": "m4", "targets": ["m1", "m5"], "headline": "m1 and m5 describe the same plan; add my stop date and it passes.", "text": "m1 and m5 are now describing the same plan from different ends. Put my stop date on it and it is a resolution."},
+        {"member": "m5", "targets": ["m2"], "headline": "Agreed: write the threshold down before the profiler runs.", "text": "m2, 'honest number' is the nicest thing anyone has said in this chamber. Agreed: the threshold gets written down before the profiler runs, so nobody moves the goalposts."}
+      ],
+      "proposals": [
+        {"id": "p6", "author": "m1", "title": "Fix it in Python, then ship", "text": "Profile the redraw loop, fix it in Python, and spend the rest of break on features. No Rust."},
+        {"id": "p7", "author": "m2", "title": "Rust for the hot loop", "text": "Port the chart redraw loop to Rust as a native extension over break. Leave everything else in Python."},
+        {"id": "p8", "author": "m3", "title": "One boring afternoon", "text": "Spend one afternoon caching chart data so only changed points redraw. Then stop, whatever the result."},
+        {"id": "p9", "author": "m4", "title": "Measure, fix small, stop on a date", "text": "Merging m3 and m5. Day 1: profile the redraw loop and write down a target frame time. Days 2 and 3: try the cheap Python fix. Only if it misses the target, port that one loop to Rust, with a hard stop on day 10. Whatever happens, the last week of break is a break."},
+        {"id": "p10", "author": "m5", "title": "Profile-gated port", "text": "Profile first, name a threshold, and port the loop to Rust only if the Python fix misses it."}
+      ],
+      "votes": [
+        {"member": "m1", "ranking": ["p6", "p8", "p9", "p10", "p7"], "reason": "Python fix first; p9 is tolerable because Rust is only the fallback."},
+        {"member": "m2", "ranking": ["p9", "p7", "p10", "p8", "p6"], "reason": "p9 puts Rust exactly where the numbers send it, and I can win that on the merits."},
+        {"member": "m3", "ranking": ["p8", "p9", "p6", "p10", "p7"], "reason": "One afternoon is the least work; p9 at least guarantees a week off."},
+        {"member": "m4", "ranking": ["p9", "p10", "p7", "p8", "p6"], "reason": "It is the only one with a number, a date and a fallback."},
+        {"member": "m5", "ranking": ["p9", "p10", "p8", "p7", "p6"], "reason": "p9 is my proposal with a deadline attached, which makes it better than mine."}
+      ],
+      "runoff": [
+        {"round": 1, "counts": {"p6": 1, "p7": 0, "p8": 1, "p9": 3, "p10": 0}, "eliminated": null}
+      ],
+      "resolution": {"proposal": "p9"},
+      "president": {"decision": "sign", "reason": "Signed. This one measures before it cuts, which is what Sen. Sure-Twice asked for in session one. It tries Sen. Occam's boring fix first, keeps Sen. Borrow-Checker's Rust for the one place it could matter, carries Sen. Techdebt's stop date, and still ships, which should let Sen. Fridays sleep. It also returns a week of winter break to the citizen in the gallery, who asked for it. So ordered."}
+    }
+  ],
+  "final": {
+    "outcome": "signed",
+    "proposal": "p9",
+    "text": "Merging m3 and m5. Day 1: profile the redraw loop and write down a target frame time. Days 2 and 3: try the cheap Python fix. Only if it misses the target, port that one loop to Rust, with a hard stop on day 10. Whatever happens, the last week of break is a break.",
+    "reason": "Signed. This one measures before it cuts, which is what Sen. Sure-Twice asked for in session one. It tries Sen. Occam's boring fix first, keeps Sen. Borrow-Checker's Rust for the one place it could matter, carries Sen. Techdebt's stop date, and still ships, which should let Sen. Fridays sleep. It also returns a week of winter break to the citizen in the gallery, who asked for it. So ordered."
+  }
+}

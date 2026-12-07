@@ -1,0 +1,65 @@
+<!--
+  art/backdrop.html: the chamber itself, drawn once behind everything and
+  inlined into chamber.html by show.py: the back wall with its rotunda alcove
+  and dome ribs, columns, cog banners, the President's dais steps, the carpet the
+  desks stand on, and the speaker's rostrum in the middle. Scene is 1280x624.
+-->
+<svg id="backdrop" viewBox="0 0 1280 624" aria-hidden="true">
+  <defs>
+    <linearGradient id="wall-shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f1b3a"/><stop offset="1" stop-color="#3b3463"/>
+    </linearGradient>
+    <radialGradient id="dome-glow" cx="50%" cy="8%" r="75%">
+      <stop offset="0" stop-color="#fff3c4" stop-opacity="0.6"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="floor-shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d2f26"/><stop offset="1" stop-color="#5a4535"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="266" fill="url(#wall-shade)"/>
+  <rect y="262" width="1280" height="362" fill="url(#floor-shade)"/>
+
+  <!-- rotunda alcove and dome ribs behind the President -->
+  <path d="M440 262 V132 A200 122 0 0 1 840 132 V262 Z" fill="#17142b" stroke="#e7bd5f" stroke-width="4"/>
+  <path d="M640 12 V262 M560 22 Q572 140 572 262 M720 22 Q708 140 708 262 M494 62 Q506 170 506 262 M786 62 Q774 170 774 262"
+        fill="none" stroke="#e7bd5f" stroke-opacity="0.3" stroke-width="2"/>
+  <path d="M462 132 A178 104 0 0 1 818 132" fill="none" stroke="#e7bd5f" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="2 10"/>
+  <ellipse cx="640" cy="130" rx="196" ry="150" fill="url(#dome-glow)"/>
+  <circle cx="640" cy="34" r="15" fill="#fff3c4" stroke="#e7bd5f" stroke-width="3"/>
+
+  <!-- columns -->
+  <g fill="#d9ccb4" stroke="#241a14" stroke-width="2">
+    <rect x="414" y="100" width="22" height="158"/><rect x="408" y="90" width="34" height="11" rx="2"/><rect x="408" y="254" width="34" height="9" rx="2"/>
+    <rect x="844" y="100" width="22" height="158"/><rect x="838" y="90" width="34" height="11" rx="2"/><rect x="838" y="254" width="34" height="9" rx="2"/>
+  </g>
+  <path d="M420 104 V254 M430 104 V254 M850 104 V254 M860 104 V254" stroke="#241a14" stroke-opacity="0.35" stroke-width="1.5"/>
+
+  <!-- banners -->
+  <g fill="#7b2f3b" stroke="#e7bd5f" stroke-width="2.5">
+    <path d="M352 34 h38 v100 l-19 -15 l-19 15 z"/><path d="M890 34 h38 v100 l-19 -15 l-19 15 z"/>
+  </g>
+  <!-- the cog from the President's cap, a made-up emblem -->
+  <g fill="none" stroke="#e7bd5f" stroke-width="4.6" stroke-dasharray="3.9 4">
+    <circle cx="371" cy="72" r="11.4"/><circle cx="909" cy="72" r="11.4"/>
+  </g>
+  <g fill="#e7bd5f" stroke="#241a14" stroke-width="1.6">
+    <circle cx="371" cy="72" r="9"/><circle cx="909" cy="72" r="9"/>
+  </g>
+  <g fill="#241a14"><circle cx="371" cy="72" r="3.2"/><circle cx="909" cy="72" r="3.2"/></g>
+
+  <rect y="259" width="1280" height="7" fill="#e7bd5f"/>
+
+  <!-- carpet under the semicircle of desks -->
+  <ellipse cx="640" cy="446" rx="322" ry="172" fill="#7b2f3b" stroke="#e7bd5f" stroke-width="3"/>
+  <ellipse cx="640" cy="446" rx="296" ry="152" fill="none" stroke="#e7bd5f" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="3 10"/>
+
+  <!-- the President's dais -->
+  <path d="M506 284 L522 262 H758 L774 284 Z" fill="#8a5533" stroke="#241a14" stroke-width="2"/>
+  <path d="M530 262 L548 200 H732 L750 262 Z" fill="#5f3821" stroke="#241a14" stroke-width="2"/>
+
+  <!-- the speaker's rostrum -->
+  <ellipse cx="640" cy="344" rx="62" ry="17" fill="#5f3821" stroke="#241a14" stroke-width="2"/>
+  <ellipse cx="640" cy="338" rx="62" ry="17" fill="#b98a55" stroke="#241a14" stroke-width="2"/>
+  <ellipse cx="640" cy="338" rx="46" ry="11" fill="none" stroke="#241a14" stroke-opacity="0.4" stroke-width="1.5" stroke-dasharray="4 5"/>
+</svg>
