@@ -23,6 +23,10 @@ MAX_FLOOR_BYTES = 4096
 # (which this server never answers).
 TOKEN_HEADER = "X-Council-Token"
 SOCKET_TIMEOUT_S = 10
+# How much of a refused POST body is read and thrown away before replying.
+# Closing with unread bytes makes Windows reset the socket, and the client
+# sees a connection error instead of the status.
+MAX_DRAIN_BYTES = 64 * 1024
 
 
 def append_floor_remark(folder: Path, text: str) -> None:
@@ -103,13 +107,23 @@ def make_handler(
                 return
             self._reply(HTTPStatus.OK, body, "application/json")
 
+        def _refuse_post(self, status: HTTPStatus, body: bytes) -> None:
+            """Drain the unread POST body (capped), then reply with the error."""
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = 0
+            if length > 0:
+                self.rfile.read(min(length, MAX_DRAIN_BYTES))
+            self._reply(status, body)
+
         def do_POST(self) -> None:
             """Take one gallery remark: token first, then size, then shape."""
             if self.path != "/floor":
-                self._reply(HTTPStatus.NOT_FOUND, b"not found")
+                self._refuse_post(HTTPStatus.NOT_FOUND, b"not found")
                 return
             if not self._is_local_host() or not self._has_token():
-                self._reply(HTTPStatus.FORBIDDEN, b"forbidden")
+                self._refuse_post(HTTPStatus.FORBIDDEN, b"forbidden")
                 return
             text = self._read_remark()
             if text is None:
@@ -125,7 +139,7 @@ def make_handler(
                 self._reply(HTTPStatus.LENGTH_REQUIRED, b"Content-Length required")
                 return None
             if length < 0 or length > MAX_FLOOR_BYTES:
-                self._reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, b"remark too long")
+                self._refuse_post(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, b"remark too long")
                 return None
             try:
                 text = json.loads(self.rfile.read(length))["text"]

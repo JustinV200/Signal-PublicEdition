@@ -1,6 +1,6 @@
 /* cast.css: everyone and everything standing on the chamber floor: the
-   backdrop, the gallery with the citizen, President Fable's dais, the
-   members' robots and desks, the microphone, and the lines drawn between them.
+   backdrop, the gallery with the citizen, President Fable at the judge's
+   bench, the members' robots and lecterns, the stand, and the rebuttal lines.
    Body colours are flair only; seat number, hat, feature and name tag identify
    a member. */
 
@@ -10,18 +10,16 @@
 /* ---- gallery (top left) ---- */
 #gallery {
   position: absolute;
-  top: 8px;
+  top: 24px;
   left: 16px;
   z-index: 880;
   display: flex;
   gap: 10px;
   align-items: flex-end;
-  width: 312px;
-  height: 132px;
+  width: 284px;
+  height: 120px;
   padding: 0 14px 22px;
-  background: #17142b;
-  border: 3px solid var(--gold);
-  border-radius: 90px 90px 8px 8px;
+  border-width: 4px; /* colour, style and fill are in court.css */
 }
 /* The balcony rail, in front of the citizen. */
 #gallery::after {
@@ -33,62 +31,46 @@
   content: "";
   background: repeating-linear-gradient(90deg, var(--wood) 0 10px, var(--wood-2) 10px 14px);
   border: 3px solid var(--ink);
-  border-radius: 4px;
 }
-#citizen { width: 84px; height: 93px; margin-left: 26px; transform-origin: 50% 100%; }
+#citizen { width: 76px; height: 84px; margin-left: 10px; transform-origin: 50% 100%; }
 .citizen-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .citizen-arm { transform: rotate(38deg); transform-origin: 52px 58px; transform-box: view-box; }
 .gallery-label {
   margin-bottom: 26px;
   color: var(--paper);
-  font: 700 17px/1.15 Georgia, serif;
+  font: 800 16px/1.15 "Trebuchet MS", Verdana, sans-serif;
 }
 .gallery-label small { display: block; font: 600 11.5px "Segoe UI", system-ui, sans-serif; letter-spacing: 0.05em; text-transform: uppercase; }
 
-/* ---- the President (top centre) ---- */
-#president { position: absolute; top: 14px; left: 540px; z-index: 250; width: 200px; height: 200px; }
-#president-bot { width: 190px; height: 177px; margin-left: 15px; }
+/* ---- the President behind the judge's bench (top centre) ---- */
+#president { position: absolute; top: 2px; left: 316px; z-index: 250; width: 320px; height: 206px; }
+#president-bot { width: 170px; height: 158px; margin-left: 75px; }
 .president-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .gavel-arm { transform-origin: 96px 86px; transform-box: view-box; }
+/* The nameplate is the bench front, drawn over the President's lower half. */
 #president .nameplate {
   position: absolute;
-  top: 150px;
+  top: 140px;
   right: 0;
   left: 0;
-  padding: 8px 4px 11px;
-  color: var(--paper);
-  font: 700 14px Georgia, serif;
-  letter-spacing: 0.1em;
+  height: 66px;
+  padding: 12px 4px 0;
+  font: 900 17px "Trebuchet MS", Verdana, sans-serif;
+  letter-spacing: 0.14em;
   text-align: center;
   text-transform: uppercase;
-  background: var(--wood);
-  border: 3px solid var(--ink);
-  border-radius: 8px 8px 3px 3px;
-  box-shadow: inset 0 -8px 0 var(--wood-2);
+  /* Colour, wood and border are in court.css. */
 }
 
-/* ---- microphone on the rostrum ---- */
-#mic {
+/* ---- the stand's front rail, in front of the speaker's feet ---- */
+#stand {
   position: absolute;
-  top: 262px;
-  left: 686px;
-  z-index: 345;
-  width: 4px;
-  height: 78px;
-  background: var(--ink);
-  border-radius: 2px;
-}
-#mic::before {
-  position: absolute;
-  top: -12px;
-  left: -8px;
-  width: 16px;
-  height: 20px;
-  content: "";
-  background: repeating-linear-gradient(0deg, #cfc6b8 0 3px, #8d8478 3px 5px);
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  transform: rotate(-24deg);
+  top: 258px;
+  left: 418px;
+  z-index: 301; /* above the speaker (z = feet y = 288), below the seats in front */
+  width: 116px;
+  height: 38px;
+  /* Wood and border are in court.css. */
 }
 
 /* ---- member robots ---- */
@@ -154,10 +136,7 @@
   width: 110px;
   height: 52px;
   padding: 4px 5px 9px;
-  background: var(--wood);
-  border: 2.5px solid var(--ink);
-  border-radius: 9px 9px 4px 4px;
-  box-shadow: inset 0 -7px 0 var(--wood-2);
+  /* Wood, border and shadow come from court.css. */
 }
 #scene[data-count="7"] .desk { left: -47px; width: 94px; padding: 4px 4px 8px; }
 .desk-seat {
@@ -195,8 +174,7 @@
   border-radius: 4px;
 }
 
-/* ---- bubble tail and rebuttal lines (drawn in #links, behind the bots) ---- */
-.tail { fill: var(--paper); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+/* ---- rebuttal lines (drawn in #links, behind the bots) ---- */
 .rebuttal-line {
   fill: none;
   stroke: var(--paper);

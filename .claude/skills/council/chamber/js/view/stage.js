@@ -1,19 +1,13 @@
 /* stage.js: draws the chamber floor for a scene. Walks each bot to its place
-   (desk, podium, huddle), marks who is idle, speaking and who is being
-   answered, draws the bubble's tail and the rebuttal lines, and keeps the top
-   bar current. */
+   (desk, stand, huddle), marks who is idle, speaking and who is being
+   answered, draws the rebuttal lines, and keeps the top bar current. The
+   dialogue box's name plate says who speaks, so there is no bubble tail. */
 (function (C) {
   "use strict";
 
   const byId = C.dom.byId;
   const SVG_NS = "http://www.w3.org/2000/svg";
-  // Scene points the tail and lines aim at (scene is 1280x624).
-  const BUBBLE_EDGE = { x: 327, y: 178 };
-  const GALLERY_EDGE = { x: 96, y: 152 };
-  const TAIL_LENGTH = 46; // a short tail pointing at the speaker, not a line across the room
-  const HEADS = { president: { x: 600, y: 80 }, citizen: { x: 96, y: 112 } };
   const HEAD_HEIGHT = 62; // from a bot's feet up to the middle of its face
-  const TAIL_HALF_WIDTH = 13;
   const TARGET_BADGE_GAP = 34; // a rebuttal line stops this far above a head, at the "!" badge
   const LINE_ARCH = 60; // how far a rebuttal line arches above its two ends
   const GLANCE_PX = 2.6; // how far idle eyes shift when glancing at the rostrum
@@ -61,6 +55,19 @@
     return { name: "seat", position: entry.seat };
   }
 
+  /**
+   * The speaker's pose (poses.css): finger pointed toward the first member
+   * answered, a desk slam for an untargeted rebuttal or a proposal, hand on
+   * hip for other statements. "" for everyone not speaking.
+   */
+  function poseFor(scene, memberId) {
+    if (scene.speaker !== memberId) return "";
+    const kind = scene.beat.kind;
+    const target = cast.get(scene.targets[0]);
+    if (target) return target.seat.x < C.bots.PODIUM.x ? "point-left" : "point-right";
+    return kind === "rebuttal" || kind === "proposal" ? "slam" : "hip";
+  }
+
   function moveBots(scene) {
     cast.forEach(function (entry, memberId) {
       const spot = spotFor(memberId, entry, scene, cast.size);
@@ -69,6 +76,7 @@
         C.bots.place(entry.bot, spot.position);
         C.dom.replay(entry.bot, "is-walking");
       }
+      entry.bot.dataset.pose = poseFor(scene, memberId);
       const classes = entry.bot.classList;
       classes.toggle("is-speaking", scene.speaker === memberId);
       // Waiting their turn, bots fidget (effects.css) instead of sitting still.
@@ -88,19 +96,6 @@
     return node;
   }
 
-  /** The bubble's tail: a short wedge on the bubble's edge, pointing at the speaker. */
-  function tailTo(speaker) {
-    const fromGallery = speaker === "citizen";
-    const base = fromGallery ? GALLERY_EDGE : BUBBLE_EDGE;
-    const head = HEADS[speaker] || { x: C.bots.PODIUM.x, y: C.bots.PODIUM.y - HEAD_HEIGHT };
-    const distance = Math.hypot(head.x - base.x, head.y - base.y);
-    const reach = Math.min(TAIL_LENGTH, distance) / distance;
-    const tip = { x: base.x + (head.x - base.x) * reach, y: base.y + (head.y - base.y) * reach };
-    const a = fromGallery ? { x: base.x - TAIL_HALF_WIDTH, y: base.y } : { x: base.x, y: base.y - TAIL_HALF_WIDTH };
-    const b = fromGallery ? { x: base.x + TAIL_HALF_WIDTH, y: base.y } : { x: base.x, y: base.y + TAIL_HALF_WIDTH };
-    return path("tail", ["M", a.x, a.y, "L", tip.x.toFixed(1), tip.y.toFixed(1), "L", b.x, b.y, "Z"].join(" "));
-  }
-
   /** A dashed line from the podium speaker to one member being answered. */
   function rebuttalLine(targetSeat) {
     const from = { x: C.bots.PODIUM.x, y: C.bots.PODIUM.y - HEAD_HEIGHT };
@@ -114,8 +109,6 @@
   function drawLinks(scene) {
     const links = byId("links");
     links.querySelectorAll(":scope > path").forEach(function (node) { node.remove(); });
-    const isClerk = scene.speaker === null;
-    if (!isClerk) links.append(tailTo(scene.speaker));
     scene.targets.forEach(function (memberId) {
       const entry = cast.get(memberId);
       if (entry) links.append(rebuttalLine(entry.seat));

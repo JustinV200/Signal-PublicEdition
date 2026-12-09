@@ -47,9 +47,11 @@
     if (!scene || key === drawnKey) return;
     drawnKey = key;
     C.stage.render(scene, ctx);
+    C.camera.render(scene);
     C.bubble.render(scene, ctx);
     C.board.render(scene, ctx);
     C.ruling.render(scene, ctx);
+    C.burst.render(scene);
     if (scene.beat.kind === "final") C.floor.clearStatus(); // "sent" would be stale now
   }
 

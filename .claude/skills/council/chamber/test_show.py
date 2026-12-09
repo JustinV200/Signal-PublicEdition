@@ -3,7 +3,8 @@
 Covers the security boundaries (transcript text can't escape its script block;
 the transcript and the floor only answer requests carrying the run token and
 the right Host; nothing else in the folder is served), the floor append the
-council session reads back, and the gallery's "Citizen <name>" label.
+council session reads back, a refused floor POST getting its status instead of
+a connection reset, and the gallery's "Citizen <name>" label.
 
 Run: uv run --no-project --with pytest python -m pytest .claude/skills/council/chamber
 """
@@ -102,6 +103,18 @@ def test_floor_appends_one_line_per_remark_and_caps_the_body(live: tuple[Path, s
     lines = [json.loads(line) for line in floor_text.splitlines()]
     assert [line["text"] for line in lines] == ["first", "second"]
     assert all(line["ts"] for line in lines)
+
+
+@pytest.mark.parametrize(("token", "status"), [(TOKEN, 413), ("wrong", 403)])
+def test_refused_post_gets_its_status_not_a_reset(
+    live: tuple[Path, str], token: str, status: int
+) -> None:
+    # Regression: replying without reading the body reset the socket on Windows
+    # (WinError 10053), so the client never saw the status.
+    _, base_url = live
+    too_long = json.dumps({"text": "x" * MAX_FLOOR_BYTES}).encode()
+    for _ in range(20):
+        assert send(base_url + "/floor", token, body=too_long) == status
 
 
 @pytest.mark.parametrize(

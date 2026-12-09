@@ -1,65 +1,77 @@
 <!--
-  art/backdrop.html: the chamber itself, drawn once behind everything and
-  inlined into chamber.html by show.py: the back wall with its rotunda alcove
-  and dome ribs, columns, cog banners, the President's dais steps, the carpet the
-  desks stand on, and the speaker's rostrum in the middle. Scene is 1280x624.
+  art/backdrop.html: the courtroom, drawn once behind everything and inlined
+  into chamber.html by chamber_page.py. Cel-shaded like a 2D courtroom
+  visual novel: plaster band and cornice, golden wood-panel wall, plaster pillars with
+  scrolled capitals, the carved panel behind the raised bench, brass-ball
+  posts with a red rope, a plank floor and the stand's floor plate. Flat
+  fills, hard shadows, dark outlines; original art. Floor centred on x=476;
+  scene is 1280x624 (the letterbox bars in court.css cover top and bottom).
 -->
-<svg id="backdrop" viewBox="0 0 1280 624" aria-hidden="true">
-  <defs>
-    <linearGradient id="wall-shade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1f1b3a"/><stop offset="1" stop-color="#3b3463"/>
-    </linearGradient>
-    <radialGradient id="dome-glow" cx="50%" cy="8%" r="75%">
-      <stop offset="0" stop-color="#fff3c4" stop-opacity="0.6"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="floor-shade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3d2f26"/><stop offset="1" stop-color="#5a4535"/>
-    </linearGradient>
-  </defs>
+<svg id="backdrop" viewBox="0 0 1280 624" aria-hidden="true" stroke-linejoin="round">
+  <rect width="1280" height="76" fill="#f3ecdc"/>
+  <rect y="52" width="1280" height="10" fill="#d9cfb8"/>
+  <path d="M0 62 H1280 M0 76 H1280" stroke="#3a2412" stroke-width="3"/>
 
-  <rect width="1280" height="266" fill="url(#wall-shade)"/>
-  <rect y="262" width="1280" height="362" fill="url(#floor-shade)"/>
-
-  <!-- rotunda alcove and dome ribs behind the President -->
-  <path d="M440 262 V132 A200 122 0 0 1 840 132 V262 Z" fill="#17142b" stroke="#e7bd5f" stroke-width="4"/>
-  <path d="M640 12 V262 M560 22 Q572 140 572 262 M720 22 Q708 140 708 262 M494 62 Q506 170 506 262 M786 62 Q774 170 774 262"
-        fill="none" stroke="#e7bd5f" stroke-opacity="0.3" stroke-width="2"/>
-  <path d="M462 132 A178 104 0 0 1 818 132" fill="none" stroke="#e7bd5f" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="2 10"/>
-  <ellipse cx="640" cy="130" rx="196" ry="150" fill="url(#dome-glow)"/>
-  <circle cx="640" cy="34" r="15" fill="#fff3c4" stroke="#e7bd5f" stroke-width="3"/>
-
-  <!-- columns -->
-  <g fill="#d9ccb4" stroke="#241a14" stroke-width="2">
-    <rect x="414" y="100" width="22" height="158"/><rect x="408" y="90" width="34" height="11" rx="2"/><rect x="408" y="254" width="34" height="9" rx="2"/>
-    <rect x="844" y="100" width="22" height="158"/><rect x="838" y="90" width="34" height="11" rx="2"/><rect x="838" y="254" width="34" height="9" rx="2"/>
+  <!-- golden wood-panel wall: panels with a lit top edge and a shaded right edge -->
+  <rect y="76" width="1280" height="226" fill="#e2a93e"/>
+  <rect y="76" width="1280" height="10" fill="#b97d22"/>
+  <g id="panel">
+    <rect x="14" y="98" width="100" height="186" fill="#d39430" stroke="#6a3d12" stroke-width="3"/>
+    <rect x="16" y="100" width="96" height="7" fill="#f4c96a"/>
+    <rect x="102" y="107" width="10" height="175" fill="#b47a24"/>
   </g>
-  <path d="M420 104 V254 M430 104 V254 M850 104 V254 M860 104 V254" stroke="#241a14" stroke-opacity="0.35" stroke-width="1.5"/>
+  <use href="#panel" x="114"/><use href="#panel" x="710"/><use href="#panel" x="824"/>
+  <use href="#panel" x="938"/><use href="#panel" x="1052"/>
 
-  <!-- banners -->
-  <g fill="#7b2f3b" stroke="#e7bd5f" stroke-width="2.5">
-    <path d="M352 34 h38 v100 l-19 -15 l-19 15 z"/><path d="M890 34 h38 v100 l-19 -15 l-19 15 z"/>
+  <!-- carved panel behind the raised bench, with a balance emblem -->
+  <rect x="300" y="20" width="352" height="214" fill="#5a2f14" stroke="#2a1608" stroke-width="4"/>
+  <rect x="318" y="36" width="316" height="180" fill="#6e3a19" stroke="#2a1608" stroke-width="2"/>
+  <path d="M318 36 h316 l-14 12 h-288 Z" fill="#8a4e24"/>
+  <circle cx="476" cy="96" r="56" fill="#7c4420" stroke="#e7bd5f" stroke-width="6"/>
+  <g fill="none" stroke="#e7bd5f" stroke-width="4" stroke-linecap="round">
+    <path d="M476 60 V132 M446 132 H506 M436 76 H516"/>
+    <path d="M436 76 L424 104 H448 Z M516 76 L504 104 H528 Z"/>
   </g>
-  <!-- the cog from the President's cap, a made-up emblem -->
-  <g fill="none" stroke="#e7bd5f" stroke-width="4.6" stroke-dasharray="3.9 4">
-    <circle cx="371" cy="72" r="11.4"/><circle cx="909" cy="72" r="11.4"/>
+
+  <!-- plaster pillars with scrolled capitals -->
+  <g id="pillar">
+    <rect x="248" y="76" width="44" height="226" fill="#f3ecdc" stroke="#3a2412" stroke-width="3"/>
+    <rect x="276" y="80" width="12" height="220" fill="#d9cfb8"/>
+    <path d="M258 90 V296 M270 90 V296" stroke="#cfc3a8" stroke-width="3"/>
+    <rect x="238" y="54" width="64" height="24" fill="#f3ecdc" stroke="#3a2412" stroke-width="3"/>
+    <circle cx="240" cy="66" r="11" fill="#f3ecdc" stroke="#3a2412" stroke-width="3"/>
+    <circle cx="300" cy="66" r="11" fill="#f3ecdc" stroke="#3a2412" stroke-width="3"/>
+    <path d="M235 66 a5 5 0 1 1 5 5 M305 66 a5 5 0 1 0 -5 5" fill="none" stroke="#3a2412" stroke-width="2"/>
+    <rect x="232" y="40" width="76" height="14" fill="#e6dcc4" stroke="#3a2412" stroke-width="3"/>
   </g>
-  <g fill="#e7bd5f" stroke="#241a14" stroke-width="1.6">
-    <circle cx="371" cy="72" r="9"/><circle cx="909" cy="72" r="9"/>
+  <use href="#pillar" x="412"/><use href="#pillar" x="690"/>
+
+  <!-- plank floor -->
+  <rect y="300" width="1280" height="324" fill="#b5793f"/>
+  <rect y="296" width="1280" height="8" fill="#3a2412"/>
+  <path d="M0 336 H1280 M0 376 H1280 M0 420 H1280 M0 468 H1280 M0 520 H1280 M0 576 H1280 M140 304 v32 M420 304 v32 M760 304 v32 M60 336 v40 M300 336 v40 M600 336 v40 M880 336 v40 M200 376 v44 M500 376 v44 M820 376 v44 M110 420 v48 M380 420 v48 M690 420 v48"
+        stroke="#8e5a2b" stroke-width="3"/>
+
+  <!-- steps up to the raised bench -->
+  <rect x="296" y="232" width="360" height="16" fill="#6e3a19" stroke="#2a1608" stroke-width="3"/>
+  <rect x="284" y="248" width="384" height="16" fill="#8a4e24" stroke="#2a1608" stroke-width="3"/>
+
+  <!-- brass-ball posts with a sagging red rope, left and right of the floor -->
+  <g id="rope-run">
+    <path d="M40 262 Q112 300 184 262" fill="none" stroke="#3a2412" stroke-width="11" stroke-linecap="round"/>
+    <path d="M40 262 Q112 300 184 262" fill="none" stroke="#c42a2a" stroke-width="7" stroke-linecap="round"/>
+    <path d="M44 266 Q112 296 180 266" fill="none" stroke="#e8686a" stroke-width="2"/>
+    <g id="brass-post">
+      <rect x="34" y="258" width="12" height="60" fill="#d8a73a" stroke="#3a2412" stroke-width="3"/>
+      <rect x="40" y="262" width="5" height="54" fill="#a87a1e"/>
+      <ellipse cx="40" cy="320" rx="18" ry="6" fill="#d8a73a" stroke="#3a2412" stroke-width="3"/>
+      <circle cx="40" cy="254" r="11" fill="#e8bb48" stroke="#3a2412" stroke-width="3"/>
+      <circle cx="36" cy="250" r="3.5" fill="#fff6d0"/>
+    </g>
+    <use href="#brass-post" x="144"/>
   </g>
-  <g fill="#241a14"><circle cx="371" cy="72" r="3.2"/><circle cx="909" cy="72" r="3.2"/></g>
+  <use href="#rope-run" x="720"/>
 
-  <rect y="259" width="1280" height="7" fill="#e7bd5f"/>
-
-  <!-- carpet under the semicircle of desks -->
-  <ellipse cx="640" cy="446" rx="322" ry="172" fill="#7b2f3b" stroke="#e7bd5f" stroke-width="3"/>
-  <ellipse cx="640" cy="446" rx="296" ry="152" fill="none" stroke="#e7bd5f" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="3 10"/>
-
-  <!-- the President's dais -->
-  <path d="M506 284 L522 262 H758 L774 284 Z" fill="#8a5533" stroke="#241a14" stroke-width="2"/>
-  <path d="M530 262 L548 200 H732 L750 262 Z" fill="#5f3821" stroke="#241a14" stroke-width="2"/>
-
-  <!-- the speaker's rostrum -->
-  <ellipse cx="640" cy="344" rx="62" ry="17" fill="#5f3821" stroke="#241a14" stroke-width="2"/>
-  <ellipse cx="640" cy="338" rx="62" ry="17" fill="#b98a55" stroke="#241a14" stroke-width="2"/>
-  <ellipse cx="640" cy="338" rx="46" ry="11" fill="none" stroke="#241a14" stroke-opacity="0.4" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <!-- the stand's floor plate (its front is #stand, drawn over the speaker's feet) -->
+  <rect x="412" y="282" width="128" height="14" fill="#6e3a19" stroke="#2a1608" stroke-width="3"/>
 </svg>

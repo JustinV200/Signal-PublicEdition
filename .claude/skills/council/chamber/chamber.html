@@ -1,18 +1,19 @@
 <!DOCTYPE html>
 <!--
   chamber.html: markup shell of the council chamber animation.
-  show.py inlines the css/, js/ and art/ files into the slots below and fills
-  the TRANSCRIPT, LIVE_TOKEN and CITIZEN_NAME slots, giving one self-contained page (no network,
-  no external fonts). Everything is laid out on a fixed 1280x720 stage that
-  js/controls/controls.js scales to fit the window. Transcript text is only ever set with
-  textContent (see js/dom.js).
+  chamber_page.py inlines the css/, js/ and art/ files into the slots below and
+  fills the TRANSCRIPT, LIVE_TOKEN and CITIZEN_NAME slots, giving one
+  self-contained page (no network, no external fonts). Styled as a courtroom
+  (Ace Attorney homage, original art). Everything is laid out on a fixed
+  1280x720 stage that js/controls/controls.js scales to fit the window.
+  Transcript text is only ever set with textContent (see js/dom.js).
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:">
-<title>Council Chamber</title>
+<title>Council Courtroom</title>
 <link rel="icon" href="data:,">
 <style>/*__CHAMBER_CSS__*/</style>
 </head>
@@ -27,6 +28,8 @@
   </header>
 
   <main id="scene">
+    <!-- #floor is the courtroom the camera (js/view/camera.js) pans and zooms; panels sit above it. -->
+    <div id="floor">
     <!--__CHAMBER_BACKDROP__-->
     <div id="gallery" title="The citizen in the gallery: can speak but has no vote.">
       <div id="citizen"></div>
@@ -36,12 +39,14 @@
       <div id="president-bot"></div>
       <div class="nameplate" id="president-name">President Fable</div>
     </div>
-    <div id="mic" aria-hidden="true"></div>
+    <div id="stand" aria-hidden="true"></div>
     <div id="desks"></div>
     <div id="bots"></div>
     <svg id="links" viewBox="0 0 1280 624" aria-hidden="true"></svg>
+    </div>
+    <div id="letterbox" aria-hidden="true"></div>
 
-    <section id="bubble" aria-live="polite">
+    <section id="bubble" aria-live="polite" aria-label="Dialogue">
       <header id="bubble-head">
         <span id="bubble-who"></span>
         <span id="bubble-kind" class="tag"></span>
@@ -58,13 +63,23 @@
     </section>
 
     <div id="banner" hidden></div>
-    <div id="stamp" hidden><span id="stamp-word"></span>
-      <svg id="stamp-flourish" viewBox="0 0 300 46" aria-hidden="true"><path d="M8 30 C30 2 44 44 62 22 S92 4 104 26 S128 42 146 20 S176 6 190 28 S230 40 292 12"/></svg>
-      <span id="stamp-sub"></span>
+    <div id="burst" hidden aria-hidden="true">
+      <svg viewBox="0 0 300 120" preserveAspectRatio="none"><use href="#starburst"/></svg>
+      <span id="burst-word"></span>
     </div>
+    <!-- The shout cutaway (js/view/drama/shout.js): speed lines, the speaker lunging in, the word on a starburst. -->
+    <div id="shout" aria-hidden="true">
+      <div id="shout-speaker"></div>
+      <div id="shout-bubble"><svg viewBox="0 0 300 120" preserveAspectRatio="none"><use href="#starburst"/></svg><span id="shout-word"></span></div>
+    </div>
+    <div id="flash" aria-hidden="true"></div>
     <div id="waiting" hidden></div>
 
     <section id="final-card" class="overlay" hidden aria-label="Final ruling">
+      <div id="stamp"><span id="stamp-word"></span>
+        <svg id="stamp-flourish" viewBox="0 0 300 46" aria-hidden="true"><path d="M8 30 C30 2 44 44 62 22 S92 4 104 26 S128 42 146 20 S176 6 190 28 S230 40 292 12"/></svg>
+        <span id="stamp-sub"></span>
+      </div>
       <h2 id="final-heading"></h2>
       <p id="final-outcome"></p>
       <h3 id="final-title"></h3>
@@ -109,7 +124,7 @@
         </select>
       </label>
       <span id="step-count" class="pill"></span>
-      <span id="keys-hint">Space play &middot; &larr; &rarr; step &middot; N next phase &middot; B back a phase &middot; R restart &middot; T full statements &middot; M members &middot; F fullscreen</span>
+      <span id="keys-hint">Space play &middot; &larr; &rarr; step &middot; N next phase &middot; B back a phase &middot; R restart &middot; T full statements &middot; M members &middot; F fullscreen &middot; S sound</span>
       <span class="spacer"></span>
       <form id="floor-form" hidden>
         <label for="floor-text">Speak from the gallery (no vote):</label>

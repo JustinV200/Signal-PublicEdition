@@ -36,7 +36,7 @@
       arrowright: player.next, arrowleft: player.prev,
       n: player.nextPhase, b: player.prevPhase,
       r: player.restart, l: player.toLatest, end: player.toLatest,
-      m: actions.toggleRoster, t: actions.toggleFullText, f: toggleFullscreen, escape: actions.closeOverlays,
+      m: actions.toggleRoster, t: actions.toggleFullText, f: toggleFullscreen, s: C.blip.toggle, escape: actions.closeOverlays,
       "]": function () { nudgeSpeed(player, 1); }, "[": function () { nudgeSpeed(player, -1); },
     };
   }
