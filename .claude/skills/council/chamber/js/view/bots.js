@@ -10,15 +10,19 @@
 
   // Scene coordinates (the scene is 1280x624). A bot's position is its feet.
   // Seats sit on the lower half of an ellipse, spread up to END_DEG either side
-  // of its lowest point. rx keeps the end desks clear of the bubble and board.
-  const ARC = { cx: 640, cy: 250, rx: 248, ry: 250 };
-  const END_DEG = 78;
+  // of its lowest point: a wide, shallow arc of lecterns that stays above the
+  // dialogue box, below the gallery and left of the board.
+  const ARC = { cx: 476, cy: 172, rx: 400, ry: 232 };
+  const END_DEG = 70;
   // Seven desks spaced evenly by angle would stack the end pairs (a hat over
   // the neighbour's nameplate), so their angles are set by hand.
-  const SEVEN_SEAT_DEG = [-78, -46, -23, 0, 23, 46, 78];
+  const SEVEN_SEAT_DEG = [-70, -44, -22, 0, 22, 44, 70];
   const FIDGET_COUNT = 5; // idle habits in effects.css, handed out by seat
-  const PODIUM = { x: 640, y: 338 };
-  const HUDDLE = { cx: 640, cy: 420, rx: 150, ry: 46 };
+  // The stand, below the President's bench and high enough that the centre
+  // seat's hat and "!" badge clear the speaker. #stand in cast.css and the
+  // plate in art/backdrop.html sit at the same spot.
+  const PODIUM = { x: 476, y: 288 };
+  const HUDDLE = { cx: 476, cy: 352, rx: 160, ry: 40 };
   // One hat per seat, in seat order. Names are shown in the roster.
   const HATS = ["top hat", "mortarboard", "party hat", "hard hat", "antenna", "beret", "cowboy hat"];
   // One feature per member, picked to hint at its philosophy: a member gets the

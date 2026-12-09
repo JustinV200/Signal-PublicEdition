@@ -1,16 +1,19 @@
 /* layout.css: the page frame. A fixed 1280x720 stage (top bar, scene, control
    bar) that controls.js scales to the window, plus shared pieces: palette,
-   buttons, pills and the pop-up overlay cards. Meaning is never carried by
-   colour alone anywhere in the chamber: states also have words or symbols. */
+   buttons, pills and the pop-up overlay cards. Courtroom look: navy, wood
+   and gold, square corners and hard shadows for a chunky handheld-game feel.
+   Meaning is never carried by colour alone anywhere in the chamber: states
+   also have words or symbols. */
 
 :root {
   --ink: #241a14;
   --paper: #fbf3e4;
-  --night: #100e1e;
-  --wall: #2b2649;
-  --gold: #e7bd5f;
-  --wood: #8a5533;
-  --wood-2: #5f3821;
+  --night: #0b1029;
+  --wall: #1b2550;
+  --navy: #121a3c;
+  --gold: #e3b341;
+  --wood: #7d4b29;
+  --wood-2: #4e2c16;
   --speed: 1; /* set by controls.js; walking and bars keep pace with the show */
 }
 
@@ -53,7 +56,7 @@ body {
   gap: 10px;
   padding: 0 14px;
   color: var(--paper);
-  background: #17142b;
+  background: var(--navy);
   border-bottom: 3px solid var(--gold);
 }
 .seal { font-size: 22px; color: var(--gold); }
@@ -82,10 +85,10 @@ body {
 #controls {
   position: relative;
   color: var(--paper);
-  background: #17142b;
+  background: var(--navy);
   border-top: 3px solid var(--gold);
 }
-#beat-progress { height: 5px; background: #3a3555; }
+#beat-progress { height: 5px; background: #2c3a72; }
 #beat-progress-fill { width: 0; height: 100%; background: var(--gold); }
 .control-row {
   display: flex;
@@ -103,7 +106,8 @@ button, select, input {
   font-weight: 600;
   background: var(--paper);
   border: 2px solid var(--ink);
-  border-radius: 8px;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 var(--ink);
 }
 button { padding: 4px 9px; white-space: nowrap; cursor: pointer; }
 button:hover { background: #fff; }
@@ -155,9 +159,9 @@ select { padding: 3px 4px; }
   margin: auto;
   padding: 18px 24px;
   background: var(--paper);
-  border: 4px double var(--ink);
-  border-radius: 14px;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+  border: 6px double var(--ink);
+  outline: 4px solid var(--gold);
+  box-shadow: 10px 12px 0 rgba(0, 0, 0, 0.6);
 }
 .overlay h2 { margin: 0 0 6px; font: 700 26px Georgia, serif; }
 .overlay h3 { margin: 6px 0; font: 700 18px Georgia, serif; }

@@ -1,0 +1,53 @@
+/* poses.css: the members' body language, courtroom-drama style. Idle bots
+   stand arms folded or with a hand on the hip (by data-fidget, picking the arm
+   their fidget leaves free); the speaker takes the pose stage.js sets in
+   data-pose: hand on hip (statements), finger point (objection aimed at
+   someone), desk slam (untargeted rebuttal or proposal). A member under
+   objection sweats and flinches. Arms rotate about the shoulder (arm groups
+   in art/cast.html); positive angles swing the hand toward the left. */
+
+@keyframes slam-arms { 0% { transform: rotate(0); } 30% { transform: rotate(var(--raise)); } 46%, 100% { transform: rotate(var(--rest)); } }
+@keyframes slam-dip { 0%, 40%, 100% { transform: translateY(0); } 48% { transform: translateY(4px); } }
+@keyframes point-thrust { 0% { transform: rotate(0); } 40% { transform: rotate(var(--aim)) translateY(4px); } 100% { transform: rotate(var(--aim)); } }
+@keyframes drip { 0% { opacity: 0; transform: translateY(-3px); } 30%, 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(6px); } }
+
+.bot-finger, .bot-sweat { display: none; }
+
+/* ---- idle: folded arms, or one hand on the hip ---- */
+.bot[data-fidget="0"]:not(.is-speaking) .bot-arm-left { transform: rotate(-62deg); }
+.bot[data-fidget="0"]:not(.is-speaking) .bot-arm-right { transform: rotate(62deg); }
+.bot[data-fidget="1"]:not(.is-speaking) .bot-arm-right,
+.bot[data-fidget="3"]:not(.is-speaking) .bot-arm-right { transform: rotate(-34deg); }
+.bot[data-fidget="2"]:not(.is-speaking) .bot-arm-left,
+.bot[data-fidget="4"]:not(.is-speaking) .bot-arm-left { transform: rotate(34deg); }
+
+/* ---- speaking poses (override the plain wave in effects.css) ---- */
+.bot.is-speaking[data-pose="hip"] .bot-arm-left { transform: rotate(34deg); }
+.bot.is-speaking[data-pose="hip"] .bot-arm-right { animation: wave 1.6s infinite; }
+
+.bot.is-speaking[data-pose="point-right"] .bot-arm-right { --aim: -100deg; animation: point-thrust 0.35s ease-out forwards; }
+.bot.is-speaking[data-pose="point-left"] .bot-arm-left { --aim: 100deg; animation: point-thrust 0.35s ease-out forwards; }
+.bot.is-speaking[data-pose="point-right"] .bot-arm-right .bot-finger,
+.bot.is-speaking[data-pose="point-left"] .bot-arm-left .bot-finger { display: block; }
+.bot.is-speaking[data-pose="point-right"] .bot-arm-left,
+.bot.is-speaking[data-pose="point-left"] .bot-arm-right { animation: none; }
+
+.bot.is-speaking[data-pose="slam"] .bot-arm-left { --raise: -150deg; --rest: -28deg; animation: slam-arms 0.6s ease-in forwards; }
+.bot.is-speaking[data-pose="slam"] .bot-arm-right { --raise: 150deg; --rest: 28deg; animation: slam-arms 0.6s ease-in forwards; }
+.bot.is-speaking[data-pose="slam"] .bot-figure { animation: slam-dip 0.6s ease-in; }
+
+/* ---- under objection: sweat drops and a flinch (flinch is in effects.css) ---- */
+.bot.is-targeted .bot-sweat { display: block; animation: drip 0.9s infinite; }
+.bot.is-targeted .bot-mouth { transform: scaleX(1.4); }
+
+/* Still mode and reduced motion: poses hold their end position without the motion. */
+.is-still .bot.is-speaking[data-pose="point-right"] .bot-arm-right { transform: rotate(-100deg); }
+.is-still .bot.is-speaking[data-pose="point-left"] .bot-arm-left { transform: rotate(100deg); }
+.is-still .bot.is-speaking[data-pose="slam"] .bot-arm-left { transform: rotate(-28deg); }
+.is-still .bot.is-speaking[data-pose="slam"] .bot-arm-right { transform: rotate(28deg); }
+@media (prefers-reduced-motion: reduce) {
+  .bot.is-speaking[data-pose="point-right"] .bot-arm-right { transform: rotate(-100deg); }
+  .bot.is-speaking[data-pose="point-left"] .bot-arm-left { transform: rotate(100deg); }
+  .bot.is-speaking[data-pose="slam"] .bot-arm-left { transform: rotate(-28deg); }
+  .bot.is-speaking[data-pose="slam"] .bot-arm-right { transform: rotate(28deg); }
+}

@@ -1,0 +1,69 @@
+/* shout.css: the shout cutaway shown by shout.js. The scene cuts to flat grey
+   with radial speed lines; the speaker lunges in from the left in a pointing
+   pose; a huge red word with a white outline and dark-red shadow pops in,
+   tilted, on a white starburst with a scale-bounce; then it cuts back. Its
+   resting state is hidden (visibility), so #still and reduced motion, which
+   switch animations off, never leave it covering the room. The word on the
+   wall (#burst, drama.css) stays afterwards for the rest of the beat. */
+
+@keyframes shout-cut { 0%, 99% { visibility: visible; } 100% { visibility: hidden; } }
+@keyframes shout-lunge { 0% { transform: translateX(-110%) rotate(-6deg); } 22% { transform: translateX(6%) rotate(-6deg); } 32%, 100% { transform: translateX(0) rotate(-6deg); } }
+@keyframes shout-pop {
+  0%, 14% { transform: rotate(-9deg) scale(0); }
+  24% { transform: rotate(-9deg) scale(1.28); }
+  32% { transform: rotate(-9deg) scale(0.9); }
+  40%, 100% { transform: rotate(-9deg) scale(1); }
+}
+@keyframes shout-jolt { 0%, 22%, 40%, 100% { transform: translate(0, 0); } 26% { transform: translate(-12px, 8px); } 30% { transform: translate(10px, -6px); } 35% { transform: translate(-6px, 4px); } }
+
+#shout {
+  position: absolute;
+  inset: 0;
+  z-index: 1155; /* over the room, board and wall word; under the flash */
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 32% 58%, #d6d6d6 0 70px, transparent 260px),
+    repeating-conic-gradient(from 0deg at 32% 58%, #9b9b9b 0deg 2.2deg, #c4c4c4 2.2deg 7deg, #8a8a8a 7deg 8.4deg, #b6b6b6 8.4deg 12deg);
+}
+#shout.play { animation: shout-cut calc(1.7s / var(--speed)) linear forwards, shout-jolt calc(1.7s / var(--speed)) linear; }
+
+#shout-speaker {
+  position: absolute;
+  bottom: -70px;
+  left: 10px;
+  width: 440px;
+  height: 560px;
+  transform-origin: 50% 100%;
+}
+#shout.play #shout-speaker { animation: shout-lunge calc(1.7s / var(--speed)) cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+/* The cloned art fills the portrait box; it is a copy, so no stage placement applies. */
+#shout .shout-figure { position: relative; top: 0; left: 0; width: 100%; height: 100%; transition: none; cursor: default; }
+#shout .shout-figure > *, #shout .shout-figure svg { width: 100%; height: 100%; }
+#shout .shout-figure .gavel-arm { animation: bang calc(0.9s / var(--speed)) 1; }
+
+#shout-bubble {
+  position: absolute;
+  top: 110px;
+  left: 470px;
+  display: grid;
+  place-items: center;
+  width: 700px;
+  height: 300px;
+  transform: rotate(-9deg);
+}
+#shout.play #shout-bubble { animation: shout-pop calc(1.7s / var(--speed)) ease-out both; }
+#shout-bubble svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #fff; stroke: var(--ink); stroke-width: 4; }
+#shout-word { position: relative; font: italic 900 104px/1 Impact, "Arial Black", sans-serif; }
+
+/* The chunky shout lettering, shared by the cutaway and the word on the wall. */
+#shout-word, #burst-word {
+  color: #e0262d;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.12em #fff;
+  paint-order: stroke fill;
+  text-shadow: 0.06em 0.07em 0 #6d0c10;
+}
+

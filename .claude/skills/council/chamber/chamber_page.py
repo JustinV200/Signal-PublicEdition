@@ -16,7 +16,16 @@ TRANSCRIPT_NAME = "transcript.json"
 
 # Inlined in this order. Later CSS overrides earlier; JS files only define
 # things until main.js, which runs last and starts the page.
-CSS_FILES = ("css/layout.css", "css/panels.css", "css/cast.css", "css/effects.css")
+CSS_FILES = (
+    "css/layout.css",
+    "css/panels.css",
+    "css/cast.css",
+    "css/effects.css",
+    "css/drama.css",
+    "css/court.css",
+    "css/poses.css",
+    "css/shout.css",
+)
 JS_FILES = (
     "js/dom.js",
     "js/data.js",
@@ -25,9 +34,14 @@ JS_FILES = (
     "js/timeline/play.js",
     "js/view/bots.js",
     "js/view/stage.js",
+    "js/view/camera.js",
+    "js/view/blip.js",
+    "js/view/typewriter.js",
     "js/view/bubble.js",
     "js/view/board.js",
     "js/view/ruling.js",
+    "js/view/drama/shout.js",
+    "js/view/drama/burst.js",
     "js/view/overlays.js",
     "js/controls/controls.js",
     "js/controls/floor.js",

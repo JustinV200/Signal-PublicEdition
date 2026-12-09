@@ -1,0 +1,81 @@
+/* court.css: the visual-novel courtroom frame laid over the base layout.
+   Letterbox bars, the #floor layer the camera pans and zooms (camera.js),
+   cel-shaded wooden benches (member desks, the witness stand, the raised
+   judge's bench) and the blue-black dialogue box with its name plate.
+   Loaded after cast.css and panels.css and overrides their look (colours,
+   borders, shadows) for the gallery, desks, stand, bench front and #bubble.
+   Geometry stays in those files, except the name plate's offset and spacing
+   (#bubble-head left and padding). */
+
+:root {
+  --cel-light: #d4975a;
+  --cel-mid: #a86a35;
+  --cel-dark: #6e3f1c;
+  --box-top: #1d2c58;
+  --box-bottom: #070a18;
+  --plate: #2f5bb8;
+}
+
+/* ---- the camera's layer: everything on the courtroom floor ---- */
+#floor {
+  position: absolute;
+  inset: 0;
+  z-index: 0; /* its own stacking context, under the panels and shouts */
+  transform-origin: 0 0;
+  transition: transform calc(1.4s / var(--speed)) ease-in-out;
+}
+#floor.is-cut { transition: none; } /* a hard cut, e.g. to the witness stand */
+
+/* ---- letterbox bars, top and bottom of the scene ---- */
+#letterbox {
+  position: absolute;
+  inset: 0;
+  z-index: 890; /* over the floor, under the panels */
+  pointer-events: none;
+  border-top: 16px solid #000;
+  border-bottom: 16px solid #000;
+}
+
+#gallery { border-color: #3a2412; border-style: solid; background: #5a2f14; }
+
+/* ---- cel-shaded wood: light top ledge, mid front, dark kick plate ---- */
+.desk {
+  background: linear-gradient(var(--cel-light) 0 22%, var(--cel-mid) 22% 76%, var(--cel-dark) 76%);
+  border: 3px solid var(--ink);
+  box-shadow: 3px 4px 0 rgba(0, 0, 0, 0.35);
+}
+#stand {
+  background: linear-gradient(var(--cel-light) 0 20%, var(--cel-mid) 20% 72%, var(--cel-dark) 72%);
+  border: 3px solid var(--ink);
+  box-shadow: inset 6px 0 0 rgba(255, 255, 255, 0.18), 3px 4px 0 rgba(0, 0, 0, 0.35);
+}
+#president .nameplate {
+  color: #fff3c8;
+  background: linear-gradient(#9a5a2a 0 16%, #7a4320 16% 70%, #55290f 70%);
+  border: 4px solid var(--ink);
+  box-shadow: inset 0 -3px 0 #e7bd5f;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+/* ---- dialogue box: blue-black glass, rounded, thin light frame ---- */
+#bubble {
+  background: linear-gradient(rgba(29, 44, 88, 0.95), rgba(7, 10, 24, 0.96));
+  border: 3px solid #e9edf6;
+  border-radius: 10px;
+  outline: 3px solid #000;
+  box-shadow: inset 0 0 0 2px #4a5f9a, 6px 6px 0 rgba(0, 0, 0, 0.45);
+}
+#bubble-head {
+  left: 18px;
+  padding: 3px 14px 2px;
+  color: #fff;
+  background: linear-gradient(#4b7be0, var(--plate));
+  border: 3px solid #e9edf6;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  box-shadow: 0 -2px 0 #000;
+}
+#bubble-head .chip-name { text-shadow: 1px 1px 0 #000; }
+#bubble-head .tag { color: #fff; border-color: #e9edf6; }
+#bubble-title { color: #ffd65a; }
+#bubble-body { font-size: 17px; text-shadow: 1px 1px 0 #000; }

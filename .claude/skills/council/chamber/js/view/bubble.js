@@ -1,8 +1,9 @@
-/* bubble.js: the speech bubble on the chamber's left. Shows whoever has the
-   floor and their real words from the transcript: roll-call cards, openings,
-   rebuttals, proposals, ballots, the tally clerk's notes and the President.
-   Openings and rebuttals lead with the member's own headline; the exact full
-   statement opens in place. */
+/* bubble.js: the dialogue box along the bottom of the courtroom (ids keep
+   the old "bubble" name). A name plate shows whoever has the floor, and the
+   box types out their real words from the transcript: roll-call cards,
+   openings, rebuttals, proposals, ballots, the tally clerk's notes and the
+   President. Openings and rebuttals lead with the member's own headline; the exact full
+   statement opens in place. Typing itself is typewriter.js. */
 (function (C) {
   "use strict";
 
@@ -14,6 +15,8 @@
   const SCROLL_END = 0.85;
   const MORE_CUE_SLACK = 4; // px of hidden text below which the "more below" cue stays off
   const MORE_CUE_PAGE = 0.8; // share of the bubble a click on the cue scrolls
+
+  let typedKey = ""; // beat last typed out, so redrawing it (full-statement toggle) doesn't retype
 
   /** A paragraph of plain text. */
   function para(text, className) {
@@ -140,6 +143,9 @@
     bubble.dataset.kind = beat.kind;
     bubble.dataset.decision = beat.decision || "";
     C.dom.replay(bubble, "pop");
+    const typeable = [C.dom.byId("bubble-title")].concat(Array.from(body.querySelectorAll("p")));
+    C.typewriter.type(typeable, bubble, typedKey === beat.key);
+    typedKey = beat.key;
     updateMoreCue();
   }
 

@@ -1,7 +1,8 @@
-/* ruling.js: the drama drawn over the chamber floor: the session banner, the
-   President's VETO or SIGNED stamp, the "deliberating" notice while a live
-   council thinks, and the final ruling card. Outcomes are always spelled out in
-   words with a tick or cross, never shown by colour alone. */
+/* ruling.js: the notices drawn over the courtroom floor: the session banner,
+   the "deliberating" notice while a live council thinks, and the final ruling
+   card with its verdict stamp. (The VETO! / SIGNED! shout is burst.js.)
+   Outcomes are always spelled out in words with a tick or cross, never
+   shown by colour alone. */
 (function (C) {
   "use strict";
 
@@ -35,19 +36,13 @@
     if (text) C.dom.replay(banner, "drop-in");
   }
 
-  function drawStamp(scene) {
+  /** The verdict stamp on the final card: SIGNED, or RULED for an executive ruling. */
+  function drawStamp(isSigned) {
     const stamp = byId("stamp");
-    const isDecision = scene.beat.kind === "decision";
-    byId("scene").classList.remove("is-glad", "is-shaken");
-    C.dom.show(stamp, isDecision);
-    if (!isDecision) return;
-    const isSign = scene.beat.decision === "sign";
-    stamp.dataset.decision = isSign ? "sign" : "veto";
-    byId("stamp-word").textContent = isSign ? "SIGNED " + TICK : "VETO " + CROSS;
-    const vetoSub = scene.isFinalVeto ? "The President rules alone" : "Back to congress";
-    byId("stamp-sub").textContent = isSign ? "So ordered" : vetoSub;
+    stamp.dataset.decision = isSigned ? "sign" : "ruled";
+    byId("stamp-word").textContent = isSigned ? "SIGNED " + TICK : "RULED ⚖";
+    byId("stamp-sub").textContent = isSigned ? "So ordered" : "Executive ruling";
     C.dom.replay(stamp, "slam");
-    C.dom.replay(byId("scene"), isSign ? "is-glad" : "is-shaken");
   }
 
   /** What a live council is working on after the beat now showing. */
@@ -85,6 +80,7 @@
     }
     byId("final-text").textContent = final.text || "";
     byId("final-reason").textContent = final.reason || "";
+    drawStamp(isSigned);
   }
 
   function drawFinal(scene, ctx) {
@@ -108,7 +104,6 @@
    */
   function render(scene, ctx) {
     drawBanner(scene);
-    drawStamp(scene);
     drawWaiting(scene);
     drawFinal(scene, ctx);
   }
