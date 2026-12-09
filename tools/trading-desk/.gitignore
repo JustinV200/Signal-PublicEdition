@@ -1,0 +1,7 @@
+# Runtime state (desk.db, backups, logs, plans) and the real settings (they hold API keys).
+.state/
+config.toml
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

@@ -1,0 +1,254 @@
+# trading-desk settings. Copy to config.toml (gitignored) and fill in your keys.
+# Every key below is optional except the [[books]] entries you want: a missing key keeps the
+# default shown here, and an unknown key is an error (so typos can't silently do nothing).
+# Percentages are 0-100 of book equity. Money is USD with at most 2 decimals (whole cents).
+
+# FRED (macro data) API key; free at fred.stlouisfed.org. Empty leaves FRED unused.
+fred_api_key = ""
+
+[pack]
+# Token cap for the context pack each Opus call gets (spec 7.9). Minimum 200.
+token_cap = 2000
+
+[big_win]
+# Book gain over its pot, in %, that texts you; re-arms at each further step (+50%, +100%, ...).
+pct = 50
+
+[trading]
+# Alpaca trading-API requests per minute, per book: 1-200 (Alpaca allows 200 per account).
+# Orders and account/position reads share this budget; HTTP 429 and 5xx are retried with backoff.
+rpm = 200
+# Symbols code always treats as leveraged ETFs (presets can ban them). The model can flag
+# more, never fewer. Default: common 2x/3x and inverse US ETFs, listed here.
+leveraged_etfs = [
+    "BITX", "FAS", "FAZ", "LABD", "LABU", "NVDL", "QID", "QLD", "SDOW", "SDS",
+    "SOXL", "SOXS", "SPXL", "SPXS", "SPXU", "SQQQ", "SSO", "TECL", "TECS", "TMF",
+    "TMV", "TNA", "TQQQ", "TSLL", "TZA", "UDOW", "UPRO", "UVXY",
+]
+
+# Claude model per agent role: a CLI alias (haiku, sonnet, opus: the latest of each) or a full id.
+[models]
+triage = "haiku"
+decider = "opus"
+reviewer = "opus"
+research = "opus"
+# Wall-clock cap on one model call, in seconds (at least 30). A call that hits it fails;
+# it counts as usage-out only if the SDK had already reported the limit as hit.
+call_timeout_seconds = 300
+
+# Day-trading margin rule (spikes.md section 1). FINRA retired the PDT count on 2026-06-04;
+# "intraday_margin" never spends past buying power, so no intraday margin deficit (IMD) can
+# happen. "legacy_count" is kept only in case Alpaca reverts.
+[pdt]
+mode = "intraday_margin"
+intraday_multiplier_max = 4
+# An IMD call is due in this many business days; unmet after imd_freeze_after_days, the
+# account is restricted for imd_freeze_days.
+imd_call_days = 2
+imd_freeze_after_days = 5
+imd_freeze_days = 90
+# No call if the deficit is under the lesser of this many dollars or this fraction of equity.
+imd_de_minimis_usd = 1000
+imd_de_minimis_pct = 0.05
+
+# How often each tier runs. Agents can speed these up for a while; they revert on their own.
+# Intervals are seconds, at least 5.
+[cadence]
+news_poll_seconds = 60
+# Slower sources (filings, macro, awards).
+slow_poll_seconds = 900
+# Haiku triage batches flags this often (and only when there are flags).
+triage_batch_seconds = 300
+# Haiku cadence outside market hours (crypto trades 24/7).
+overnight_triage_seconds = 1800
+# Opus pre-market and end-of-day runs, US/Eastern, HH:MM.
+premarket_time = "09:00"
+eod_time = "16:15"
+
+# Once-a-day pre-market web research (agents.research): an Opus call with web search and
+# fetch reads the news and suggests up to 5 ideas on the [stream] watchlists. The ideas go in
+# every book's decider pack for the rest of that trading day, framed as untrusted text.
+[research]
+enabled = true
+# US/Eastern, HH:MM, on trading days; before premarket_time so that run sees the ideas.
+time = "08:30"
+# Wall-clock cap on the research call, in seconds (at least 60). A failure only means no ideas.
+timeout_seconds = 1200
+
+# Where texts go: "none" (console only), "webhook" (POST to webhook_url) or "rcs"
+# (Signal's rcs_notify; only works where the rcs tool is set up).
+[notifier]
+kind = "none"
+webhook_url = ""
+# true also logs the daily summary to the brief (private config only).
+brief = false
+
+# Data sources on or off. The first four are always-on pollers; the rest are on-demand agent tools.
+[sources]
+alpaca_news = true
+sec_edgar = true
+fred = true
+usaspending = true
+congress_trades = true
+senate_lobbying = true
+reddit = true
+stocktwits = true
+google_trends = true
+
+# Live stock stream (spec 7.4). Alpaca's free IEX stream allows 30 symbols, so 1-30. Held
+# symbols are always streamed; agent adds push out the lowest-ranked watchlist symbols.
+[stream]
+max_symbols = 30
+# Standing watchlists, best first: streamed and news-polled even with nothing held. Stocks
+# fill the slots held symbols leave (at most max_symbols); crypto pairs are "BASE/QUOTE".
+watchlist_stocks = ["SPY", "QQQ", "IWM", "AAPL", "MSFT", "NVDA", "AMZN", "TSLA", "META", "AMD"]
+watchlist_crypto = ["BTC/USD", "ETH/USD"]
+
+# Crypto news proxies. Alpaca's news never tags crypto pairs, only company tickers, so a
+# story tagged with one of a streamed pair's proxies raises one news hit on the pair, its
+# detail marked "via proxy". Proxies are news-polled, not streamed. Giving this table
+# replaces the whole default; keep the lists short, as each proxy story is a flag.
+[stream.crypto_news_proxies]
+"BTC/USD" = ["COIN", "MSTR", "IBIT"]
+"ETH/USD" = ["COIN", "ETHA"]
+
+# Market watcher signals and flag thresholds (spec 7.4). Bars are 1-minute bars.
+[signals]
+# Bars kept per symbol (at least 3) for volatility and the mean volume.
+window_bars = 30
+# Bars the momentum / big-move change is measured over; less than window_bars.
+momentum_bars = 5
+# Price change over momentum_bars, in %, that flags a big move (0.1-100).
+big_move_pct = 3.0
+# Change from the previous daily close, in %, that flags a day move (0.1-100): a slow
+# slide big_move misses. For crypto that close is the price when today's daily bar
+# opened. Checked each triage batch; flags again at 2x, 3x, ... once per day each way.
+day_move_pct_stocks = 4.0
+day_move_pct_crypto = 5.0
+# A bar with this many times the mean volume flags a volume spike (at least 1).
+volume_spike_multiple = 3.0
+# ...but only if the price also moved this % over momentum_bars (0-100); the flag's
+# detail shows the move.
+volume_min_move_pct = 0.5
+# ...and only if the bars before averaged at least these dollars per bar. Alpaca's own
+# crypto volume is a few hundred dollars a minute, so crypto spikes rarely pass.
+volume_min_baseline_usd_stocks = 100000
+volume_min_baseline_usd_crypto = 1000
+# Stock spikes in this many minutes after the 9:30 ET open don't flag (0-390): their
+# baseline is the thin pre-market.
+volume_open_skip_minutes = 15
+# Price within this % of a position's stop or target flags it (0-50).
+near_level_pct = 1.0
+# The same flag (symbol + kind) is not raised again within this many seconds.
+cooldown_seconds = 900
+
+# Preset knobs (spec 7.1). Override any key; the rest keep these defaults.
+#   max_position_pct   largest single position
+#   instruments        any of: stock, etf, crypto, option, leveraged_etf, margin, short
+#   style_mix          day/swing/long trade mix, summing to 100
+#   use_threshold      false = every trade Opus proposes may execute
+#   min_ev_pct         minimum expected value (when use_threshold)
+#   min_probability    minimum win probability, 0-1 (when use_threshold)
+#   margin_min_equity  equity before margin/short count as allowed (Alpaca needs >= 2000)
+[presets.conservative]
+max_position_pct = 10
+instruments = ["stock", "etf"]
+style_mix = { day = 0, swing = 30, long = 70 }
+use_threshold = true
+min_ev_pct = 2
+min_probability = 0.6
+margin_min_equity = 2000
+
+[presets.balanced]
+max_position_pct = 25
+instruments = ["stock", "etf", "crypto"]
+style_mix = { day = 20, swing = 50, long = 30 }
+use_threshold = true
+min_ev_pct = 1
+min_probability = 0.55
+margin_min_equity = 2000
+
+[presets.aggressive]
+max_position_pct = 100
+instruments = ["stock", "etf", "crypto", "option", "leveraged_etf", "margin", "short"]
+style_mix = { day = 50, swing = 40, long = 10 }
+use_threshold = false
+min_ev_pct = 0
+min_probability = 0
+margin_min_equity = 2000
+
+# Hard risk limits (spec 7.17). Code enforces them; no agent can change them. Tripping one
+# blocks new entries only (open positions keep their exits) and texts you.
+#   daily_loss_pct            loss vs equity at day open -> no new trades until tomorrow
+#   drawdown_halt_pct         loss vs peak equity -> book halted until you resume it
+#   max_options_premium_pct   most options premium held
+#   max_margin_short_pct      most margin/short exposure
+#   max_orders_per_hour       runaway-order bug guard
+[limits.conservative]
+daily_loss_pct = 3
+drawdown_halt_pct = 15
+max_options_premium_pct = 0
+max_margin_short_pct = 0
+max_orders_per_hour = 20
+
+[limits.balanced]
+daily_loss_pct = 5
+drawdown_halt_pct = 25
+max_options_premium_pct = 0
+max_margin_short_pct = 0
+max_orders_per_hour = 20
+
+[limits.aggressive]
+daily_loss_pct = 15
+drawdown_halt_pct = 50
+max_options_premium_pct = 25
+max_margin_short_pct = 50
+max_orders_per_hour = 30
+
+# Books: each trades its own Alpaca account (one account per book; never share one).
+#   name        unique
+#   mode        "paper" or "live" (live needs both keys; go-live is a console switch later)
+#   key_id, secret_key   that account's Alpaca API keys
+#   pot         money the book may trade with (> 0); the tool never moves money itself
+#   set_aside   winnings excluded from the pot cap (>= 0); only seeds a new book, desk.db owns it after
+#   preset      conservative, balanced, aggressive or custom
+# A custom book may add [books.custom] (preset knobs) and [books.custom_limits] (limits);
+# unset knobs start from balanced.
+# Core + satellite: core_pct % of the book value (pot + realized P&L - set-aside) sits in
+# long-term broad ETFs that code (not an agent) buys and keeps within 5 points of the book
+# value of each target, once a day after the open: notional market orders, no stops.
+# [books.core] maps symbol -> % of book value (stocks or ETFs, no crypto); the weights must
+# sum to core_pct (< 100). The agents trade only the rest (the active sleeve) and can't open
+# core symbols (an agent trade already open in one stays theirs until closed). core_pct = 0
+# turns it off. Defaults:
+#   conservative 70 (VTI 40, BND 30), balanced 50 (VTI 35, QQQ 15), aggressive 10 (QQQ 10);
+#   a custom book takes balanced's. Set either key and the preset default no longer applies.
+[[books]]
+name = "aggressive"
+mode = "paper"
+key_id = ""
+secret_key = ""
+pot = 100
+set_aside = 0
+preset = "aggressive"
+
+[[books]]
+name = "conservative"
+mode = "paper"
+key_id = ""
+secret_key = ""
+pot = 100
+preset = "conservative"
+# The conservative default, written out.
+core_pct = 70
+[books.core]
+VTI = 40
+BND = 30
+
+[[books]]
+name = "balanced"
+mode = "paper"
+key_id = ""
+secret_key = ""
+pot = 100
+preset = "balanced"

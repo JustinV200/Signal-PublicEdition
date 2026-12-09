@@ -1200,6 +1200,76 @@
       ]
     },
     {
+      "id": "trading-desk",
+      "name": "Trading desk",
+      "description": "An AI trading daemon for Alpaca paper (or live) accounts: code watches the market, Haiku triages, Opus decides, and code enforces each book's pot cap, preset and hard risk limits.",
+      "group": "Extras",
+      "cost": "10 min, free Alpaca paper accounts",
+      "platforms": [
+        "windows"
+      ],
+      "prereqs": [
+        "uv",
+        "claude"
+      ],
+      "steps": [
+        {
+          "id": "install",
+          "title": "Install",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "sync",
+            "--project",
+            "tools/trading-desk",
+            "--frozen"
+          ]
+        },
+        {
+          "id": "config",
+          "title": "Create tools/trading-desk/config.toml and choose where its texts go (none, or a webhook)",
+          "kind": "settings"
+        },
+        {
+          "id": "keys",
+          "title": "Add each book's Alpaca paper keys",
+          "kind": "manual",
+          "text": "1. Make up to 3 free paper accounts at https://alpaca.markets (one per book; never share one between books).\n2. In tools/trading-desk/config.toml, paste each account's key_id and secret_key into its [[books]] entry, and set each book's pot and preset.\n3. For texts by webhook, also set webhook_url under [notifier] there.\nEvery book starts on paper; a book goes live only by hand (trading-desk golive <book> prints the steps).",
+          "doc": "tools/trading-desk/README.md"
+        },
+        {
+          "id": "startup",
+          "title": "Start the trading daemon at every login (registers a Windows scheduled task; without it, start it yourself with trading-desk run)",
+          "kind": "run",
+          "optional": true,
+          "default": true,
+          "argv": [
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "tools/trading-desk/register.ps1",
+            "-TaskOnly"
+          ]
+        }
+      ],
+      "verify": [
+        "uv",
+        "run",
+        "--project",
+        "tools/trading-desk",
+        "--frozen",
+        "--no-sync",
+        "trading-desk",
+        "check"
+      ],
+      "fix": "Check tools/trading-desk/config.toml, or set it up again with setup trading-desk.",
+      "evidence": [
+        "tools/trading-desk/.venv"
+      ]
+    },
+    {
       "id": "sleepmode",
       "name": "Sleep mode",
       "description": "Darkens every screen and turns RGB lights off while the PC and agents keep running.",

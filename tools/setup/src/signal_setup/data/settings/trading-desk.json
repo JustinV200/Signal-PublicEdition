@@ -1,0 +1,27 @@
+{
+  "files": [
+    {
+      "path": "tools/trading-desk/config.toml",
+      "example": "tools/trading-desk/config.example.toml"
+    }
+  ],
+  "settings": [
+    {
+      "key": "notifier.kind",
+      "file": "tools/trading-desk/config.toml",
+      "type": "str",
+      "level": "basic",
+      "description": "Where the desk's texts (trades, big wins, the daily summary) go",
+      "hint": "none (console only) or webhook (then set webhook_url in config.toml by hand)"
+    },
+    {
+      "key": "big_win.pct",
+      "file": "tools/trading-desk/config.toml",
+      "type": "int",
+      "level": "advanced",
+      "description": "Book gain over its pot, in %, that texts you",
+      "hint": "re-arms at each further step",
+      "min": 1
+    }
+  ]
+}

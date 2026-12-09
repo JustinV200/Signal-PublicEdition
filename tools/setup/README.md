@@ -69,6 +69,7 @@ Each tool's check. The console's doctor and the checks added for this (contextme
 | sessions | `sessions check` | `N repos found; daemon running`, or `daemon not running (starts on first use)` |
 | whiteboard | `whiteboard status` | `running`, or `installed, not running (a board call starts it)` |
 | analysis-chamber | `analysis-chamber check` | `running, N runs`; down with `installed, daemon not running` or `kit not built` |
+| trading-desk | `trading-desk check` (loads the config, runs the migrations in memory, asks the daemon) | `running, N books`; down with `installed, N books, daemon not running` and a start command |
 | sleepmode | `sleepmode status` | installed |
 | jobhunt | `tools/jobhunt/status.ps1` (reads the newest run log) | `last run finished (<time>)`, `a run is going`, or `set up, no run yet` |
 
