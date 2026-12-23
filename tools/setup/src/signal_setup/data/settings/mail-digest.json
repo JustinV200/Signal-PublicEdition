@@ -159,6 +159,14 @@
       "recommended": "sonnet"
     },
     {
+      "key": "announce.read_aloud",
+      "file": "tools/mail-digest/mail-digest.toml",
+      "type": "bool",
+      "level": "basic",
+      "description": "Read urgent items aloud",
+      "hint": "yes or no; only works if Voice is set up, otherwise they go to your brief"
+    },
+    {
       "key": "triage.skip_senders",
       "file": "tools/mail-digest/mail-digest.toml",
       "type": "list",

@@ -4,8 +4,8 @@
 # is optional; a missing key (or no file) keeps its default. The commented values below
 # are the defaults on each platform. Relative paths resolve against tools/keyforge.
 
-# Folder holding the trained model: best_model.pt and cont_stats.json. The model isn't
-# included: you need your own trained model (see README.md). There's no download.
+# Folder holding the trained model: best_model.pt and cont_stats.json. Get the model
+# with `keyforge model download`, or put your own trained model there (see README.md).
 # Windows default:
 # (%LOCALAPPDATA% is usually C:\Users\<you>\AppData\Local; write the folder in full here.)
 # model_dir = '%LOCALAPPDATA%\keyforge\Model'

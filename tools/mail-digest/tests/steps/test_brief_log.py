@@ -19,3 +19,9 @@ def test_a_heads_up_is_one_capped_brief_cli_call_and_a_failure_is_false():
     # --detail=... so text starting with "-" isn't read as a flag.
     assert detail.startswith("--detail=-line one line two ") and len(detail) == 609
     assert source == "--source=mail-digest"
+
+
+def test_text_from_the_mail_is_marked_untrusted():
+    calls = []
+    log_heads_up("Due soon", "", run=lambda name, argv, s: calls.append(argv), untrusted=True)
+    assert calls[0][-1] == "--untrusted"

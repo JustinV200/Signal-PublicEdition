@@ -70,7 +70,7 @@ function startUi(args) {
           : []),
         row("mail", "Mail"),
         ...(args["comms-tabs"]
-          ? [row("mail-digest", "Mail digest", { needs: ["mail", "audiohub"] })]
+          ? [row("mail-digest", "Mail digest", { needs: ["mail"] })]
           : []),
         row("calendar", "Calendar", { needs: ["mail"], showTab: Boolean(args["comms-tabs"]) }),
         row("vault", "Vault", { showTab: Boolean(args["desk-tabs"]) }),

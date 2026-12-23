@@ -47,7 +47,7 @@ export const DESK_REGISTRY = {
 
 const TRADING_RUN = "uv run --project tools/trading-desk --frozen --no-sync trading-desk run";
 const KEYFORGE_FIX =
-  "Put best_model.pt and cont_stats.json in C:\\Models\\KeyForge, or set model_dir in Settings.";
+  "Run `keyforge model download`, or put your own best_model.pt and cont_stats.json in C:\\Models\\KeyForge.";
 
 /** Job hunt's status.ps1 words per scenario; a failed run is the one that is Down. */
 function jobhuntWords(scenario) {

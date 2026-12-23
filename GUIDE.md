@@ -44,7 +44,7 @@ Holds the logins the browser may fill. Add them in your own terminal: `uv run --
 
 ## Mail digest
 
-Every morning (`setup config mail-digest` sets the time; on Linux, `setup autostart mail-digest set --when 07:00` does) it reads new mail, speaks what matters and emails you a short digest at your own address. `mail-digest --now` runs it on demand. If you keep weekly plans in `life/` (grouped into terms, such as a year or a semester), each run also starts the new week for you (the first one too, once `life/inbox.md` exists), carrying over open todos. Give each term's README a `Term dates:` line so it knows when the term ends ([life/README.md](life/README.md#weeks)).
+Every morning (`setup config mail-digest` sets the time; on Linux, `setup autostart mail-digest set --when 07:00` does) it reads new mail and emails you a short digest at your own address, and reads urgent items aloud if Voice is set up (otherwise they go to your brief). `mail-digest --now` runs it on demand. If you keep weekly plans in `life/` (grouped into terms, such as a year or a semester), each run also starts the new week for you (the first one too, once `life/inbox.md` exists), carrying over open todos. Give each term's README a `Term dates:` line so it knows when the term ends ([life/README.md](life/README.md#weeks)).
 
 ## Assignment checker
 
@@ -84,7 +84,7 @@ copytone writes in your own style from your samples (files, pasted text or your 
 
 ## KeyForge
 
-A desktop app and command that predict human-like keystroke timings for a text with a trained model (you need your own; none is included), then save them as a CSV or type the text into the focused window. Run `uv run --project tools/keyforge keyforge app`. The model files stay outside the repo; see [tools/keyforge/README.md](tools/keyforge/README.md).
+A desktop app and command that predict human-like keystroke timings for a text with a trained model (`keyforge model download` fetches it, about 740 MB, or use your own), then save them as a CSV or type the text into the focused window. Run `uv run --project tools/keyforge keyforge app`. The model files stay outside the repo; see [tools/keyforge/README.md](tools/keyforge/README.md).
 
 ## Safety model
 

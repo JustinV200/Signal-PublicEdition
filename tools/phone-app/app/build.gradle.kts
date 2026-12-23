@@ -1,4 +1,4 @@
-// Build file for the glasses bridge app: Android 10+ (minSdk 29), one APK, sideloaded.
+// Build file for the phone app: Android 10+ (minSdk 29), one APK, sideloaded.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)

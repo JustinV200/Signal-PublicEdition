@@ -23,7 +23,6 @@ from mail_tool.auth.secrets import key_file
 from mail_tool.auth.secrets import store as secret_store
 from mail_tool.auth.secrets.linux_keyring import KEYRING_SERVICE, KEYRING_USERNAME
 from mail_tool.errors import AccountError, MailError, ReauthRequired
-from mail_tool.service.self_send import SELF_ADDRESS
 
 is_windows = os.name == "nt"
 
@@ -126,7 +125,7 @@ def test_replacing_an_account_is_atomic_and_stays_owner_only(
     store = TokenStore(tmp_path)
     store.save(AccountRecord("alt", "old@example.com", "old-token"))
 
-    store.save(AccountRecord("alt", SELF_ADDRESS, SECRET_REFRESH_TOKEN))
+    store.save(AccountRecord("alt", "me@example.com", SECRET_REFRESH_TOKEN))
 
     assert store.load("alt").refresh_token == SECRET_REFRESH_TOKEN
     assert [p.name for p in tmp_path.iterdir()] == ["alt.bin"]  # no temp file left behind

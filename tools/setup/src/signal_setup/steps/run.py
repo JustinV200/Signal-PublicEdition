@@ -19,7 +19,7 @@ from signal_setup.steps.choice_step import run_choice
 from signal_setup.steps.settings_step import NEEDS_INPUT
 from signal_setup.steps.settings_step import run as run_settings
 from signal_setup.sync import write_marker
-from signal_setup.wiring import set_constant, set_env_value
+from signal_setup.wiring import EMAIL_PATTERN, set_env_value
 
 # The argv field the console's port fills (the logon step's -Port {port}).
 PORT_FIELD = "{" + progress.PORT_ANSWER + "}"
@@ -131,19 +131,23 @@ def _manual(step: Step, asker: Asker) -> str:
     return NEEDS_INPUT if answer is None else (progress.DONE if answer else progress.SKIPPED)
 
 
-def _email(root: Path, step: Step, data: dict[str, Any], asker: Asker) -> str:
-    """Ask the address once, then write it into each source constant the step lists."""
-    address = asker.text(step.title)
+def _email(root: Path, tool: Tool, step: Step, data: dict[str, Any], asker: Asker) -> str:
+    """Ask the address once, then run the step's command, which saves it.
+
+    The command is the mail tool's own: it writes its gitignored state file. The answer
+    is kept (for the sign-in step) only if that worked.
+    """
+    address = (asker.text(step.title) or "").strip()
     if not address:
         return NEEDS_INPUT
-    try:
-        for edit in step.edits:
-            set_constant(root / edit["file"], edit["name"], address.strip())
-    except ValueError as error:
-        asker.say(str(error))
+    if not EMAIL_PATTERN.match(address):
+        asker.say(f"{address!r} doesn't look like an email address")
         return progress.FAILED
-    data["answers"]["email"] = address.strip()
-    return progress.DONE
+    filled = {**data, "answers": {**data["answers"], "email": address}}
+    status = _run(root, tool, step, filled, asker)
+    if status == progress.DONE:
+        data["answers"]["email"] = address
+    return status
 
 
 def _env(root: Path, step: Step, asker: Asker) -> str:
@@ -181,7 +185,7 @@ def run_step(root: Path, tool: Tool, step: Step, data: dict[str, Any], asker: As
     elif step.kind == "choice":
         status = run_choice(step, data, asker)
     elif step.kind == "email":
-        status = _email(root, step, data, asker)
+        status = _email(root, tool, step, data, asker)
     elif step.kind == "settings":
         status = run_settings(
             root, tool, step, data, asker, lambda again: run_step(root, tool, again, data, asker)

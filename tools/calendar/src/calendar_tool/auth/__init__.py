@@ -3,6 +3,7 @@
 Nothing here returns or logs a token or the client secret.
 """
 
+from calendar_tool.auth.owner_address import expected_address
 from calendar_tool.auth.scopes import LEGACY_SCOPES, SCOPES, WRITE_SCOPE
 from calendar_tool.auth.session import load_client, open_client
 from calendar_tool.auth.sign_in import sign_in
@@ -13,6 +14,7 @@ __all__ = [
     "SCOPES",
     "WRITE_SCOPE",
     "StoredSignIn",
+    "expected_address",
     "load_client",
     "load_sign_in",
     "open_client",

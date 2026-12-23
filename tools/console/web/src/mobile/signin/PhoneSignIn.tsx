@@ -1,6 +1,6 @@
 // The phone page's signed-out state. `console open` means nothing on a phone,
 // so it never shows the desktop's command block:
-// - inside the glasses app, the app signs the page in again by itself (a 401
+// - inside the phone app, the app signs the page in again by itself (a 401
 //   on the door, or this page going to SIGN_IN_URL, makes it fetch a new
 //   login key and load it as `#k=`, which state's hashchange retry redeems).
 //   The page says so, and only says to restart the app if that hasn't worked

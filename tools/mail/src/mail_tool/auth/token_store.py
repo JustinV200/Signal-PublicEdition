@@ -68,7 +68,7 @@ class TokenStore:
             blob = protect(plain.encode("utf-8"), SECRET_ENTROPY)
         except SecretStoreError as error:
             raise MailError(str(error)) from None  # messages never hold a token or key
-        _write_atomically(path, blob)
+        write_owner_only(path, blob)
 
     def load(self, alias: str) -> AccountRecord:
         """Read and decrypt one account.
@@ -133,7 +133,7 @@ class TokenStore:
         return f"No mail account {account!r}. Known accounts: {known}."
 
 
-def _write_atomically(path: Path, blob: bytes) -> None:
+def write_owner_only(path: Path, blob: bytes) -> None:
     """Replace `path` with `blob` so a crash leaves the old file or the new one, never half.
 
     The temp file sits in the same folder and is locked to the owner before the

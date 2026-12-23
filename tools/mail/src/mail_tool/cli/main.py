@@ -11,9 +11,10 @@ import sys
 from collections.abc import Sequence
 
 from mail_tool.cli import check, commands
+from mail_tool.cli.owner_address import set_owner_address
 from mail_tool.cli.setup_guide import run_setup
 from mail_tool.errors import MailError
-from mail_tool.service import DEFAULT_MAX_RESULTS, SELF_ADDRESS
+from mail_tool.service import DEFAULT_MAX_RESULTS
 
 EXIT_USER_ERROR = 2
 # Conventional exit code for a process ended by Ctrl+C (128 + SIGINT).
@@ -48,12 +49,14 @@ def build_parser() -> argparse.ArgumentParser:
     read = sub.add_parser("read", help="read one message")
     read.add_argument("account", help="alias or email address")
     read.add_argument("message_id")
-    # No recipient option on purpose: send-self only ever mails SELF_ADDRESS.
+    # No recipient option on purpose: send-self only ever mails the owner's own address.
     send_self = sub.add_parser(
-        "send-self", help=f"email a plain-text file to {SELF_ADDRESS}, no dialog"
+        "send-self", help="email a plain-text file to your own address, no dialog"
     )
     send_self.add_argument("--subject", required=True)
     send_self.add_argument("--body-file", required=True, help="UTF-8 text file")
+    own = sub.add_parser("owner-address", help="save your own address")
+    own.add_argument("address")
     sub.add_parser("mcp", help="run the stdio MCP server")
 
     handlers = {
@@ -65,6 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
         "search": commands.search,
         "read": commands.read,
         "send-self": commands.send_self,
+        "owner-address": set_owner_address,
         "mcp": commands.serve_mcp,
     }
     for name, handler in handlers.items():

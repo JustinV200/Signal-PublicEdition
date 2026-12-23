@@ -75,7 +75,7 @@ def read(args: argparse.Namespace) -> int:
 
 
 def send_self(args: argparse.Namespace) -> int:
-    """`mail send-self --subject S --body-file F`: email the body to SELF_ADDRESS, no dialog.
+    """`mail send-self --subject S --body-file F`: email the body to the owner, no dialog.
 
     Raises:
         MailError: The body file can't be read as UTF-8, or as MailService.send_to_self.

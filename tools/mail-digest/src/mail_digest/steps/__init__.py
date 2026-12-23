@@ -8,6 +8,7 @@ first, and refresh the whiteboard's TODO view.
 
 from mail_digest.steps.background import background_command, start_background_run
 from mail_digest.steps.brief_log import log_heads_up, report_denied_tools, report_failure_streak
+from mail_digest.steps.delivery import notify_for
 from mail_digest.steps.guarded_edit import EditJob, GuardedEdit, run_guarded_edit
 from mail_digest.steps.logs import setup_logging
 from mail_digest.steps.notices import (
@@ -35,6 +36,7 @@ __all__ = [
     "gap_notices",
     "kb_alerts",
     "log_heads_up",
+    "notify_for",
     "record_crash",
     "refresh_todo_board",
     "report_denied_tools",

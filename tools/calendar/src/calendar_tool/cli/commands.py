@@ -16,13 +16,14 @@ from calendar_tool.agenda import (
     record_sync_status,
     sync_cache,
 )
-from calendar_tool.auth import load_client, open_client, sign_in
+from calendar_tool.auth import expected_address, load_client, open_client, sign_in
 from calendar_tool.errors import CalendarError
 from calendar_tool.google_api import CalendarClient
 from calendar_tool.mcp_server import run_stdio_server
 from calendar_tool.paths import (
     CACHE_PATH,
     CLIENT_SECRETS_PATH,
+    OWNER_ADDRESS_PATH,
     SYNC_STATUS_PATH,
     TOKEN_PATH,
     TOOL_ROOT,
@@ -68,7 +69,8 @@ def run_setup(args: argparse.Namespace) -> int:
 
 def add(args: argparse.Namespace) -> int:
     """`calendar add [--email ADDRESS]`: browser sign-in for the calendar scopes, then save it."""
-    email = sign_in((CLIENT_SECRETS_PATH, TOKEN_PATH), args.email)
+    expected = args.email or expected_address(TOKEN_PATH, OWNER_ADDRESS_PATH)
+    email = sign_in((CLIENT_SECRETS_PATH, TOKEN_PATH), expected)
     print(f"Saved the calendar sign-in for {email}.")
     return EXIT_OK
 

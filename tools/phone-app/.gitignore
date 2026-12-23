@@ -1,4 +1,4 @@
-# Gradle and Android Studio build output and per-machine files for tools/glasses.
+# Gradle and Android Studio build output and per-machine files for tools/phone-app.
 .gradle/
 build/
 app/build/

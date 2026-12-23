@@ -50,7 +50,7 @@ def load_model(settings: Settings, device: torch.device | None = None) -> dict:
     tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
     model = TextToKeystrokeModelMultiHead(BASE_MODEL, NUM_CONTINUOUS).to(device)
 
-    checkpoint = torch.load(settings.checkpoint_path, map_location=device)
+    checkpoint = torch.load(settings.checkpoint_path, map_location=device, weights_only=True)
     # strict=False as in the original: the checkpoint may carry or lack extra keys.
     model.load_state_dict(_strip_dataparallel_prefix(checkpoint), strict=False)
     model.eval()

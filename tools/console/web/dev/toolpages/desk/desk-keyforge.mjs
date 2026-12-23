@@ -28,7 +28,7 @@ export function keyforgeView(scenario) {
       ok: !isMissing,
       words: isMissing ? "best_model.pt not found" : "ready: model 705 MB, 2 adapters",
       fix: isMissing
-        ? `Put best_model.pt and cont_stats.json in ${MODEL_DIR}, or set model_dir in Settings.`
+        ? `Run \`keyforge model download\`, or put your own best_model.pt and cont_stats.json in ${MODEL_DIR}.`
         : null,
     },
     model_dir: MODEL_DIR,

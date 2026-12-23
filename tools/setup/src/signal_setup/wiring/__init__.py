@@ -20,7 +20,7 @@ from signal_setup import registry
 from signal_setup.sync import SYNC_COMMAND, is_ready, sync_shim, uses_shim
 from signal_setup.wiring import ledger
 from signal_setup.wiring import skills as tool_skills
-from signal_setup.wiring.edits import EMAIL_PATTERN, set_constant, set_env_value
+from signal_setup.wiring.edits import EMAIL_PATTERN, set_env_value
 from signal_setup.wiring.json_file import WiringError, check_object
 from signal_setup.wiring.plan import Plan
 from signal_setup.wiring.plan import build as build_plan
@@ -45,7 +45,6 @@ __all__ = [
     "apply_plan",
     "build_plan",
     "check_object",
-    "set_constant",
     "set_env_value",
     "set_tool_wiring",
     "skill_hint",

@@ -19,3 +19,8 @@ checker = "sonnet"
 skip_senders = []
 # Mail from these always gets at least an inbox.md line. Wins over skip_senders.
 always_senders = []
+
+# Reading urgent items aloud. It needs the Voice tool set up; without it (or with this
+# false) nothing is spoken and the same alerts go to your brief as heads-ups instead.
+[announce]
+read_aloud = true

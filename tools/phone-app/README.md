@@ -1,4 +1,6 @@
-# glasses
+# phone-app
+
+The Signal Android app (this tool used to be called `glasses`).
 
 An Android app (Android 10+) with two screens:
 
@@ -26,7 +28,7 @@ glasses speakers <-- SpeechPlayer <--<id><rate> + PCM-- HubConnection <------- a
 
 1. **For the voice bridge, do PHONE.md's one-time steps**: Tailscale on the PC and the phone, `tailscale serve`, and `[phone] allowed_hosts` in `audiohub.toml`. The app uses the same `https://<pc>.<tailnet>.ts.net/` address as the page.
 2. **Install Android Studio** (it bundles the JDK and downloads the Android SDK and Gradle itself): https://developer.android.com/studio
-3. **Open the project.** Use *File > Open* and pick `tools/glasses`, then let Gradle sync.
+3. **Open the project.** Use *File > Open* and pick `tools/phone-app`, then let Gradle sync.
    - The Gradle wrapper is committed (Gradle 8.11.1), so Studio and command-line builds use that Gradle and no separate install is needed. On Windows, command-line builds use `gradlew.bat`.
 4. **Turn on USB debugging on the phone.** Open *Settings > About phone*, tap *Build number* seven times, then turn on *Developer options > USB debugging*. Plug the phone in and accept the prompt.
 5. **Run the app.** Press Run (the `app` configuration). Studio builds a debug APK and installs it.
@@ -53,7 +55,7 @@ yes | "$SM" --licenses
 "$SM" "platform-tools" "platforms;android-35" "build-tools;34.0.0"
 ```
 
-Build and test, from `tools/glasses`, with both variables still set:
+Build and test, from `tools/phone-app`, with both variables still set:
 
 ```bash
 ./gradlew --no-daemon testDebugUnitTest assembleDebug
@@ -71,7 +73,7 @@ Install it on the phone, plugged in with USB debugging on:
 1. **Turn phone access on, at the PC.** Follow "Turning it on" in the console README's "Phone access" section ([tools/console/README.md](../console/README.md)): Tailscale on the phone, `console phone enable`, then `tailscale serve --bg --https=8443 http://127.0.0.1:8791`. Those are the owner's own steps; agents never run them.
 2. **Get a pairing link.** From the repo root: `uv run --project tools/console --frozen --no-sync console phone pair --label phone`. It prints `https://<pc>.<tailnet>.ts.net:8443/#pair=<key>`, good once, for 10 minutes. To have it texted instead, an agent can run it with `--link-only` and send that line with `rcs_notify`.
 3. **Pair.** Open the app. It shows "This phone isn't paired." Copy the link (or the whole text it came in), paste it and tap **Pair**. The field is cleared at once.
-   - *Or tap the link in the text.* The app is registered for `https://*.ts.net:8443` links, but Android 12+ only sends unverified links to an app you allow: *Settings > Apps > Glasses Bridge > Open by default > Add link*, then tick the `*.ts.net` entry. Tapping the link then opens the app with "Opened with a pairing link for <host>. Tap Pair to use it." It never pairs by itself, names the host Pair will use, and warns when that isn't the PC you're paired to, so someone else's link can't pair you to their PC without your tap. Without that setting the link opens in the browser; long-press it, copy it and paste it instead.
+   - *Or tap the link in the text.* The app is registered for `https://*.ts.net:8443` links, but Android 12+ only sends unverified links to an app you allow: *Settings > Apps > Signal > Open by default > Add link*, then tick the `*.ts.net` entry. Tapping the link then opens the app with "Opened with a pairing link for <host>. Tap Pair to use it." It never pairs by itself, names the host Pair will use, and warns when that isn't the PC you're paired to, so someone else's link can't pair you to their PC without your tap. Without that setting the link opens in the browser; long-press it, copy it and paste it instead.
 4. The app trades the key for a **device token**, keeps it in its private storage (never in the page, never in backups) and opens the page. From then on it opens straight to Home, across console restarts, phone reboots and idle days. A token unused for 30 days stops working.
 
 What it shows instead of the page, always in words:
@@ -139,7 +141,7 @@ The console screen needs no permission beyond `INTERNET`; the `<queries>` entry 
 
 ## Code layout
 
-`app/src/main/java/io/github/justinv200/glasses/`, one package per concern. Each has its own README.
+`app/src/main/java/io/github/justinv200/glasses/` (the package keeps its old name so an installed app updates in place), one package per concern. Each has its own README.
 
 | Package | What |
 |---|---|

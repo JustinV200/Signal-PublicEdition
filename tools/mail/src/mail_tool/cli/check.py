@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from mail_tool.auth import TokenStore, load_client_config
-from mail_tool.config import ACCOUNTS_DIR, CLIENT_SECRETS_PATH
+from mail_tool.config import ACCOUNTS_DIR, CLIENT_SECRETS_PATH, SET_COMMAND, load_owner_address
 from mail_tool.errors import AccountError, ReauthRequired, SetupError
 
 EXIT_OK = 0
@@ -62,5 +62,15 @@ def check_accounts(args: argparse.Namespace) -> int:
         return EXIT_FAILED
     count = len(store.aliases())
     words = f"{count} account{'s' if count != 1 else ''} saved (not tested against Google)"
-    print(json.dumps({"words": words}))
+    summary = {"words": words}
+    try:
+        load_owner_address()
+    except SetupError:
+        # Still a pass: only the email to yourself (the digest's) needs the address.
+        summary = {
+            "words": f"{words}; your own address is missing or wrong, so digest emails can't send",
+            "fix": "Set your own address, then click Allow.",
+            "command": SET_COMMAND,
+        }
+    print(json.dumps(summary))
     return EXIT_OK

@@ -197,7 +197,7 @@ def test_needs_and_dependents_block_unless_taken_along(tmp_path: Path, machine, 
         ("console", "on"),
         ("setup", "off"),
         ("publish", "off"),
-        ("glasses", "on"),
+        ("phone-app", "on"),
         ("sessions", "off"),
     ],
 )

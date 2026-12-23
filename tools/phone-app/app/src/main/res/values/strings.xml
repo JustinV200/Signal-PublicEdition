@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- UI text for the glasses app. Status text built at runtime lives in Kotlin
+<!-- UI text for the phone app. Status text built at runtime lives in Kotlin
      (connection/ConnectionState.kt, audio/HeadsetRoute.kt). -->
 <resources>
-    <string name="app_name">Glasses Bridge</string>
+    <string name="app_name">Signal</string>
     <string name="bridge_title">Voice bridge</string>
     <!-- The console screen (ui/ConsoleActivity) and its native pairing and status screens. -->
     <string name="console_title">Signal</string>

@@ -1,4 +1,4 @@
-// Voice's `Phone mic and glasses` row: inside the glasses app only, a plain
+// Voice's `Phone mic and glasses` row: inside the phone app only, a plain
 // link to signal-app://bridge, which the app's WebView catches to open its
 // native bridge screen. In a plain browser the link would go nowhere, so it
 // isn't shown.

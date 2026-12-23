@@ -1,5 +1,5 @@
-// The signed-out phone page's ask to the glasses app: sign this page in again.
-// Used by PhoneSignIn's in-app view; the app side is tools/glasses
+// The signed-out phone page's ask to the phone app: sign this page in again.
+// Used by PhoneSignIn's in-app view; the app side is tools/phone-app
 // webview/ConsoleWebClient.kt.
 import { SIGN_IN_URL } from "../voice";
 

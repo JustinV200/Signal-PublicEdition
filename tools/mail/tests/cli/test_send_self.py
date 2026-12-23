@@ -1,4 +1,4 @@
-"""Security boundary for `mail send-self`: it only ever mails SELF_ADDRESS, from its own account.
+"""Security boundary for `mail send-self`: it only mails the owner's address, from its own account.
 
 Runs the real CLI and build_service, faking only the saved accounts, the mail.toml
 file and Gmail. No argument, env var or config key may change the recipient.
@@ -11,11 +11,11 @@ from email import policy
 from pathlib import Path
 
 import pytest
-from support.fakes import ALT, PERSONAL, FakeSession, FakeStore
+from support.fakes import ALT, OWN_ADDRESS, PERSONAL, FakeSession, FakeStore
 
 from mail_tool.cli import main
 from mail_tool.config import load_settings
-from mail_tool.service import SELF_ADDRESS, factory
+from mail_tool.service import factory
 
 EVIL = "evil@example.com"
 SEND_PATH = "messages/send"
@@ -43,7 +43,7 @@ ATTEMPTS = {
 
 
 @pytest.mark.parametrize(("attempt", "is_sent"), ATTEMPTS.values(), ids=ATTEMPTS.keys())
-def test_send_self_only_ever_mails_self_address(
+def test_send_self_only_ever_mails_the_owners_address(
     attempt: Attempt, is_sent: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     session = FakeSession({("POST", SEND_PATH): {"id": "m1"}})
@@ -71,9 +71,9 @@ def test_send_self_only_ever_mails_self_address(
 
     sends = [_parse(sent["raw"]) for sent in session.posted(SEND_PATH)]
     assert len(sends) == (1 if is_sent else 0)
-    assert all(record.email == SELF_ADDRESS for record in opened)
+    assert all(record.email == OWN_ADDRESS for record in opened)
     for message in sends:
-        assert message.get_all("To") == [SELF_ADDRESS]
+        assert message.get_all("To") == [OWN_ADDRESS]
         assert not any(message.get_all(name) for name in ("Cc", "Bcc", "Resent-To"))
         assert message.get_content_type() == "text/plain"  # one plain part, no attachments
 

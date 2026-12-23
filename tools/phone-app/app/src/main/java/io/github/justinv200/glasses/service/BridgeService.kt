@@ -18,7 +18,7 @@ import io.github.justinv200.glasses.pairing.PairingStore
 
 private const val ACTION_START = "io.github.justinv200.glasses.START"
 private const val ACTION_STOP = "io.github.justinv200.glasses.STOP"
-private const val WAKE_LOCK_TAG = "glasses:bridge"
+private const val WAKE_LOCK_TAG = "phone-app:bridge"
 
 /** Runs one [BridgeSession] at a time. */
 class BridgeService : Service() {

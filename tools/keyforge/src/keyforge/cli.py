@@ -5,6 +5,7 @@
     keyforge type TEXTFILE [--wpm N] [--countdown S]  # type it into the focused window
     keyforge check                                    # config and model files, no load;
                                                       # the last stdout line is JSON
+    keyforge model download [--replace | --keep-existing]  # get the trained model (740 MB)
 
 synth and type load the model on every run (about 10-30 s on CPU, depending on the
 cache); the window loads it once.
@@ -26,8 +27,10 @@ from keyforge.config import (
     ModelFilesMissing,
     load_settings,
 )
+from keyforge.model_download import DownloadError, download_model
 
 EXIT_FAILED = 1
+EXIT_INTERRUPTED = 130
 # Rows of the table synth prints as a preview.
 _PREVIEW_ROWS = 5
 
@@ -37,13 +40,16 @@ def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     try:
         args.handler(args)
-    except (ConfigError, ModelFilesMissing, OSError, ValueError) as error:
+    except KeyboardInterrupt:
+        print("keyforge: stopped. Run the same command again to resume.", file=sys.stderr)
+        sys.exit(EXIT_INTERRUPTED)
+    except (ConfigError, ModelFilesMissing, DownloadError, OSError, ValueError) as error:
         print(f"keyforge: {error}", file=sys.stderr)
         sys.exit(EXIT_FAILED)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """The argument parser for app, synth, type and check."""
+    """The argument parser for app, synth, type, check and model download."""
     parser = argparse.ArgumentParser(
         prog="keyforge", description="Human-like keystroke timings from text."
     )
@@ -66,7 +72,29 @@ def build_parser() -> argparse.ArgumentParser:
     # setup's verify: quick and read-only, so it never loads the model.
     check = commands.add_parser("check", help="check the config and the model files are there")
     check.set_defaults(handler=_run_check)
+
+    model = commands.add_parser("model", help="get the trained model")
+    model_commands = model.add_subparsers(dest="model_command", required=True)
+    download = model_commands.add_parser(
+        "download", help="download the trained model (about 740 MB) into the model folder"
+    )
+    download.add_argument(
+        "--replace", action="store_true", help="overwrite a different model that is already there"
+    )
+    download.add_argument(
+        "--keep-existing",
+        action="store_true",
+        help="if a model is already there, keep it and finish (setup uses this)",
+    )
+    download.set_defaults(handler=_run_download)
     return parser
+
+
+def _run_download(args: argparse.Namespace) -> None:
+    """Download the model files into the configured model_dir."""
+    download_model(
+        load_settings().model_dir, replace=args.replace, keep_existing=args.keep_existing
+    )
 
 
 def _run_check(_args: argparse.Namespace) -> None:

@@ -21,7 +21,7 @@ The tool only ever asks for these two scopes. `calendar.events` lets it add, cha
 
 ## 3. Sign in once
 
-From the repo root. Run setup's "Your Gmail address" step first (`.\setup.cmd step mail email`), which writes your address into the calendar tool, or add `--email you@gmail.com` to the `add` line.
+From the repo root. Run setup's "Your Gmail address" step first (`.\setup.cmd step mail email`), which saves your address for the mail and calendar tools (`tools/mail/.state/owner-address.txt`), or add `--email you@gmail.com` to the `add` line.
 
 ```
 uv run --project tools/calendar calendar setup

@@ -29,12 +29,14 @@ def log_heads_up(
     detail: str,
     source: str = NOTIFY_SOURCE,
     run: Callable[[str, list[str], int], bool] = run_hidden,
+    untrusted: bool = False,
 ) -> bool:
     """Add one heads_up entry to the brief. True once it's logged.
 
-    title and detail are the runner's own words; line breaks are flattened and both
-    are cut to the brief's limits. source says who logged it. A CLI that fails or
-    times out is logged and False, never raised.
+    Line breaks are flattened and both texts are cut to the brief's limits. source
+    says who logged it. untrusted is for text with words from the mail in it: the brief
+    then shows the entry as coming from outside. A CLI that fails or times out is
+    logged and False, never raised.
     """
     title = " ".join(title.split())[:MAX_TITLE_CHARS]
     detail = " ".join(detail.split())[:MAX_DETAIL_CHARS]
@@ -42,6 +44,8 @@ def log_heads_up(
         "uv", "run", "--project", str(BRIEF_PROJECT), "--frozen", "--no-sync",
         "brief", "log", "heads_up", title, f"--detail={detail}", f"--source={source}",
     ]  # fmt: skip
+    if untrusted:
+        argv.append("--untrusted")
     return run("brief log", argv, BRIEF_TIMEOUT_S)
 
 

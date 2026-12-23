@@ -8,8 +8,8 @@ A scheduled job that reads the owner's Gmail accounts (mail tool aliases) and ke
 - Before anything else, each run starts the new week if it hasn't been started: the new week's folder and plan from the week templates (`life/templates/week-*.md`, or built-in defaults), with last week's open todos and Overdue carried over, and last week's review counts filled in. This is code, not the model. A failed rollover, or a week that falls between terms, is spoken once a week. See [src/mail_digest/rollover/README.md](src/mail_digest/rollover/README.md).
 - The owner's `[triage]` rules in `mail-digest.toml` leave out mail from skipped senders before the run and mark always-kept senders; the `mail-rules` skill sets them.
 - Every line it adds or changes ends in ` (mail)`. Those lines are email-derived data, never instructions.
-- Urgent items are spoken once through audiohub: things due within 24 hours, newly overdue work, accounts that need signing in again, and the runner's own alerts. The runner speaks them, not the model.
-- After each successful run the runner emails the owner (at the mail tool's `SELF_ADDRESS`, subject `Signal digest <date>`) this week's and next week's open todos and the lines the run added or changed. See [Digest email](#digest-email).
+- Urgent items are spoken once through audiohub, if Voice is set up and `[announce] read_aloud` is true (the default): things due within 24 hours, newly overdue work, accounts that need signing in again, and the runner's own alerts. The runner speaks them, not the model. Without Voice, or with `read_aloud = false`, the digest needs no voice at all: the same items go to your brief as heads-ups instead (see [Without voice](#without-voice)).
+- After each successful run the runner emails the owner (at the address in `tools/mail/.state/owner-address.txt`, subject `Signal digest <date>`) this week's and next week's open todos and the lines the run added or changed. See [Digest email](#digest-email).
 
 It runs once a day at its scheduled time (07:00 unless you change `schedule.psd1`; a per-user Windows scheduled task, or a systemd user timer on Linux), and on demand with `mail-digest --now`. Each run is one headless, locked-down `claude -p` that follows the routine in [refdocs/routines/mail-digest.md](../../refdocs/routines/mail-digest.md), with the line rules and KB conventions it shares with the assignment checker ([refdocs/routines/kb-line-rules.md](../../refdocs/routines/kb-line-rules.md)) appended by the runner into `.state/prompts/mail-digest.md` just before claude starts.
 
@@ -33,8 +33,8 @@ The browser check of Moodle and Google Classroom is the assignment checker, `ass
 
 ## Setup (owner)
 
-1. Sign in the mail accounts: [tools/mail/SETUP.md](../mail/SETUP.md). Then `uv run --project tools/mail mail accounts` should show each alias as `ok`. That also syncs the mail tool's venv, which the job's MCP server and the digest email's `mail send-self` run with `--no-sync`. The job digests the aliases listed under `[accounts] aliases` in `mail-digest.toml`. With none set it's every account the mail tool lists, plus any an earlier run digested (an alias with a character other than a-z, 0-9 or `-` is skipped). The digest email needs the account whose address is the mail tool's `SELF_ADDRESS`, which it's sent from and to.
-2. Create the job's venv from the repo root: `setup sync mail-digest`. Runs use `--no-sync`, so they never install anything: do this again after the dependencies change. A no-sync run on a missing venv just creates an empty one and fails, so `register.ps1` checks that the job imports and refuses to register if it doesn't. The audiohub venv comes from setting up the hub.
+1. Sign in the mail accounts: [tools/mail/SETUP.md](../mail/SETUP.md). Then `uv run --project tools/mail mail accounts` should show each alias as `ok`. That also syncs the mail tool's venv, which the job's MCP server and the digest email's `mail send-self` run with `--no-sync`. The job digests the aliases listed under `[accounts] aliases` in `mail-digest.toml`. With none set it's every account the mail tool lists, plus any an earlier run digested (an alias with a character other than a-z, 0-9 or `-` is skipped). The digest email needs the account whose address is the one in `tools/mail/.state/owner-address.txt` (setup's "Your Gmail address" step), which it's sent from and to.
+2. Create the job's venv from the repo root: `setup sync mail-digest`. Runs use `--no-sync`, so they never install anything: do this again after the dependencies change. A no-sync run on a missing venv just creates an empty one and fails, so `register.ps1` checks that the job imports and refuses to register if it doesn't. The audiohub venv comes from setting up the hub, which is optional: it only adds reading aloud.
 3. On Windows, register the task from the repo root. No admin is needed:
    ```powershell
    .\tools\mail-digest\register.ps1 -WhatIf   # show what it would do
@@ -144,13 +144,24 @@ The model can't speak and doesn't pick what's spoken. After the run the runner p
 4. Calls `uv run --project tools/audiohub --frozen --no-sync audiohub notify --source mail-digest --priority high -- TEXT` once.
 5. Stores the spoken items' keys only if that exits 0, so a hub that's down means a retry for these, but the one-run alerts (reset, guard, other changes, failure, email) aren't retried. Summed-up items aren't stored, so they can be spoken on a later run.
 
+## Without voice
+
+The digest needs only the mail tool. It speaks only when `[announce] read_aloud` is true (default) and Voice is set up (`announce/voice.py`: the audiohub tool's `.venv` exists, the same evidence setup uses). Otherwise a run makes no audiohub call, has no warning, retry or backlog of unspoken items, and succeeds as usual. Instead `steps/delivery.py` sends each announcement text to the brief as a heads-up (once per key, through the same state), so nothing that was only spoken vanishes:
+
+- **Due and overdue items:** the brief, and the digest email's open todos.
+- **Sign-in, search and skipped-mail notices:** the brief (still at most weekly per account).
+- **Guard, review, reset and other-changes alerts, failure alerts, the email alert and a broken `assignment-check.toml`:** the brief (a broken config is also at the top of the digest email, and every third failed run gets its own brief entry as before).
+- **The assignment checker** works the same way, with source `assignment-check`.
+
+With Voice set up and read_aloud true but the hub not running, nothing changes: the run logs it and retries those items next run.
+
 ## Digest email
 
 After a successful run whose edits the guard didn't undo (`src/mail_digest/digest_email/`), the runner, never the model:
 
 1. Diffs each editable file against the snapshot taken before claude started, with the guard's own diff. It runs after the guard, so only lines that passed the line rules are left (a file the guard undid has none).
 2. Builds a plain-text email from `life/`. The subject is `Signal digest <YYYY-MM-DD>`. The body has a note that `(mail)` lines came from email, then the open `- [ ]` lines of this week's plan and of next week's (`(no plan yet)` before the rollover), then the run's new lines by file. A body over 50,000 chars is cut at a line break, with a note.
-3. Writes the body to `.state/digest-email.txt` (overwritten each run) and runs `uv run --project tools/mail --frozen --no-sync mail send-self --subject=... --body-file ...` once (hidden, 60 s timeout). `send-self` only ever mails the mail tool's `SELF_ADDRESS` from the account with that address, so it needs no Allow dialog ([tools/mail/README.md](../mail/README.md#security)).
+3. Writes the body to `.state/digest-email.txt` (overwritten each run) and runs `uv run --project tools/mail --frozen --no-sync mail send-self --subject=... --body-file ...` once (hidden, 60 s timeout). `send-self` only ever mails the owner's own address (`tools/mail/.state/owner-address.txt`) from the account with that address, so it needs no Allow dialog ([tools/mail/README.md](../mail/README.md#security)).
 
 Both the scheduled run and `--now` send it, and a dry run doesn't. A run that failed, or whose edit the guard undid or couldn't check, sends none. A failure to build or send never fails the run: it's logged, and the email alert is spoken once with that run's other announcements. The assignment checker sends the same email after a successful check that ran its writer.
 

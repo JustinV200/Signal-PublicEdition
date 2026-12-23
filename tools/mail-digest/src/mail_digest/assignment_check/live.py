@@ -10,7 +10,6 @@ import functools
 from datetime import datetime
 from pathlib import Path
 
-from mail_digest.announce import send_notify
 from mail_digest.assignment_check.check_config import load_checker_config
 from mail_digest.assignment_check.courses import VISIT_ORDER, plan_json, site_pages
 from mail_digest.assignment_check.reader import READER_LOCKDOWN, reader_command
@@ -43,7 +42,7 @@ from mail_digest.settings import (
     WRITER_STDERR_PATH,
     WRITER_TIMEOUT_S,
 )
-from mail_digest.steps import log_heads_up, refresh_todo_board
+from mail_digest.steps import log_heads_up, notify_for, refresh_todo_board
 
 READER_OPTIONS = LaunchOptions(
     cwd=READER_DIR,
@@ -74,7 +73,7 @@ def default_deps() -> CheckDeps:
         visit=visit_site,
         read=_read,
         write=_write,
-        notify=functools.partial(send_notify, source=CHECK_NOTIFY_SOURCE),
+        notify=notify_for(CHECK_NOTIFY_SOURCE),
         send_email=send_digest_email,
         log_heads_up=functools.partial(log_heads_up, source=CHECK_NOTIFY_SOURCE),
         refresh_board=refresh_todo_board,

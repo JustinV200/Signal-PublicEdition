@@ -46,7 +46,7 @@ NOT_SIGNED_IN = "not signed in"
 LOCKED_OUT = "too many wrong keys; phone sign-in is locked for 10 minutes"
 # The door's own 503s name their cause in this header, so the app can tell them
 # from `tailscale serve`'s gateway errors (which carry none) and never reads one
-# as "unpaired" (tools/glasses console/ConsoleReplies.kt reads it).
+# as "unpaired" (tools/phone-app console/ConsoleReplies.kt reads it).
 PROBLEM_HEADER = "X-Console-Problem"
 PAGE_NOT_BUILT = "page-not-built"
 DEVICES_UNREADABLE = "devices-unreadable"

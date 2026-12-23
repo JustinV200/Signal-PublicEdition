@@ -1,6 +1,6 @@
 // The phone door's two device routes, for a plain browser that pairs once and
 // then trades its device token for a fresh login key whenever it is signed out
-// (the glasses app does the same natively). The device token travels only in
+// (the phone app does the same natively). The device token travels only in
 // the X-Console-Device header, never in a URL.
 import { errorMessage, fetchOrExplain, UnauthorizedError } from "../client";
 

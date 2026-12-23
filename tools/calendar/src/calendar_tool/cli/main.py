@@ -14,7 +14,6 @@ from calendar_tool.agenda import DEFAULT_DAYS, MAX_DAYS
 from calendar_tool.cli import commands
 from calendar_tool.cli.write_parser import add_write_commands
 from calendar_tool.errors import CalendarError
-from calendar_tool.paths import OWNER_EMAIL
 
 EXIT_USER_ERROR = 2
 # Conventional exit code for a process ended by Ctrl+C (128 + SIGINT).
@@ -37,7 +36,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     sub.add_parser("setup", help="print the setup steps and check the client file")
     add = sub.add_parser("add", help="sign in through the browser")
-    add.add_argument("--email", default=OWNER_EMAIL, help=f"expected address ({OWNER_EMAIL})")
+    add.add_argument(
+        "--email", help="expected address (default: the account signed in before, else your own)"
+    )
     agenda = sub.add_parser("agenda", help="print the upcoming events and their ids")
     agenda.add_argument("--days", type=_days, default=DEFAULT_DAYS, help=f"1-{MAX_DAYS}")
     agenda.add_argument(

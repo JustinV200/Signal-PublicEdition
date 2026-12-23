@@ -20,12 +20,12 @@ from signal_setup import autostart, detect, platforms, progress, registry, wirin
 from signal_setup.active import needs, state
 
 # No switch at all (spec 7.5): the console is the app, setup is the Set up buttons, publish
-# never runs as a tool, and glasses is the phone app.
+# never runs as a tool, and phone-app is the phone app.
 UNSWITCHABLE = {
     "console": "the console is the app itself",
     "setup": "setup is what the Set up buttons run",
     "publish": "publish is a private-only command that never runs as a tool",
-    "glasses": "glasses is the phone app",
+    "phone-app": "phone-app is the phone app",
 }
 # Only Show tab, never Active off (D4): its daemon runs main and every manager, and the
 # reload that follows each switch goes through it.

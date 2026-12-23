@@ -1,24 +1,11 @@
-"""The deterministic edits: the address constants and the samples' sent-mail cleanup."""
+"""The samples' sent-mail cleanup, and the README's intro."""
 
 from collections.abc import Callable
 from pathlib import Path
 
-import pytest
-
 from signal_setup.samples.sent_mail import own_text
-from signal_setup.wiring import set_constant
 
 RepoFile = Callable[[str], Path]  # the conftest `repo_file` fixture
-
-
-def test_set_constant_rewrites_one_line_and_keeps_crlf(tmp_path: Path) -> None:
-    source = tmp_path / "self_send.py"
-    source.write_bytes(b'"""Doc."""\r\nSELF_ADDRESS = "owner@example.com"\r\nOTHER = 1\r\n')
-    set_constant(source, "SELF_ADDRESS", "me@mail.example")
-    assert source.read_bytes() == b'"""Doc."""\r\nSELF_ADDRESS = "me@mail.example"\r\nOTHER = 1\r\n'
-    for bad in ('x" + evil + "', "no-at-sign", "a b@c.d"):
-        with pytest.raises(ValueError):
-            set_constant(source, "SELF_ADDRESS", bad)
 
 
 def test_own_text_drops_quotes_and_wrapper() -> None:

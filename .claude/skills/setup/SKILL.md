@@ -38,7 +38,7 @@ It installs and builds the console if needed (long the first time), then opens t
 
 1. Show the intro: the text of `tools/setup/src/signal_setup/data/intro.txt`.
 2. `setup prereqs` and tell the user what's missing, with the links it gives.
-3. `setup list`. Show the tools as a short checklist: name, one-line description, platform label (`Windows` or `Windows + Linux`), status (for a tool with `detected: true`, `done, found already set up`: it was set up by hand, works as it is, and needs no picking). Ask which they want. Mention `needs` (calendar and mail-digest build on mail; mail-digest also on audiohub; jobhunt on browser).
+3. `setup list`. Show the tools as a short checklist: name, one-line description, platform label (`Windows` or `Windows + Linux`), status (for a tool with `detected: true`, `done, found already set up`: it was set up by hand, works as it is, and needs no picking). Ask which they want. Mention `needs` (calendar and mail-digest build on mail; jobhunt on browser).
 4. `setup choose <id,id,...>` with their picks, then `setup auto`: it runs every pick's automatic steps (required `run`/`copy` steps that need nobody: not terminal, not a browser sign-in) in one go, asks nothing, never wires, and ends with JSON naming where each tool stopped (`stopped`; exit 1 a step failed, 2 none of the named tools is picked, 3 a step needs the user). Then carry on with step 5 from those stops.
 5. For each chosen tool, for each step in order whose status isn't `done`:
    - Optional step: ask (one line, say the default). If they decline, `setup mark <tool> <step> skipped`.
@@ -46,7 +46,7 @@ It installs and builds the console if needed (long the first time), then opens t
    - `choice` step (e.g. the console's theme and High contrast): offer its `options` (labels), saying the `default_option`, then `setup apply <tool> <step> --value <value>` (no value takes the default). A later run step uses the pick.
    - `run`/`copy` step: `setup apply <tool> <step>`. Long installs are normal.
    - `manual` step: relay the text (and open the linked doc if they want details), wait until they say it's done, then `setup mark <tool> <step> done`.
-   - `email` step: ask for the address in chat, then `setup apply <tool> <step> --value <address>`. It writes the address into the mail tool's `SELF_ADDRESS` and the calendar's `OWNER_EMAIL` constants (source constants on purpose, so nothing at runtime can redirect them).
+   - `email` step: ask for the address in chat, then `setup apply <tool> <step> --value <address>`. It's saved in `tools/mail/.state/owner-address.txt` (gitignored; mail and calendar read it).
    - `env` step without `terminal`: ask the value, `setup apply ... --value <value>`.
    - `terminal` step: see the hard rules.
    - `samples` step: see "copytone samples" below.

@@ -20,7 +20,7 @@ def test_an_unusable_config_is_spoken_and_starts_no_check(tmp_path, monkeypatch,
     monkeypatch.setattr(cli, "LOCK_PATH", tmp_path / "run.lock")
     monkeypatch.setattr(cli, "CHECK_LOG_PATH", tmp_path / "check.log")
     monkeypatch.setattr(cli, "setup_logging", lambda path: None)
-    monkeypatch.setattr(cli, "send_notify", lambda text, source: spoken.append(text))
+    monkeypatch.setattr(cli, "notify_for", lambda source: spoken.append)
     monkeypatch.setattr(cli, "run_check", lambda deps: (_ for _ in ()).throw(AssertionError))
     assert cli.main([]) == 1
     assert spoken == [sentence]

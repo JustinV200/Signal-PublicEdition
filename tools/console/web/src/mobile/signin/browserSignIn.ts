@@ -1,7 +1,7 @@
 // The phone page's wiring of browserDevice to the real api, localStorage and
 // the URL: pairing at startup, and the silent re-sign-in. A fresh login key is
 // handed over as `#k=<key>`, which state's hashchange retry redeems (the same
-// path the glasses app uses), so the store needs no change.
+// path the phone app uses), so the store needs no change.
 import { pairDevice, requestLoginKey } from "../../api";
 import {
   AUTO_SIGN_IN_GAP_MS,

@@ -14,7 +14,7 @@ The root `.gitignore` has `tools/calendar/.state/`.
 
 ```
 calendar setup                      # the steps, plus a check of the client file and sign-in
-calendar add [--email ADDRESS]      # one-time browser sign-in (default: the address setup's address step saved)
+calendar add [--email ADDRESS]      # one-time browser sign-in (default: the account signed in before, else the address setup saved)
 calendar agenda [--from YYYY-MM-DD] [--days N] [--json]
                                     # events with their ids, from now or a day (default 14 days, 1-60)
 calendar sync-cache                 # rewrite .state/agenda.json (what the scheduled task runs)

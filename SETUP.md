@@ -69,7 +69,7 @@ setup config mail-digest --set RunTimes=07:00,18:00
 - Each tool's config, copied from its example and filled in with your values (gitignored), or a tracked file such as a `schedule.psd1`.
 - `.mcp.json` with the servers of the tools you picked, and `.claude/settings.local.json` with their permission rules and hooks. Your own entries in both are kept: setup lists what it added in `.setup/ledger.json` and only ever takes out or replaces those. It never sets a permission mode.
 - `.env` (from `.env.example`) for non-secret values such as a Spotify client ID.
-- Your email address in the mail tool's `SELF_ADDRESS` and the calendar's `OWNER_EMAIL`. These are source constants on purpose: the digest only ever goes to that address, and nothing at runtime can change it.
+- Your email address in `tools/mail/.state/owner-address.txt` (gitignored). The digest only ever goes to that address.
 - Optionally, usage in Claude Code's status line (`~/.claude/settings.json`), only if you have no status line already.
 
 ## Browser approvals

@@ -2,10 +2,10 @@
 
 Every other send goes through SendGate's dialog, because a draft's recipients come
 from the model. This path skips it because nothing about the recipient comes from
-input: To is SELF_ADDRESS, a constant, and the sending account is the saved account
-whose email is that same address. So the mail can only go
-from the owner's mailbox to itself. No argument, env var or config key can change
-either, and a mail.toml key for one is refused like any unknown key (settings.py).
+input: To is the owner's own address (config/owner_address.py), and the sending account
+is the saved account whose email is that same address. So the mail can only go from the
+owner's mailbox to itself. No argument, env var or mail.toml key can change either, and
+the file that holds the address changes only through the owner's Allow (cli/owner_address.py).
 
 Only trusted code calls it: `mail send-self` (mail-digest's runner, after a run).
 It isn't an MCP tool, so the model can't use it. The message is text/plain with no
@@ -17,9 +17,6 @@ import unicodedata
 from mail_tool.errors import MailError
 from mail_tool.gmail import DraftContent, encode_draft
 
-# The only address this path ever sends to, and the account it sends from.
-# Setup (`setup mail`) writes your own address here; it is a constant on purpose.
-SELF_ADDRESS = "owner.alt@example.com"
 MAX_SUBJECT_CHARS = 200
 # Far above a daily digest (a few KB), so only a runaway body hits it.
 MAX_BODY_CHARS = 100_000
@@ -28,8 +25,8 @@ BODY_CONTROLS = frozenset("\n\t")
 CONTROL_CATEGORY = "Cc"
 
 
-def self_message(subject: str, body: str) -> str:
-    """The base64url RFC 2822 message (Gmail's `raw`) of an email to SELF_ADDRESS.
+def self_message(address: str, subject: str, body: str) -> str:
+    """The base64url RFC 2822 message (Gmail's `raw`) of an email to `address`, the owner's own.
 
     Nothing is escaped or stripped: text that breaks a rule is refused instead.
 
@@ -43,7 +40,7 @@ def self_message(subject: str, body: str) -> str:
         raise MailError(f"The body is over {MAX_BODY_CHARS} characters, so nothing was sent.")
     if _has_control(subject, frozenset()) or _has_control(body, BODY_CONTROLS):
         raise MailError("The subject or body has a control character, so nothing was sent.")
-    return encode_draft(DraftContent(to=SELF_ADDRESS, subject=subject, body=body))
+    return encode_draft(DraftContent(to=address, subject=subject, body=body))
 
 
 def _has_control(text: str, allowed: frozenset[str]) -> bool:

@@ -7,7 +7,7 @@ from signal_console.tool_switches import SHOW_TAB_DEFAULTS, set_show_tab, show_t
 
 TOOLS_JSON = REPO_ROOT / "tools" / "setup" / "src" / "signal_setup" / "data" / "tools.json"
 # Tools with no switch at all (setup active's UNSWITCHABLE).
-UNSWITCHABLE = {"console", "setup", "publish", "glasses"}
+UNSWITCHABLE = {"console", "setup", "publish", "phone-app"}
 
 
 def test_every_switchable_setup_tool_has_a_defaults_row():

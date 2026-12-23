@@ -62,6 +62,16 @@ NO_UI_FLAG = "--no-ui"
 REPO_ROOT = Path(__file__).resolve().parents[5]
 
 
+def _address_note(root: Path, tool: registry.Tool, status: str) -> str:
+    """Words for a tool in use whose email step's file (`dst`) isn't there, else ""."""
+    if status not in (progress.DONE, progress.STARTED, progress.FAILED):
+        return ""
+    for step in tool.steps:
+        if step.kind == "email" and not (root / step.dst).is_file():
+            return f"  your email address is missing: run setup step {tool.id} {step.id}"
+    return ""
+
+
 def _status(root: Path, args: argparse.Namespace) -> int:
     """Print one line per tool: status, platform label, and any placeholders left.
 
@@ -84,6 +94,7 @@ def _status(root: Path, args: argparse.Namespace) -> int:
         status = progress.tool_status(data, tool, platform) or "not set up"
         left = settings.tool_leftovers(root, tool, data)
         note = f"  placeholders left: {', '.join(left)}" if left else ""
+        note += _address_note(root, tool, status)
         if tool.id in found:
             note += f"  {detect.FOUND_WORDS}"
         if hint := behind_hint(root, tool.id):

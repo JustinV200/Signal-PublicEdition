@@ -1,8 +1,5 @@
-"""Small file edits setup makes: a source constant, a .env key, the example .env.
-
-The mail tool's SELF_ADDRESS and the calendar's OWNER_EMAIL are source constants on
-purpose (no argument, env var or config can redirect a self-send), so setup writes the
-user's address into them as one exact edit. Line endings are kept as they were.
+"""Small file edits setup makes: a .env key and the example .env. Line endings are kept as
+they were. Setup writes no value into source code.
 """
 
 import re
@@ -25,21 +22,6 @@ def _write(path: Path, text: str) -> None:
     """Write `text` without translating line endings."""
     with path.open("w", encoding="utf-8", newline="") as f:
         f.write(text)
-
-
-def set_constant(path: Path, name: str, value: str) -> None:
-    """Rewrite the module-level line `NAME = "..."` in `path` to hold `value`.
-
-    Raises ValueError if `value` isn't an email address or the line isn't there exactly once.
-    """
-    if not EMAIL_PATTERN.match(value):
-        raise ValueError(f"{value!r} doesn't look like an email address")
-    pattern = re.compile(rf'^{re.escape(name)} = "[^"\r\n]*"', re.MULTILINE)
-    text = _read(path)
-    new_text, count = pattern.subn(f'{name} = "{value}"', text)
-    if count != 1:
-        raise ValueError(f'expected one `{name} = "..."` line in {path}, found {count}')
-    _write(path, new_text)
 
 
 def ensure_env_file(root: Path) -> Path:

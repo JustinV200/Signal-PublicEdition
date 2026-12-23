@@ -16,7 +16,6 @@ import logging
 import sys
 from collections.abc import Sequence
 
-from mail_digest.announce import send_notify
 from mail_digest.assignment_check.check_config import (
     CheckConfigError,
     NoCoursesError,
@@ -32,7 +31,7 @@ from mail_digest.settings import (
     CHECK_NOTIFY_SOURCE,
     LOCK_PATH,
 )
-from mail_digest.steps import background_command, setup_logging, start_background_run
+from mail_digest.steps import background_command, notify_for, setup_logging, start_background_run
 
 log = logging.getLogger(__name__)
 
@@ -59,7 +58,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         # A background run has no stdout, so a bad config is logged and spoken.
         log.error("assignment check config: %s", error)
         spoken = NO_COURSES if isinstance(error, NoCoursesError) else BAD_CONFIG
-        send_notify(spoken, source=CHECK_NOTIFY_SOURCE)
+        notify_for(CHECK_NOTIFY_SOURCE)(spoken)
         _print([f"assignment check config: {error}"])
         return 1
     except LockHeldError:

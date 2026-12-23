@@ -1,4 +1,4 @@
-// Gradle settings for tools/glasses, the standalone Android phone bridge app.
+// Gradle settings for tools/phone-app, the standalone Android phone app.
 // One module (:app). Plugin and library versions live in gradle/libs.versions.toml.
 pluginManagement {
     repositories {
@@ -16,5 +16,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "glasses"
+rootProject.name = "phone-app"
 include(":app")

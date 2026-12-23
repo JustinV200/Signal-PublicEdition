@@ -3,7 +3,7 @@
 The file is optional. Without it, or without a key, the defaults point at the user's data
 folder (%LOCALAPPDATA%\\keyforge on Windows, ~/.local/share/keyforge on Linux), the same
 paths keyforge.example.toml shows. Relative paths resolve against tools/keyforge. The
-trained model isn't included: it has to be trained and put there.
+trained model comes from `keyforge model download`, or put your own there.
 """
 
 import os
@@ -82,9 +82,9 @@ class Settings:
         for path in (self.checkpoint_path, self.stats_path):
             if not path.is_file():
                 raise ModelFilesMissing(
-                    f"{path.name} not found. The trained model isn't included and must be "
-                    f"trained: put {CHECKPOINT_NAME} and {STATS_NAME} in {self.model_dir}, "
-                    f"or set model_dir in {CONFIG_FILE}"
+                    f"{path.name} not found. Run `keyforge model download` to get the trained "
+                    f"model, or put your own {CHECKPOINT_NAME} and {STATS_NAME} in "
+                    f"{self.model_dir} (or set model_dir in {CONFIG_FILE})"
                 )
 
 

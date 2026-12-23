@@ -1,4 +1,4 @@
-// The `Phone mic and glasses` link shows only inside the glasses app (its
+// The `Phone mic and glasses` link shows only inside the phone app (its
 // user-agent mark); in a plain browser signal-app:// would go nowhere.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";

@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from mail_digest.announce import send_notify
 from mail_digest.assignment_check import CheckConfig, load_check_config
 from mail_digest.claude import (
     ClaudeRun,
@@ -29,12 +28,13 @@ from mail_digest.settings import (
     DIGEST_PROMPT_PATH,
     LIFE_DIR,
     MAIL_TAG,
+    NOTIFY_SOURCE,
     PROMPT_PATH,
     REJECTED_DIR,
     RUN_TIMEOUT_S,
     STATE_PATH,
 )
-from mail_digest.steps import log_heads_up, refresh_todo_board
+from mail_digest.steps import log_heads_up, notify_for, refresh_todo_board
 
 
 @dataclass(frozen=True)
@@ -69,7 +69,7 @@ class RunDeps:
 
 
 def default_deps() -> RunDeps:
-    """The real world: life/, the state file, claude, audiohub, the mail tool, the
+    """The real world: life/, the state file, claude, the voice hub or the brief, the mail tool, the
     whiteboard, the clock."""
     return RunDeps(
         life_dir=LIFE_DIR,
@@ -77,7 +77,7 @@ def default_deps() -> RunDeps:
         rejected_dir=REJECTED_DIR,
         mail=CliMailClient(),
         launch=_launch,
-        notify=send_notify,
+        notify=notify_for(NOTIFY_SOURCE),
         send_email=send_digest_email,
         log_heads_up=log_heads_up,
         refresh_board=refresh_todo_board,

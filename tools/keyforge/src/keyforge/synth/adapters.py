@@ -32,7 +32,7 @@ def apply_user_adapter(bundle: dict, adapter_path: Path) -> dict:
         OSError, KeyError, RuntimeError: The adapter can't be read or doesn't fit the model.
     """
     device = bundle["device"]
-    adapter = torch.load(adapter_path, map_location=device)
+    adapter = torch.load(adapter_path, map_location=device, weights_only=True)
     bundle["model"].char_embed.load_state_dict(adapter["char_embed"])
     bundle["a_mean"] = adapter["a_mean"].to(device)
     bundle["b_mean"] = adapter["b_mean"].to(device)

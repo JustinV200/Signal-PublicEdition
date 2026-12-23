@@ -13,13 +13,13 @@ from dataclasses import replace
 from typing import Any
 
 from mail_tool.auth import AccountRecord, TokenStore
-from mail_tool.config import Settings
+from mail_tool.config import Settings, load_owner_address
 from mail_tool.errors import GmailNotFound, MailError, OfflineError, ReauthRequired, SendRefused
 from mail_tool.gmail import DraftContent, GmailClient, HttpSession, checked_id
 from mail_tool.service.downloads import save_attachment
 from mail_tool.service.drafting import save_draft, with_attachments
 from mail_tool.service.recipients import normalized_to
-from mail_tool.service.self_send import SELF_ADDRESS, self_message
+from mail_tool.service.self_send import self_message
 from mail_tool.service.send_gate import SendGate
 from mail_tool.service.views import message_view, received_ms, summary_view
 
@@ -223,21 +223,23 @@ class MailService:
         return save_attachment(client, message_id, attachment_id, self._settings.downloads)
 
     def send_to_self(self, subject: str, body: str) -> dict[str, Any]:
-        """Send a plain-text email from SELF_ADDRESS's account to SELF_ADDRESS, with no dialog.
+        """Send a plain-text email from the owner's own address to itself, with no dialog.
 
         See self_send.py for why this one send skips the owner's Allow dialog.
 
         Returns:
-            {"sent": True, "to": SELF_ADDRESS, "message_id"}.
+            {"sent": True, "to": the address, "message_id"}.
 
         Raises:
-            MailError: The subject or body breaks self_message's rules (checked
-                before any network call), no saved account is SELF_ADDRESS, or as read().
+            MailError: The owner's address isn't set or isn't one address, or the subject
+                or body breaks self_message's rules (all checked before any network
+                call); no saved account has that address; or as read().
         """
-        raw = self_message(subject, body)
-        client = self._client(self._store.find(SELF_ADDRESS))
+        address = load_owner_address()
+        raw = self_message(address, subject, body)
+        client = self._client(self._store.find(address))
         sent = client.post("messages/send", {"raw": raw})
-        return {"sent": True, "to": SELF_ADDRESS, "message_id": sent.get("id")}
+        return {"sent": True, "to": address, "message_id": sent.get("id")}
 
     def _account_status(self, alias: str) -> dict[str, str]:
         """One list_accounts row."""

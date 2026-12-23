@@ -15,7 +15,6 @@ import type { KeyforgeFile, KeyforgeView as View } from "./parse";
 const OPEN_PATH = "/api/tools/keyforge/open";
 const FIRST_ROWS = 10;
 const NO_ADAPTERS = "no adapters: the window's User list shows the base model only";
-const MODEL_ORIGIN = "They come from the training repo's pipeline and never go in this repo.";
 
 const rowsFor = (files: KeyforgeFile[], figure: (file: KeyforgeFile) => string): FileRow[] =>
   files.map((file) => ({
@@ -38,8 +37,8 @@ function ModelBlock({ view }: { view: View }) {
             <StateTag shape="cross" word={view.check.words} />
           </p>
           <p className={styles.quiet}>
-            Put best_model.pt and cont_stats.json in {view.modelDir}, or set model_dir in Settings.{" "}
-            {MODEL_ORIGIN}
+            Run <code>keyforge model download</code>, or put your own best_model.pt and cont_stats.json in{" "}
+            {view.modelDir}.
           </p>
         </>
       ) : (

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The glasses app: the console's phone page in a locked-down WebView (ConsoleActivity, the
+<!-- The phone app: the console's phone page in a locked-down WebView (ConsoleActivity, the
      launcher), and a foreground microphone service that streams the headset mic to audiohub's
-     phone bridge (/ws) and plays its speech back (BridgeActivity). See tools/glasses/README.md. -->
+     phone bridge (/ws) and plays its speech back (BridgeActivity). See tools/phone-app/README.md. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- The WebSocket to audiohub and the console's phone door, both over Tailscale. -->

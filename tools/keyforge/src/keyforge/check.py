@@ -21,7 +21,7 @@ from keyforge.config import (
     load_settings,
 )
 
-BYTES_PER_MB = 1024 * 1024
+BYTES_PER_MB = 1_000_000
 MAX_WORDS_CHARS = 200
 ADAPTER_NAME = "adapter.pt"
 CONFIG_FIX = (
@@ -71,8 +71,11 @@ def _verdict(
     for name, size in model_files.items():
         if size is None:
             files = f"{CHECKPOINT_NAME} and {STATS_NAME}"
-            fix = f"Train the model, then put {files} in {model_dir} or set model_dir in Settings."
-            return f"{name} not found (the trained model isn't included)", fix
+            fix = (
+                "Run: keyforge model download. Or put your own "
+                f"{files} in {model_dir} (or set model_dir in Settings)."
+            )
+            return f"{name} not found (no model downloaded yet)", fix
     # TypeIt types into Wayland windows with wtype.
     if sys.platform == "linux" and shutil.which("wtype") is None:
         return "wtype not found", "sudo pacman -S wtype"

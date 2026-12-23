@@ -6,11 +6,12 @@
 
 KeyForge turns text into human-like keystroke timings. A trained DeBERTa model predicts each character's `DwellTime`, `FlightTime` and `typing_speed` (ms). You can save them as a CSV or have KeyForge type the text into whatever window has focus. This is a port of the KeyForge desktop app, with its inference and replay timing unchanged. Standalone uv project, Python 3.12.
 
-**The trained model isn't included, and there's no download.** You need your own trained model: put it where KeyForge looks (see [Config](#config)). Until then `keyforge check` fails and nothing can be generated.
+**Get the trained model with one command:** `keyforge model download` (about 740 MB, release v1.0.0 of github.com/JustinV200/Keystroke-Synthesizer; setup offers it as a step). Until the model is there `keyforge check` fails and nothing can be generated. You can use your own trained model instead: put it where KeyForge looks (see [Config](#config)).
 
 ## Files
-- `src/keyforge/cli.py`: the `keyforge` command (`app`, `synth`, `type`, `check`).
-- `src/keyforge/check.py`: `check`'s summary (no torch): `{words, fix, command, model_dir, users_dir, model_files, tokenizer_cached, adapters, output_dir}`, e.g. `ready: model 705 MB, 2 adapters`. Exit 0 only when both model files exist; a config that doesn't load prints only `words`, `fix` and `command`, exit 1.
+- `src/keyforge/cli.py`: the `keyforge` command (`app`, `synth`, `type`, `check`, `model download`).
+- `src/keyforge/model_download/`: `release.py` (the URL, version, sizes and sha256 of the model files: the one place to change) and `fetch.py` (the download, standard library only) and `lock.py` (one download of a file at a time). `--keep-existing` finishes quietly if a model is already there.
+- `src/keyforge/check.py`: `check`'s summary (no torch): `{words, fix, command, model_dir, users_dir, model_files, tokenizer_cached, adapters, output_dir}`, e.g. `ready: model 739 MB, 2 adapters`. Exit 0 only when both model files exist; a config that doesn't load prints only `words`, `fix` and `command`, exit 1.
 - `src/keyforge/config/`: `paths.py` (tool folder, `.state/keyforge.toml`, `output/`), `constants.py` (model settings, feature bounds, WPM range, countdown; these must match training) and `settings.py` (reads the toml, plus the one-line missing-model error).
 - `src/keyforge/synth/`: `model.py` (the network, layer for layer the same as the checkpoint), `load.py` (tokenizer, checkpoint and stats, loaded once), `predict.py` (text to a timing table: samples each character from the predicted Gaussian and clamps it to the bounds) and `adapters.py` (per-user adapters).
 - `src/keyforge/replay/`: public API `type_keystrokes` and `TypingUnavailable`. `typing.py` (picks how to type, by platform and focused window), `player.py` (the TypeIt replay loop, through pynput), `keys.py` (space, newline and tab map to pynput keys), `wtype.py` (the same timings through `wtype`, for native Wayland windows) and `hyprland.py` (the focused window and the key-repeat delay).
@@ -27,6 +28,7 @@ uv run --project tools/keyforge keyforge app                         # the windo
 uv run --project tools/keyforge keyforge synth notes.txt             # -> tools/keyforge/output/notes.csv
 uv run --project tools/keyforge keyforge synth notes.txt --out x.csv
 uv run --project tools/keyforge keyforge type notes.txt --wpm 60 --countdown 5
+uv run --project tools/keyforge keyforge model download              # the trained model into model_dir
 uv run --project tools/keyforge keyforge check                       # config and model files there (setup's verify); last stdout line is a JSON summary
 uv run --project tools/keyforge pytest tools/keyforge/tests -q
 ```
@@ -40,7 +42,7 @@ uv run --project tools/keyforge pytest tools/keyforge/tests -q
 sudo pacman -S --needed wtype gcc          # wtype types; gcc builds pynput's evdev
 uv sync --project tools/keyforge --frozen  # CPU torch, no nvidia packages
 ```
-Train the model (it isn't included), put its files in `~/.local/share/keyforge/Model` (adapters in `~/.local/share/keyforge/users`), or set the folders in `.state/keyforge.toml`.
+Run `keyforge model download` (it fills `~/.local/share/keyforge/Model`), or put your own trained model's files there. Adapters go in `~/.local/share/keyforge/users`; set the folders in `.state/keyforge.toml` to move them.
 
 How it types depends on the window that has focus when typing starts:
 - **Native Wayland windows:** through `wtype`, any Unicode text.
@@ -58,8 +60,8 @@ The check takes about 4 ms a key. A launcher that opens in the instant between t
 ## Config
 `.state/keyforge.toml` is optional and gitignored. Copy `keyforge.example.toml` to make it. Relative paths resolve against `tools/keyforge`.
 - The keys can be set with `setup config keyforge --set model_dir=...` once the file exists (run `setup config keyforge` or copy the example to `.state/keyforge.toml` first; an optional step in setup; the file is `tools/keyforge/.state/keyforge.toml`).
-- `model_dir`: holds `best_model.pt` (about 705 MB) and `cont_stats.json`. They aren't included: they're your own trained model. They never go in this repo. By default it's `%LOCALAPPDATA%\keyforge\Model` (on Linux, `~/.local/share/keyforge/Model`). If either file is missing, you get one line naming the folder to put them in.
-- `users_dir`: per-user adapters, as `<name>/adapter.pt`, from fine-tuning your own trained model. By default it's `%LOCALAPPDATA%\keyforge\users` (on Linux, `~/.local/share/keyforge/users`). The window creates it if it doesn't exist.
+- `model_dir`: holds `best_model.pt` (about 740 MB) and `cont_stats.json`. `keyforge model download` puts them here; or put your own trained model's files here. They never go in this repo. By default it's `%LOCALAPPDATA%\keyforge\Model` (on Linux, `~/.local/share/keyforge/Model`). If either file is missing, you get one line naming the folder to put them in.
+- `users_dir`: per-user adapters, as `<name>/adapter.pt`, from fine-tuning the trained model. By default it's `%LOCALAPPDATA%\keyforge\users` (on Linux, `~/.local/share/keyforge/users`). The window creates it if it doesn't exist.
 - `passive_layers` (Linux): layer namespaces that may stay open while typing. The default is `waybar`, `notifications` (mako and dunst) and `swaync-notification-window`. Your own list replaces it, so keep the ones you use.
 
 The `microsoft/deberta-v3-base` tokenizer and encoder come from the Hugging Face cache, and are downloaded on the first run if they aren't there.
@@ -68,4 +70,4 @@ The `microsoft/deberta-v3-base` tokenizer and encoder come from the Hugging Face
 The synced torch is the CPU build, on Windows and on Linux. For CUDA, install a CUDA build of the same version into the tool's venv, for example `uv pip install --python tools/keyforge/.venv "torch==2.11.0+cu128" --index-url https://download.pytorch.org/whl/cu128` (name the `+cu128`: the installed CPU build already satisfies `torch==2.11.0`), and use `uv run --no-sync` so the next run doesn't put the CPU build back. KeyForge uses CUDA by itself when it can find it.
 
 ## Depends on
-`uv`, the model files above (your own trained model; not included), and pinned PyPI packages: torch, transformers, sentencepiece and protobuf (the DeBERTa-v3 tokenizer), pandas, numpy, and pynput (key presses). Keep them at the versions the model was trained with. Linux also needs the system packages `wtype` and `gcc`. It uses no other Signal tool or package.
+`uv`, the model files above (`keyforge model download`, or your own trained model), and pinned PyPI packages: torch, transformers, sentencepiece and protobuf (the DeBERTa-v3 tokenizer), pandas, numpy, and pynput (key presses). Keep them at the versions the model was trained with. Linux also needs the system packages `wtype` and `gcc`. It uses no other Signal tool or package.

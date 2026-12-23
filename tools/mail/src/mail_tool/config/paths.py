@@ -25,6 +25,9 @@ ACCOUNTS_DIR: Path = STATE_DIR / "accounts"
 # Optional settings ([send] confirm = true). Kept in .state so one gitignore line covers it.
 CONFIG_PATH: Path = STATE_DIR / "mail.toml"
 
+# The owner's own address, one line: the self-only send's recipient (owner_address.py).
+OWNER_ADDRESS_PATH: Path = STATE_DIR / "owner-address.txt"
+
 
 def resolve_tool_path(value: str) -> Path:
     """An absolute path for a config folder: absolute as given, else relative to TOOL_ROOT.

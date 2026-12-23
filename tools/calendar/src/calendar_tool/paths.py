@@ -31,5 +31,6 @@ CONFIG_PATH: Path = STATE_DIR / "calendar.toml"
 # The Desktop-app OAuth client is the mail tool's (same Google Cloud project).
 CLIENT_SECRETS_PATH: Path = REPO_ROOT / "tools" / "mail" / ".state" / "google_client.json"
 
-# The account whose calendars the board shows (`calendar add` checks the sign-in matches).
-OWNER_EMAIL = "owner@example.com"
+# The owner's own address, saved by the mail tool's `mail owner-address` (setup's "Your Gmail
+# address" step). A first `calendar add` checks that this account is the one that signed in.
+OWNER_ADDRESS_PATH: Path = REPO_ROOT / "tools" / "mail" / ".state" / "owner-address.txt"

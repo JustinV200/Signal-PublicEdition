@@ -46,7 +46,6 @@ class Step:
     doc: str = ""
     key: str = ""
     group: str = ""
-    edits: tuple[dict[str, str], ...] = ()
     # A choice step's options ({value, label}) and the value preselected; the pick is
     # stored as the answer `key`, which a later run step's argv names as {key}.
     options: tuple[dict[str, str], ...] = ()
