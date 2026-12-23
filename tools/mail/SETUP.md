@@ -82,7 +82,7 @@ It opens a browser tab and waits up to 5 minutes. The first sign-in on a new Lin
    Then click **Continue**. If you leave a box unticked, the tool stops and asks you to run it again.
 4. The tab says "Signed in to the Signal mail tool", and the terminal prints `Saved 'personal' (you@gmail.com).`
 
-The digest email goes to this address too: setup's "Your Gmail address" step sets it as `SELF_ADDRESS` in `tools/mail/src/mail_tool/service/self_send.py`, or edit that line yourself.
+The digest email goes to this address too: setup's "Your Gmail address" step saves it in `tools/mail/.state/owner-address.txt` (gitignored). To set or change it yourself, run `uv run --project tools/mail mail owner-address you@gmail.com`.
 
 Then check it:
 
