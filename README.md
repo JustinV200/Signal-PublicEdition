@@ -1,6 +1,6 @@
 # Signal
 
-Signal is a personal assistant for Claude Code that runs on your own PC, on Windows or Linux. It gives Claude local tools for things like your mail, calendar, browser and music, plus a local web page where you talk to one main agent that can hand work to others. You pick only the tools you want, and setup installs and checks each one.
+Signal is a personal assistant that runs AI agents on your own PC, on Windows or Linux. The agents can run on Claude, OpenAI's Codex or local models, and support for more is planned. It has local tools for things like your mail, calendar, browser and music, plus a local web page where you talk to one main agent that can hand work to others. You pick only the tools you want, and setup installs and checks each one.
 
 ## What you can do with it
 
@@ -14,10 +14,23 @@ Once the tools are set up, just ask. For example:
 
 For bigger coding jobs, the agents follow rules where one plans the work, others build it and a fresh reviewer checks each result.
 
+## Which AI it works with
+
+You can mix these and pick the model for each agent in the console.
+
+| AI | Where it stands |
+|---|---|
+| Claude, through Claude Code | Works on Windows and Linux. It's the most tested, and setup still needs it for now |
+| Codex, from OpenAI | Works on Linux. New and lightly tested |
+| Local models, through OpenCode | Works on Linux with LM Studio, Ollama or llama.cpp. New and lightly tested |
+| Gemini CLI, Cursor and GitHub Copilot | Planned |
+
+Codex and local models are off until you turn them on. See [how to set them up](#local-models-codex-and-private-mode). They can run the main agent and its managers and work on code, but tools like mail, calendar and browser mostly need a Claude agent for now. The goal is that you can run all of Signal without a Claude plan, but it isn't there yet.
+
 ## What you need
 
 - **Windows 11 or Linux.** The Linux version is built for Arch with Hyprland, so other setups may need some fixing.
-- **[Claude Code](https://code.claude.com/docs/en/setup)**, signed in with a paid Claude plan or an API key. With an API key, the usage tool has no plan limits to show.
+- **[Claude Code](https://code.claude.com/docs/en/setup)**, signed in with a paid Claude plan or an API key. Setup needs it even if you plan to run agents on Codex or local models. With an API key, the usage tool has no plan limits to show.
 - **[Git](https://git-scm.com)** 2.38 or newer.
 - **[uv](https://docs.astral.sh/uv/getting-started/installation/)**, which installs Python 3.12 for you.
 - **[Node.js LTS](https://nodejs.org) and a browser** for the console, Signal's local web page. Use Microsoft Edge on Windows, or Edge, Chromium, Chrome or Brave on Linux.
@@ -66,7 +79,7 @@ Each tool has its own README with the details.
 | Tool | What it does |
 |---|---|
 | [console](tools/console/README.md) | Local web page to chat with your main agent and watch the others |
-| [sessions](tools/sessions/README.md) | Runs the main agent and background Claude sessions in your git repos |
+| [sessions](tools/sessions/README.md) | Runs the main agent and background agents in your git repos |
 | [brief](tools/brief/README.md) | Catches you up on what happened while you were away |
 | [usage](tools/usage/README.md) | Tracks your 5-hour and weekly Claude limits |
 | [contextmeter](tools/contextmeter/README.md) | Tells agents how full their context is |
@@ -80,8 +93,8 @@ Each tool has its own README with the details.
 | [mail](tools/mail/README.md) | Searches, reads and drafts Gmail |
 | [calendar](tools/calendar/README.md) | Reads Google Calendar and adds events. Needs mail |
 | [mail-digest](tools/mail-digest/README.md) | Emails you a short digest each morning. Needs mail, and can read urgent items aloud if you set up audiohub |
-| [browser](tools/browser/README.md) | Lets Claude use its own browser profile on sites you allow. Needs vault |
-| [vault](tools/vault/README.md) | Fills logins without showing Claude the password |
+| [browser](tools/browser/README.md) | Lets agents use their own browser profile on sites you allow. Needs vault |
+| [vault](tools/vault/README.md) | Fills logins without showing the AI your password |
 | [scheduler](tools/scheduler/README.md) | Runs things at a set time or when something happens. Needs sessions |
 | [rcs](tools/rcs/README.md) | Searchable archive of your Android phone's texts. You build its engine with Go |
 | [fleet](tools/fleet/README.md) | Moves Signal to a new PC over Tailscale |
@@ -92,7 +105,7 @@ Each tool has its own README with the details.
 |---|---|
 | [audiohub](tools/audiohub/README.md) | Voice chat, spoken notifications and music control. Spotify search needs Premium |
 | [sleepmode](tools/sleepmode/README.md) | Darkens your screens while the PC keeps working. Can turn off RGB lights through OpenRGB |
-| [whiteboard](tools/whiteboard/README.md) | Lets Claude see and draw on a real whiteboard. Needs a projector and webcam |
+| [whiteboard](tools/whiteboard/README.md) | Lets agents see and draw on a real whiteboard. Needs a projector and webcam |
 | [phone-app](tools/phone-app/README.md) | Android app for the console and voice. You build it yourself, it isn't in the setup list |
 
 ### Extras
@@ -123,13 +136,13 @@ The browser also starts with no sites allowed.
 - **Approvals.** By default, sending mail and browser purchases, sends and deletes wait for you to click Allow. So do risky actions by the console's agents, and no answer counts as no. You can loosen these in settings.
 - **Exceptions.** jobhunt and analysis-chamber run Claude with its permission checks off, and jobhunt submits applications without asking you each time. Read their READMEs before you turn them on.
 - **What stays on your PC.** Sign-ins, your email address, logs and your notes are kept in local files that git ignores, and speech recognition and Claude's voice run locally.
-- **What leaves it.** Anything Claude reads to do a job, such as an email or a web page, goes to Anthropic like in any Claude Code session. Tools also talk to the services they're for, such as Google or Spotify.
+- **What leaves it.** Anything an agent reads to do a job, such as an email or a web page, goes to the company that runs its model, so Anthropic for Claude and OpenAI for Codex. A local model runs on your PC, but its agent can still send text out through a tool or a shell command, and a job that fails on it can move to Claude or Codex if they're on. Private mode never moves a job. Tools also talk to the services they're for, such as Google or Spotify.
 
 ## Local models, Codex and private mode
 
 These are new, only lightly tested, and only work on Linux for now. Turn the first two on in the console under Settings > Models.
 
-- **Local models** need [OpenCode](https://opencode.ai) 2 and a model server on the same PC, such as LM Studio, Ollama or llama.cpp. The model needs at least 24,000 tokens of context.
+- **Local models** need [OpenCode](https://opencode.ai) 2 and a model server on the same PC, such as LM Studio, Ollama or llama.cpp. The model needs at least 24,000 tokens of context, or 48,000 to run the main agent.
 - **Codex** needs its own CLI and sign-in.
 - **Private mode** is a switch when you start a new manager in the console. One agent does the job on a local model, with no fallback to a cloud one. Shell, web and mail are off unless you tick them, and ticking them can let text leave your PC.
 
