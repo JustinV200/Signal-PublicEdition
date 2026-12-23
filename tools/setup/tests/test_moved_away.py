@@ -21,6 +21,7 @@ REFUSED = (
     ["active", "sessions", "on"],
     ["autostart", "scheduler", "on"],
     ["autostart", "scheduler", "set", "--when", "15min"],
+    ["update"],
 )
 ALLOWED = (
     ["status"],
@@ -31,6 +32,7 @@ ALLOWED = (
     ["autostart", "scheduler", "off"],
     ["autostart", "scheduler", "check"],
     ["autostart", "scheduler", "remove"],
+    ["update", "--check"],
 )
 
 

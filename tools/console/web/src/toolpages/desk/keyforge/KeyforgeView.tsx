@@ -37,8 +37,8 @@ function ModelBlock({ view }: { view: View }) {
             <StateTag shape="cross" word={view.check.words} />
           </p>
           <p className={styles.quiet}>
-            Run <code>keyforge model download</code>, or put your own best_model.pt and cont_stats.json in{" "}
-            {view.modelDir}.
+            Run <code>uv run --project tools/keyforge keyforge model download</code>, or put your
+            own best_model.pt and cont_stats.json in {view.modelDir}.
           </p>
         </>
       ) : (

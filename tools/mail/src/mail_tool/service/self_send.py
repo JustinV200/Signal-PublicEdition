@@ -5,7 +5,7 @@ from the model. This path skips it because nothing about the recipient comes fro
 input: To is the owner's own address (config/owner_address.py), and the sending account
 is the saved account whose email is that same address. So the mail can only go from the
 owner's mailbox to itself. No argument, env var or mail.toml key can change either, and
-the file that holds the address changes only through the owner's Allow (cli/owner_address.py).
+the file that holds the address is written by `mail owner-address`, with no dialog.
 
 Only trusted code calls it: `mail send-self` (mail-digest's runner, after a run).
 It isn't an MCP tool, so the model can't use it. The message is text/plain with no

@@ -28,4 +28,4 @@ mail mcp                            the stdio MCP server
 
 ## Depends on
 
-`mail_tool.service`, `mail_tool.auth`, `mail_tool.mcp_server`, `mail_tool.config`, `mail_tool.errors`, and `signal_confirm`.
+`mail_tool.service`, `mail_tool.auth`, `mail_tool.mcp_server`, `mail_tool.config`, and `mail_tool.errors`.

@@ -33,6 +33,9 @@
                             switch a tool's Active on or off; see active/README.md
   setup sync <name>|--all   bring a venv up to date with its uv.lock; never stops anything,
                             and lists what holds it when files are held; see sync/command.py
+  setup update [--check] [--yes]
+                            pull, sync, build and restart Signal, after saying which agents
+                            and services that interrupts (Linux); see update/README.md
 The rest (list, prereqs, choose, apply, mark, plan, wire, verify, samples) are the
 non-interactive commands the setup skill and the wizard call; see cli/agent.py.
 """
@@ -53,6 +56,7 @@ from signal_setup.moved_away import MovedAwayError, refuse_if_away, turns_someth
 from signal_setup.sync import behind_hint
 from signal_setup.sync.command import run_sync
 from signal_setup.ui import run_one_step, run_setup
+from signal_setup.update import run_update
 from signal_setup.wiring import WiringError, skill_hint
 from signal_setup.wiring import skills as tool_skills
 
@@ -167,6 +171,7 @@ def _dispatch(root: Path, args: argparse.Namespace) -> int:
             args.json,
         ),
         "sync": lambda: run_sync(root, args.name, args.all),
+        "update": lambda: run_update(root, args.check, args.yes),
         "samples": lambda: agent.samples_command(root, args.action, args.args, args.kind),
     }
     return commands[args.command]()

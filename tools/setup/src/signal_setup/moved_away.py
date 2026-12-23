@@ -38,6 +38,8 @@ def turns_something_on(args: argparse.Namespace) -> bool:
         return args.state in ("on", "set")
     if args.command == "config":
         return not args.list
+    if args.command == "update":
+        return not args.check
     return args.command in _ALWAYS
 
 

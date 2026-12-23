@@ -72,7 +72,7 @@ def _verdict(
         if size is None:
             files = f"{CHECKPOINT_NAME} and {STATS_NAME}"
             fix = (
-                "Run: keyforge model download. Or put your own "
+                "Run: uv run --project tools/keyforge keyforge model download. Or put your own "
                 f"{files} in {model_dir} (or set model_dir in Settings)."
             )
             return f"{name} not found (no model downloaded yet)", fix

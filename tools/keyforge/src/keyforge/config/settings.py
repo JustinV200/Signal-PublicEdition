@@ -82,8 +82,9 @@ class Settings:
         for path in (self.checkpoint_path, self.stats_path):
             if not path.is_file():
                 raise ModelFilesMissing(
-                    f"{path.name} not found. Run `keyforge model download` to get the trained "
-                    f"model, or put your own {CHECKPOINT_NAME} and {STATS_NAME} in "
+                    f"{path.name} not found. Run `uv run --project tools/keyforge keyforge model "
+                    f"download` to get the trained model, or put your own {CHECKPOINT_NAME} "
+                    f"and {STATS_NAME} in "
                     f"{self.model_dir} (or set model_dir in {CONFIG_FILE})"
                 )
 

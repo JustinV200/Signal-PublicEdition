@@ -69,7 +69,7 @@ def check_accounts(args: argparse.Namespace) -> int:
         # Still a pass: only the email to yourself (the digest's) needs the address.
         summary = {
             "words": f"{words}; your own address is missing or wrong, so digest emails can't send",
-            "fix": "Set your own address, then click Allow.",
+            "fix": "Set your own address.",
             "command": SET_COMMAND,
         }
     print(json.dumps(summary))

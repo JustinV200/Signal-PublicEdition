@@ -146,7 +146,7 @@ The model can't speak and doesn't pick what's spoken. After the run the runner p
 
 ## Without voice
 
-The digest needs only the mail tool. It speaks only when `[announce] read_aloud` is true (default) and Voice is set up (`announce/voice.py`: the audiohub tool's `.venv` exists, the same evidence setup uses). Otherwise a run makes no audiohub call, has no warning, retry or backlog of unspoken items, and succeeds as usual. Instead `steps/delivery.py` sends each announcement text to the brief as a heads-up (once per key, through the same state), so nothing that was only spoken vanishes:
+The digest needs only the mail tool, but set up brief too: without Voice, that's where its alerts go, and without either they are only in the log. It speaks only when `[announce] read_aloud` is true (default) and Voice is set up (`announce/voice.py`: the audiohub tool's `.venv` exists, the same evidence setup uses). Otherwise a run makes no audiohub call, has no warning, retry or backlog of unspoken items, and succeeds as usual. Instead `steps/delivery.py` sends each announcement text to the brief as a heads-up (once per key, through the same state), so nothing that was only spoken vanishes:
 
 - **Due and overdue items:** the brief, and the digest email's open todos.
 - **Sign-in, search and skipped-mail notices:** the brief (still at most weekly per account).
