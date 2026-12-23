@@ -1,102 +1,166 @@
 # Signal
 
-Signal is a personal assistant system for Claude Code that runs on your own PC, built for Windows and Linux. It gives Claude local tools: a gated web browser, Gmail and Calendar, a daily mail digest, a password vault, a catch-up brief for when you're away, background Claude sessions, a task console, spoken notifications and music control, a projector whiteboard, a sleep mode that darkens screens and lights, and a job-application runner, plus rules that have one agent plan the work, hand it to helper agents, and get every result checked by a fresh reviewer. You pick only the tools you want, and setup installs and checks each one for you and opens the sign-ins it needs.
+Signal is a personal assistant for Claude Code that runs on your own PC, on Windows or Linux. It gives Claude local tools for things like your mail, calendar, browser and music, plus a local web page where you talk to one main agent that can hand work to others. You pick only the tools you want, and setup installs and checks each one.
 
 ## What you can do with it
 
-Once the tools are set up you just ask Claude for things, like these.
+Once the tools are set up you just ask, like these.
 
 - "Any mail from my landlord this week?"
 - "Add the dentist Thursday at 3"
 - "Start a session in my website repo to fix the footer"
-- "Draw a sequence diagram of the login flow" (on the whiteboard)
+- "Every weekday at 8, brief me"
 - "Sleep mode until 7"
 
-Claude can draft mail on its own but sending it needs you to click Allow, and the browser asks before purchases, sends and deletes. You can turn either of those off in settings.
+For bigger coding jobs, the agents follow rules where one plans the work, others build it and a fresh reviewer checks each result.
 
 ## What you need
 
-- Windows 11, or Linux. Linux here means tested on Arch with Hyprland.
-- [uv](https://docs.astral.sh/uv/) (it brings Python with it) and [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
-- Microsoft Edge for the console and the browser tool, and [Node.js LTS](https://nodejs.org) for the console's web page. On Linux the console and the browser tool also work with Chromium, Chrome or Brave.
-- A Google Cloud project if you want Gmail or Calendar. Setup walks you through it, it takes about 15 minutes.
+- **Windows 11 or Linux.** Linux is built for Arch with Hyprland, other setups may need some fixing.
+- **[Claude Code](https://code.claude.com/docs/en/setup)**, signed in with a paid Claude plan or an API key. The usage tracker only reads plan limits.
+- **[Git](https://git-scm.com)** 2.38 or newer.
+- **[uv](https://docs.astral.sh/uv/getting-started/installation/)**, which installs Python 3.12 for you.
+- **[Node.js LTS](https://nodejs.org) and a browser** for the console, Signal's local web page. Use Microsoft Edge on Windows, or Edge, Chromium, Chrome or Brave on Linux.
 
-Some tools need special things, so skip them if you don't have these.
-
-- The whiteboard needs a projector, a webcam and a real whiteboard.
-- Text messages needs an Android phone with Google Messages, and you build its engine from source with Go.
-- KeyForge needs your own trained model, none is included.
-- The job-application runner needs your own resume and profile, and you tell it your field, roles, experience level, places and job sources. The ready-made source lists are mostly US tech, for anything else it searches the web and the job sites you name.
-- An NVIDIA GPU is optional. Voice and the analysis chamber use it if you have one. The analysis chamber downloads the large GPU build of PyTorch either way.
-- Spotify search and queue need Spotify Premium.
-
-Agents can also run on local models or Codex. Both are off by default and Linux only. Local models need OpenCode and a local model server, and Codex needs its own CLI.
+The rest depends on which tools you pick. Gmail and Calendar need a free Google Cloud project. That takes about 15 minutes and setup walks you through it. An NVIDIA GPU is optional and speeds up voice.
 
 ## Install
 
-```
+Windows, in PowerShell:
+
+```powershell
 git clone https://github.com/JustinV200/Signal-PublicEdition
 cd Signal-PublicEdition
+.\setup.cmd
 ```
 
-Then on Windows run `.\setup.cmd` (or double-click it), and on Linux run `./setup.sh`.
+Linux:
 
-This opens the setup window, a wizard in the Signal console that runs each step with a button and shows its output live. Add `--no-ui` to stay in the terminal. You can also open Claude Code in this folder and say "set up". If you stop partway, run it again and it carries on where you left off.
+```bash
+git clone https://github.com/JustinV200/Signal-PublicEdition
+cd Signal-PublicEdition
+./setup.sh
+```
 
-Updates show up in the console's Updates card, or run `uv run --project tools/console --frozen --no-sync console update check` from the repo root.
+Add `--no-ui` to do it all in the terminal instead.
+
+## What happens first
+
+1. Setup checks for missing programs, builds the console and opens it on the setup page. If it can't open the window it says why and carries on in the terminal.
+2. You pick tools from a list that shows what each one costs you in time, accounts or hardware. The console, sessions, brief and usage make a good small start, and the console's chat needs sessions.
+3. Setup installs your picks and stops at the steps that need you, like a sign-in.
+4. It shows what it will add to Claude Code and waits for your OK, then checks each tool.
+
+You can close it any time and run the same command to carry on. To open the console later, run this from the repo folder:
+
+```
+uv run --project tools/console --frozen --no-sync console open
+```
 
 ## Tools
 
-Each tool is its own project under `tools/` with its own README, and you only set up the ones you pick.
+Each tool has its own README with the details.
 
 ### Core
 
-- [setup](tools/setup/README.md) is the first-run setup behind `setup.cmd`, `/setup` and the console's setup window.
-- [console](tools/console/README.md) is a local web page where you talk to your main Claude session and watch what its agents are doing. It can only be reached from your own PC unless you turn on phone access. Its chat goes through the sessions tool, so pick that one too.
-- [brief](tools/brief/README.md) keeps track of what happened while you were gone. Say "brief me" when you're back. In away mode sessions keep going without you.
-- [usage](tools/usage/README.md) keeps track of your Claude 5-hour and weekly usage.
-- [contextmeter](tools/contextmeter/README.md) tells each agent how full its context is, so it knows when to hand off.
-- [agentguard](tools/agentguard/README.md) stops a subagent from starting without a model picked.
-- [backup](tools/backup/README.md) makes a nightly encrypted copy of your notes, settings and unpushed code to a second drive or Proton Drive.
+| Tool | What it does |
+|---|---|
+| [console](tools/console/README.md) | Local web page to chat with your main agent and watch the others |
+| [sessions](tools/sessions/README.md) | Runs the main agent and background Claude sessions in your git repos |
+| [brief](tools/brief/README.md) | Catches you up on what happened while you were away |
+| [usage](tools/usage/README.md) | Tracks your 5-hour and weekly Claude limits |
+| [contextmeter](tools/contextmeter/README.md) | Tells agents how full their context is |
+| [agentguard](tools/agentguard/README.md) | Stops subagents from starting on a pricier model by accident |
+| [backup](tools/backup/README.md) | Nightly encrypted backup to another drive or Proton Drive |
 
 ### Everyday
 
-- [browser](tools/browser/README.md) lets Claude drive its own browser profile on sites you allow. Logins come from the vault, so Claude never sees the password.
-- [vault](tools/vault/README.md) is a local password vault that fills logins for the browser. It unlocks with Windows Hello, or a passphrase on Linux.
-- [mail](tools/mail/README.md) lets Claude search, read and draft mail in your Google accounts.
-- [calendar](tools/calendar/README.md) reads your Google Calendar and lets Claude add events. Changing an event it didn't add asks you first unless you turn that off. Set up mail before it.
-- [mail-digest](tools/mail-digest/README.md) reads your new mail every morning, speaks what matters and emails you a short digest. It needs mail and Voice.
-- [scheduler](tools/scheduler/README.md) runs things at a set time or when something happens. It needs sessions.
-- [fleet](tools/fleet/README.md) moves your install to a new PC over Tailscale.
-- [rcs](tools/rcs/README.md) (text messages) keeps a local archive of your phone's texts that Claude can search. It uses an unofficial Google Messages client, so read its README first.
+| Tool | What it does |
+|---|---|
+| [mail](tools/mail/README.md) | Searches, reads and drafts Gmail |
+| [calendar](tools/calendar/README.md) | Reads Google Calendar and adds events. Needs mail |
+| [mail-digest](tools/mail-digest/README.md) | Emails you a short digest each morning. Needs mail, and can read urgent items aloud if you set up audiohub |
+| [browser](tools/browser/README.md) | Lets Claude use its own browser profile on sites you allow. Needs vault |
+| [vault](tools/vault/README.md) | Fills logins without showing Claude the password |
+| [scheduler](tools/scheduler/README.md) | Runs things at a set time or when something happens. Needs sessions |
+| [rcs](tools/rcs/README.md) | Searchable archive of your Android phone's texts. You build its engine with Go |
+| [fleet](tools/fleet/README.md) | Moves Signal to a new PC over Tailscale |
 
-### Hardware
+### Voice and hardware
 
-- [audiohub](tools/audiohub/README.md) (Voice) does voice chat with Claude, spoken notifications from your agents and music control.
-- [whiteboard](tools/whiteboard/README.md) lets Claude see what you write on a real whiteboard and project diagrams and notes next to it.
-- [sleepmode](tools/sleepmode/README.md) darkens your screens while the PC and agents keep running. Turning RGB lights off is optional and needs OpenRGB.
-- [glasses](tools/glasses/README.md) is an Android app for the console's phone page and for using your phone and a Bluetooth headset or glasses as the mic. It connects over Tailscale.
+| Tool | What it does |
+|---|---|
+| [audiohub](tools/audiohub/README.md) | Voice chat, spoken notifications and music control. Spotify search needs Premium |
+| [sleepmode](tools/sleepmode/README.md) | Darkens your screens while the PC keeps working. Can turn off RGB lights through OpenRGB |
+| [whiteboard](tools/whiteboard/README.md) | Lets Claude see and draw on a real whiteboard. Needs a projector and webcam |
+| [phone-app](tools/phone-app/README.md) | Android app for the console and voice. You build it yourself, it isn't in the setup list |
 
 ### Extras
 
-- [sessions](tools/sessions/README.md) starts and drives background Claude Code sessions in your other git repos.
-- [rooms](tools/rooms/README.md) is a private link to other people's Signal installs, so you can chat, share files and have agents ask each other about code.
-- [analysis-chamber](tools/analysis-chamber/README.md) takes a question, drafts a plan for you to check, then does the analysis and has a fresh critic check it. It runs its own Claude with permission checks off.
-- [jobhunt](tools/jobhunt/README.md) applies to matching jobs on a schedule using your profile and resume. Its scheduled run has permission checks off, so read its README before turning it on.
-- [trading-desk](tools/trading-desk/README.md) trades a fixed pot of money on Alpaca. Every account starts on paper, and it hasn't run unattended for a full market day yet.
-- [keyforge](tools/keyforge/README.md) turns text into human-like keystroke timings.
+| Tool | What it does |
+|---|---|
+| [rooms](tools/rooms/README.md) | Chat, shared files and a shared agent with other people's Signal installs |
+| [analysis-chamber](tools/analysis-chamber/README.md) | Researches a question and writes a report, with a critic checking it. Large download |
+| [jobhunt](tools/jobhunt/README.md) | Applies to jobs on a schedule from your profile and resume. Needs browser |
+| [trading-desk](tools/trading-desk/README.md) | Trades a fixed pot on Alpaca. Starts on paper accounts |
+| [keyforge](tools/keyforge/README.md) | Turns text into human-like keystroke timings. Downloads its trained model (about 740 MB) during setup, or you can use your own |
 
-There are also skills you can call from Claude Code. [council](.claude/skills/council/SKILL.md) debates a question, [zerg](.claude/skills/zerg/SKILL.md) splits one job across a bunch of agents, [scope](.claude/skills/scope/SKILL.md) interviews you about a new project, [make-skill](.claude/skills/make-skill/SKILL.md) builds a new skill with you and [copytone](.claude/skills/copytone/SKILL.md) writes in your own style from your samples.
+There are also skills you call from Claude Code, like [council](.claude/skills/council/SKILL.md) to debate a decision, [scope](.claude/skills/scope/SKILL.md) to plan a project and [copytone](.claude/skills/copytone/SKILL.md) to write in your own style.
+
+## Off by default
+
+A tool you don't pick isn't installed or added to Claude Code. These stay off until you turn them on, even with their tool set up:
+
+- Full auto, which lets every agent the console runs use any tool without asking
+- Phone access to the console, which goes over Tailscale
+- Texting other people through rcs
+- Local models and Codex
+
+The browser also starts with no sites allowed.
+
+## Staying in control
+
+- **Approvals.** By default, sending mail and browser purchases, sends and deletes wait for you to click Allow. So do risky actions by the console's agents, and no answer counts as no. You can loosen these in settings.
+- **Exceptions.** jobhunt and analysis-chamber run Claude with its permission checks off, and jobhunt submits applications without asking you each time. Read their READMEs before you turn them on.
+- **What stays on your PC.** Sign-ins, your email address, logs and your notes are kept in local files that git ignores, and speech recognition and Claude's voice run locally.
+- **What leaves it.** Anything Claude reads to do a job, such as an email or a web page, goes to Anthropic like in any Claude Code session. Tools also talk to the services they're for, such as Google or Spotify.
+
+## Local models, Codex and private mode
+
+These are new, only lightly tested, and only work on Linux for now. Turn the first two on in the console under Settings > Models.
+
+- **Local models** need [OpenCode](https://opencode.ai) 2 and a model server on the same PC, such as LM Studio, Ollama or llama.cpp. The model needs at least 24,000 tokens of context.
+- **Codex** needs its own CLI and sign-in.
+- **Private mode** is a switch when you start a new manager in the console. One agent does the job on a local model, with no fallback to a cloud one. Shell, web and mail are off unless you tick them, and ticking them can let text leave your PC.
+
+## Known limits
+
+- Approvals help catch mistakes, but they aren't a sandbox. An agent with a shell runs as your user.
+- Windows Hello in the vault hasn't been tested end to end. Try it with an unimportant login first.
+- trading-desk hasn't run unattended for a full market day yet, so stay on paper accounts.
+- rcs uses an unofficial Google Messages client that Google could break, and in rare cases it could get your account suspended.
+- Voice is set up for English, and the browser's purchase, send and delete checks look for English words. You can change both in their settings.
+
+Some docs mention things like "spec 7.2". Those are unpublished design notes you can skip.
+
+## Updating
+
+Use the Updates card in the console under Settings > Advanced, or run these from the repo folder:
+
+```
+uv run --project tools/console --frozen --no-sync console update check
+uv run --project tools/console --frozen --no-sync console update apply
+```
+
+If you changed any files, `apply` saves your edits in a commit first and stops if they clash with the update. Restart the console afterwards. `console update undo` takes the last update back.
 
 ## Read more
 
-- [GUIDE.md](GUIDE.md) covers how it all fits together and what to say to use each tool.
-- [SETUP.md](SETUP.md) covers what setup does, changing settings later and removing a tool.
-- [AGENTS.md](AGENTS.md) has the rules every agent working in this repo follows.
-- [life/README.md](life/README.md) explains the optional folder for your own notes and plans.
-
-Some comments and tool docs cite things like "spec 7.2" or "plan D4". Those are design notes that aren't published, you can ignore them.
+- [GUIDE.md](GUIDE.md) shows how it fits together and what to say to each tool.
+- [SETUP.md](SETUP.md) covers settings, removing a tool and what setup writes.
+- [AGENTS.md](AGENTS.md) has the rules the agents follow.
+- [life/README.md](life/README.md) explains the optional folder for your notes.
 
 ## License
 
-PolyForm Noncommercial License 1.0.0, free for personal and individual use. See [LICENSE](LICENSE). Commercial use needs a separate license, so contact the owner through GitHub (see [COMMERCIAL.md](COMMERCIAL.md)). Some dependencies carry their own licences, such as sleepmode's `openrgb-python` (GPL-3.0), which is installed from PyPI and not bundled.
+Free for personal and other noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use needs a separate license, see [COMMERCIAL.md](COMMERCIAL.md). Dependencies carry their own licenses.
