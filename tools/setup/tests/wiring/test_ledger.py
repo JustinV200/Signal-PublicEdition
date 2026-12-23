@@ -20,12 +20,6 @@ def _nothing(root: Path, machine) -> None:
     """Setup has no record of any tool set up by hand."""
 
 
-def _claim_link_ticks_itself(root: Path, machine) -> None:
-    """The wizard's console page marks `claim` done by itself once a session is linked."""
-    agent.choose(root, ["console"])
-    agent.mark(root, "console", "claim", progress.DONE)
-
-
 def _a_step_marked_while_the_check_fails(root: Path, machine) -> None:
     """A working tool whose check is slow or failing at that instant isn't found."""
     machine.checks_pass = False
@@ -74,7 +68,6 @@ def _a_found_tool_is_taken_on_then_skipped(root: Path, machine) -> None:
     [
         (_nothing, "mail", ""),
         # A record appears without the owner handing the tool over: its entries stay theirs.
-        (_claim_link_ticks_itself, "console", progress.STARTED),
         (_a_step_marked_while_the_check_fails, "mail", progress.STARTED),
         (_the_window_builds_the_console_unpicked, "console", progress.SKIPPED),
         # A found tool is taken on with its first step result, so the lists stay honest:
@@ -191,3 +184,52 @@ def test_a_status_line_setup_didnt_write_is_kept(tmp_path: Path, machine) -> Non
 
     assert json.loads(wiring.USER_SETTINGS.read_text()) == {"statusLine": own}
     assert len(notes) == 1 and ledger.load(tmp_path).statusline is None
+
+
+def test_wire_refreshes_setups_servers_of_tools_found_set_up(tmp_path: Path, machine) -> None:
+    # Regression: wire planned only tools with a record, so a server setup owned for a tool
+    # found set up by hand never followed .mcp.example.json (x03's --no-sync args).
+    # Also: a found tool's stale hook setup owns is refreshed (contextmeter), and an approval
+    # the owner made (not in the ledger) stays theirs (audiohub's enabled entry).
+    old, new = {"command": "uv", "args": ["old"]}, {"command": "uv", "args": ["--no-sync"]}
+    mine = {"command": "mine"}
+    (tmp_path / ".mcp.example.json").write_text(json.dumps({"mcpServers": {"audiohub": new}}))
+    (tmp_path / ".env.example").write_text("")
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / "tools" / "audiohub" / ".venv").mkdir(parents=True)  # its evidence
+    (tmp_path / "tools" / "contextmeter" / ".venv").mkdir(parents=True)
+    mcp_file = tmp_path / ".mcp.json"
+    mcp_file.write_text(json.dumps({"mcpServers": {"audiohub": old, "mine": mine}}))
+    settings_file = tmp_path / ".claude" / "settings.local.json"
+    stale_hook = {
+        "type": "command",
+        "command": "old-python",
+        "args": ["-I", "-m", "contextmeter.hook"],
+    }
+    settings = {
+        "enabledMcpjsonServers": ["audiohub", "other"],
+        "permissions": {"allow": ["mcp__audiohub", "Bash(ls)"]},
+        "hooks": {"PostToolUse": [{"hooks": [stale_hook]}]},
+    }
+    settings_file.write_text(json.dumps(settings))
+    hooks = [{"event": "PostToolUse", "matcher": "", "hook": stale_hook}]
+    # enabled is empty: the audiohub approval is the owner's, not setup's.
+    owned = {"enabled": [], "allow": ["mcp__audiohub"]}
+    ledger.save(tmp_path, ledger.Ledger(servers={"audiohub": old}, hooks=hooks, **owned))
+
+    assert agent.wire(tmp_path, True) == 0
+
+    assert json.loads(mcp_file.read_text())["mcpServers"] == {"audiohub": new, "mine": mine}
+    # Its approval and rule stay too (round 2: the refresh stripped them).
+    written = json.loads(settings_file.read_text())
+    assert written["permissions"] == settings["permissions"]
+    assert written["enabledMcpjsonServers"] == settings["enabledMcpjsonServers"]
+    saved = ledger.load(tmp_path)
+    assert saved.servers == {"audiohub": new}
+    assert (saved.enabled, saved.allow) == (owned["enabled"], owned["allow"])
+    (hook,) = saved.hooks
+    assert hook["event"] == "PostToolUse"
+    assert hook["hook"]["args"] == ["-I", "-m", "contextmeter.hook"]
+    assert hook["hook"]["command"] != "old-python"
+    # The stale copy is gone, the refreshed one is in, and no empty group is left.
+    assert written["hooks"]["PostToolUse"] == [{"hooks": [hook["hook"]]}]

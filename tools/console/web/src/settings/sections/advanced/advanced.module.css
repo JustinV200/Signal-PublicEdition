@@ -1,0 +1,4 @@
+/* Advanced's groups (YOU, Console, Updates, Devices) sit under its header, indented one step. */
+.groups {
+  padding-left: var(--sp-5);
+}

@@ -21,8 +21,10 @@ def _open_two_trades(broker, ledger, trade_item, log: DecisionLog):
     """Place XYZ (usage-out sell) and ABC (usage-out hold), 10 shares each (bracketed)."""
     hold = trade_item(symbol="ABC")
     hold["thesis"] = hold["thesis"] | {"usage_out": "hold"}
-    trades, _ = parse_trades([trade_item(), hold], "c1")
-    tagged = tuple(replace(trade, source="news") for trade in trades)
+    first = trade_item()
+    first["thesis"] = first["thesis"] | {"catalyst": "Q3 beat (10-27)"}
+    trades, _ = parse_trades([first, hold], "c1")
+    tagged = tuple(replace(trade, source="news", review_note="fine") for trade in trades)
     return place_approved(broker, tagged, lambda: ledger, log, "pkt-1")
 
 
@@ -52,13 +54,26 @@ def test_placement_stores_thesis_and_logs_orders(
         monkeypatch.setattr(placement_module, "place", _bug_on_abc)
     report = _open_two_trades(broker, ledger, trade_item, DecisionLog(tmp_path, []))
     rows = broker.db.execute(
-        "SELECT t.symbol, t.source, h.usage_out_action, h.stop, h.target, h.priced_in "
+        "SELECT t.symbol, t.source, h.usage_out_action, h.stop, h.target, h.priced_in, "
+        "h.catalyst, h.review_note, h.reasoning_by "
         "FROM theses h JOIN trades t ON t.id = h.trade_id ORDER BY t.id"
     ).fetchall()
     expected = {"XYZ": "sell", "ABC": "hold"}
     priced_in = "move since the news is +0.3% of a +20% target"
+    catalyst = {"XYZ": "Q3 beat (10-27)", "ABC": ""}
     assert [tuple(r) for r in rows] == [
-        (symbol, "news", expected[symbol], "9", "12", priced_in) for symbol in thesis_symbols
+        (
+            symbol,
+            "news",
+            expected[symbol],
+            "9",
+            "12",
+            priced_in,
+            catalyst[symbol],
+            "fine",
+            "decider",
+        )
+        for symbol in thesis_symbols
     ]
     (line,) = "".join(f.read_text() for f in tmp_path.glob("decisions-*.jsonl")).splitlines()
     record = json.loads(line)
@@ -89,6 +104,42 @@ def test_agents_cannot_trade_core_symbols(
     ((_, (outcome,)),) = report.results
     assert [r.rule for r in outcome.decision.reasons] == ["core_symbol"]
     assert broker.api.orders == {}
+
+
+@pytest.mark.parametrize(
+    ("changes", "held", "sent_sides", "rules"),
+    [
+        ({}, None, [], ["earnings_soon"]),  # a new entry is blocked
+        ({"qty": None, "notional": 500}, None, [], ["earnings_soon"]),  # dollar entry too
+        ({"through_earnings": True}, None, ["buy"], []),  # acknowledged: it goes
+        ({"side": "sell"}, "10", ["sell"], []),  # closing a held position always goes
+        ({"side": "sell"}, None, [], ["earnings_soon"]),  # a short entry is blocked
+        # An option on a reporting stock is blocked too.
+        (
+            {"symbol": "XYZ261218C00010000", "asset_class": "option", "qty": 1},
+            None,
+            [],
+            ["earnings_soon"],
+        ),
+    ],
+)
+def test_entries_are_blocked_before_earnings(
+    make_broker, make_position, ledger, trade_item, tmp_path, changes, held, sent_sides, rules
+):
+    broker = make_broker("aggressive")
+    if held:
+        broker.api.positions = [make_position("XYZ", held)]
+    item = trade_item(**changes)
+    if changes.get("side") == "sell":
+        item["thesis"] = item["thesis"] | {"stop": "11", "target": 8}
+    trades, _ = parse_trades([item], "c1")
+    report = place_approved(
+        broker, trades, lambda: ledger, DecisionLog(tmp_path, []), "pkt", frozenset({"XYZ"})
+    )
+    ((_, outcomes),) = report.results
+    reasons = [r.rule for o in outcomes if o.decision for r in o.decision.reasons]
+    assert [r for r in reasons if r == "earnings_soon"] == rules
+    assert [o["side"] for o in broker.api.orders.values()] == sent_sides
 
 
 def _closes(broker) -> list[dict]:

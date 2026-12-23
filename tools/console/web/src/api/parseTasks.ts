@@ -2,7 +2,14 @@
 // with a bad id, name or status is dropped; the other fields fall back.
 import { dictList, isDict, numberOrNull, stringOr } from "./parseFields";
 import type { Dict } from "./parseFields";
-import type { TaskInfo, TaskStatus, TasksPayload, UsageInfo, UsageWindow } from "./types";
+import type {
+  LastReading,
+  TaskInfo,
+  TaskStatus,
+  TasksPayload,
+  UsageInfo,
+  UsageWindow,
+} from "./types";
 
 const STATUSES: readonly TaskStatus[] = ["review", "building", "needs_you", "queued", "done"];
 
@@ -34,6 +41,20 @@ function parseWindow(value: unknown): UsageWindow | null {
   return { usedPct, resetsAt: value.resetsAt };
 }
 
+function parseLastReading(value: unknown): LastReading | null {
+  if (!isDict(value)) return null;
+  const usedPct = numberOrNull(value.usedPct);
+  const window =
+    value.window === "five_hour" ? "fiveHour" : value.window === "seven_day" ? "sevenDay" : null;
+  if (usedPct === null || window === null) return null;
+  return {
+    window,
+    usedPct,
+    at: stringOr(value.at, null),
+    source: stringOr(value.source, "status_line"),
+  };
+}
+
 function parseUsage(value: unknown): UsageInfo | null {
   if (!isDict(value)) return null;
   return {
@@ -41,6 +62,7 @@ function parseUsage(value: unknown): UsageInfo | null {
     sevenDay: parseWindow(value.sevenDay),
     agents: numberOrNull(value.agents) ?? 0,
     updatedAt: stringOr(value.updatedAt, null),
+    lastReading: parseLastReading(value.lastReading),
   };
 }
 

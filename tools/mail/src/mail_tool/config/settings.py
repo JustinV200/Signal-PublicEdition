@@ -2,8 +2,8 @@
 
 The file is optional. Unknown sections or keys are an error, so a typo such as
 `confrim = false` can't silently leave a setting at a value the owner didn't mean.
-Folder paths are relative to tools/mail (or absolute drive paths); network
-shares and device paths are refused, so checking a file never opens an SMB link.
+Folder paths are relative to tools/mail (or absolute: drive paths on Windows);
+network shares and device paths are refused, so checking a file never opens an SMB link.
 """
 
 import re

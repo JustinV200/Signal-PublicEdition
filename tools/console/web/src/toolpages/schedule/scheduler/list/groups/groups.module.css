@@ -1,0 +1,82 @@
+/* The Scheduler list's sections and tool groups (G1): section headings, the disclosure button,
+   its caret, the flags (a mark and words, never colour alone) and the indented parts.
+   Row layout classes come from list.module.css; tokens only. */
+
+.section + .section {
+  margin-top: var(--sp-6);
+}
+
+.heading {
+  display: block;
+  margin-bottom: var(--sp-2);
+}
+
+/* A list-row toggle: plain text with a caret, so it is not a bordered ui/Button. */
+.disclosure {
+  display: inline-flex;
+  gap: 0.75ch;
+  align-items: baseline;
+  min-height: var(--control-height);
+  padding: 0;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.disclosure:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Underline is the hover cue, so it doesn't rest on colour. */
+.disclosure:hover .title {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.caret {
+  display: inline-flex;
+  transition: transform var(--duration) var(--ease-out);
+}
+
+.disclosure[aria-expanded="true"] .caret {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    transition: none;
+  }
+}
+
+.flag {
+  display: inline-flex;
+  gap: 0.5ch;
+  align-items: center;
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.flagBad {
+  color: var(--error);
+}
+
+/* The parts hang under the group's row on a left rule. */
+.parts {
+  padding-left: 2ch;
+  margin-top: var(--sp-2);
+  border-left: 1px solid var(--rule);
+}
+
+.parts > li:last-child {
+  border-bottom: 0;
+}
+
+@container schedlist (max-width: 760px) {
+  .parts {
+    padding-left: 1ch;
+  }
+}

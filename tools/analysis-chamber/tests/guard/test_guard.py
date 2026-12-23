@@ -1,5 +1,6 @@
 """Security table for analysis_chamber.guard: run locations and the publish block."""
 
+import os
 from dataclasses import replace
 from pathlib import Path
 
@@ -29,7 +30,8 @@ LOCATION_TABLE = [
     (None, "Signal/life/analyses/r", False),
     (True, "Signal/life/analyses/r", False),
     (True, "Signal/tools/x/r", False),
-    (False, "SIGNAL/LIFE/ANALYSES/r", True),  # passes only if case is ignored (Windows)
+    # Case is ignored on Windows; on Linux it's another folder.
+    (False, "SIGNAL/LIFE/ANALYSES/r", os.name == "nt"),
     (True, "chamber-private/../Signal/r", False),  # `..` resolved
     (True, "elsewhere/r", False),  # outside the repo but not in private_root
     (None, "elsewhere/r", False),
@@ -61,6 +63,18 @@ def test_root_with_dotdot_is_resolved(config, tmp_path: Path) -> None:
     manifest = Manifest(id="r", question="q", personal=True)
     with pytest.raises(LeakError):
         check_run_location(manifest, tmp_path / "Signal" / "private" / "r", dotted)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need admin rights on Windows")
+@pytest.mark.parametrize("link", ["chamber-private", "chamber-private/r"])
+def test_symlink_into_repo_is_refused(config, tmp_path: Path, link: str) -> None:
+    # private_root itself, or a run folder inside it, is a symlink into the repo.
+    (tmp_path / "Signal" / "life").mkdir(parents=True)
+    (tmp_path / link).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / link).symlink_to(tmp_path / "Signal" / "life", target_is_directory=True)
+    manifest = Manifest(id="r", question="q", personal=True)
+    with pytest.raises(LeakError):
+        check_run_location(manifest, tmp_path / "chamber-private" / "r", config)
 
 
 @pytest.mark.parametrize(

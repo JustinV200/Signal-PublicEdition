@@ -16,8 +16,8 @@ describe("health rows", () => {
       "console",
       (rows: unknown[]) => parseConsoleHealth({ rows }),
       {
-        id: "turn-hook",
-        name: "Turn hook",
+        id: "session-hook",
+        name: "Session hook",
         level: "fail",
         state: "missing",
         words: "Not registered.",

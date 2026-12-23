@@ -1,0 +1,36 @@
+/* The mail digest page (ds4 comms spec 3): the Last run block with a rule under it, the
+   Accounts sub-head and an owed announcement's two lines. Tokens only. */
+.lastRun {
+  display: grid;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--font-small);
+}
+
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1.5ch;
+}
+
+.acts {
+  margin-left: auto;
+}
+
+.head {
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+
+.owed {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+@media (max-width: 860px) {
+  .acts {
+    margin-left: 0;
+  }
+}

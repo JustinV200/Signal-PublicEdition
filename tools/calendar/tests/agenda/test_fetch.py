@@ -137,3 +137,37 @@ def test_one_unreadable_calendar_is_skipped_not_the_whole_sync(tmp_path: Path) -
     with pytest.raises(ApiError):
         sync_cache(make_client(None, None), cache, NOW, zone=EASTERN)
     assert json.loads(cache.read_text(encoding="utf-8")) == data
+
+
+@pytest.mark.parametrize(
+    ("reminders", "expected"),
+    [
+        ({"useDefault": True}, (30,)),
+        (
+            {
+                "useDefault": False,
+                "overrides": [
+                    {"method": "popup", "minutes": 5},
+                    {"method": "email", "minutes": 60},
+                    {"method": "popup", "minutes": 1440},
+                ],
+            },
+            (1440, 5),
+        ),
+        ({"useDefault": False}, ()),
+        (None, None),  # a read that didn't ask for them
+    ],
+)
+def test_reminders_are_the_events_own_or_its_calendars(reminders: object, expected: object) -> None:
+    defaults = [{"method": "email", "minutes": 10}, {"method": "popup", "minutes": 30}]
+    calendars = {"items": [{"id": "a", "selected": True, "defaultReminders": defaults}]}
+    event = {"summary": "Dentist", "start": {"dateTime": "2026-10-21T13:00:00Z"}}
+    if reminders is not None:
+        event["reminders"] = reminders
+    session = FakeSession(
+        {"users/me/calendarList": calendars, "calendars/a/events": {"items": [event]}}
+    )
+
+    [found] = fetch_agenda(CalendarClient(session), NOW, zone=EASTERN)[0]
+
+    assert found.reminders == expected

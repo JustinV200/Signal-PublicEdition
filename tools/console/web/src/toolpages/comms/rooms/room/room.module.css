@@ -1,0 +1,122 @@
+/* The room pane (mockup .rpane, .rhead, .standing, .rtabs and the frame's tabs). */
+.pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.headWrap {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1.5ch;
+  font-size: var(--font-small);
+}
+
+.quiet {
+  color: var(--fg-2);
+}
+
+/* A failed check: as loud as a state, not as quiet as a sync time. */
+.unsure,
+.stack .unknown {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.standing {
+  display: grid;
+  gap: var(--sp-2);
+  font-size: var(--font-small);
+}
+
+/* A button stands clear of the sentence it answers. */
+.after {
+  margin-top: var(--sp-2);
+}
+
+.lead {
+  font-weight: 600;
+}
+
+.stack {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+/* The mark stays beside its words on a narrow screen. */
+.stack .unknown {
+  flex-wrap: nowrap;
+}
+
+.tabRow {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Says the row scrolls on. */
+.moreTabs {
+  padding: 0 0.5ch var(--sp-3);
+  font-weight: 600;
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: var(--sp-2) calc(1ch + var(--shadow-control));
+  /* Room for the focus ring and the raised tab's shadow when the row scrolls. */
+  padding: var(--focus-width) var(--focus-width) var(--sp-3);
+}
+
+.tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 1ch;
+  height: var(--control-height);
+  padding: 0 1.5ch;
+  color: var(--fg);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+.tab:hover {
+  background: var(--bg-3);
+}
+
+/* Filled, outlined and bold, so the open tab never reads by colour alone. */
+.tab[aria-selected="true"] {
+  background: var(--bg-3);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-control-hard);
+  font-weight: 600;
+}
+
+.words {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+
+.words:empty {
+  display: none;
+}
+
+@media (max-width: 859.98px) {
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+}

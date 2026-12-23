@@ -11,5 +11,7 @@ Controls the voice hub process: the one `console hub start` launched, or one sta
 
 - `log_reason.py`: `last_log_reason(state_dir)` and `readable_line(line)`, why a hub quit while starting, from its log's last line, fit for Chat.
 - `shutdown.py`: `request_hub_shutdown(token_path, port) -> bool` and `wait_for_exit(process, timeout_s) -> bool`. It speaks audiohub's wire format without importing audiohub. `stop_hub` takes the request as a parameter, so tests never stop a real hub.
+- `ipc_line.py`: `exchange_line(port, payload) -> bytes`, one request line to the hub's kernel IPC and its reply line (shutdown and preview both use it).
+- `preview.py`: `request_hub_preview(voice, token_path, port) -> PreviewOutcome(ok, words)` asks the running hub to speak a voice's sample line (`{"token","command":"preview","voice"}`) for the Audio hub page's Preview button, and never raises: a stopped hub, a hub that doesn't answer and a hub too old to preview are each words for the button. `check_voice_id(value)` is the id check (`ValueError` "pick a voice from the list").
 
 Public API: `signal_console.hub`. Depends on `psutil`, `launch`, `process_record`, `process_tree`, `status` and `state_files`.

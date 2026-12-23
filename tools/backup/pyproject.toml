@@ -1,0 +1,41 @@
+[project]
+name = "signal-backup"
+version = "0.1.0"
+description = "Signal's backup: a local restic repo of this PC's state and unpushed work, mirrored off the PC."
+requires-python = "==3.12.*"
+# The one dependency is the shared state-file package; restic and the Proton CLI are pinned
+# programs the tool downloads itself (engine/pins.py).
+dependencies = ["signal-jsonstate"]
+
+[project.scripts]
+backup = "signal_backup.cli:main"
+
+[build-system]
+requires = ["uv_build==0.12.15"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest==9.1.1",
+    "ruff==0.17.1",
+    # The DST tests use a fixed IANA zone, and Windows ships no zone database.
+    "tzdata==2026.6; sys_platform == 'win32'",
+]
+
+[tool.uv.sources]
+signal-jsonstate = { path = "../../packages/jsonstate", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# importlib mode lets test files share basenames across the mirrored folders.
+addopts = ["--import-mode=importlib"]
+# So tests can import the shared helpers in tests/support.
+pythonpath = ["tests"]
+markers = ["needs_restic: runs the real restic; skipped when none is installed"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]

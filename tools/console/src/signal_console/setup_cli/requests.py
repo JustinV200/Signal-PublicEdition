@@ -31,6 +31,7 @@ MAX_PASTE_CHARS = 60_000
 SAMPLE_KINDS = ("email", "writing", "message", "code")
 SAMPLE_ACTIONS = ("files", "paste", "mail", "keep", "count")
 MARK_STATUSES = ("done", "skipped")
+AUTOSTART_STATES = ("on", "off")
 
 
 class SetupRequestError(ValueError):
@@ -43,11 +44,13 @@ class SetupCall:
 
     `exclusive` is False only for read-only commands, which may run beside anything;
     every command that writes progress, config or files runs one at a time.
+    `is_background` runs it at below-normal priority (a refresh nobody is waiting on).
     """
 
     args: list[str]
     stdin: str | None = None
     exclusive: bool = True
+    is_background: bool = False
 
 
 def check_registry_id(body: dict[str, Any], field: str) -> str:
@@ -123,6 +126,16 @@ def _samples(body: dict[str, Any]) -> SetupCall:
     return SetupCall(["samples", action, *extra, f"--kind={kind}"], stdin, action != "count")
 
 
+def _autostart(body: dict[str, Any]) -> list[str]:
+    """`autostart` (the task list) or `autostart <tool> on|off` (never --start or --stop)."""
+    if body.get("tool") is None:
+        return ["autostart"]
+    state = body.get("state")
+    if state not in AUTOSTART_STATES:
+        raise SetupRequestError("state must be on or off")
+    return ["autostart", check_registry_id(body, "tool"), state]
+
+
 def _joined(command: str, ids: list[str], flag: str = "") -> list[str]:
     """`command [flag] a,b` when ids were given, else just `command`."""
     return [command, *([flag] if flag else []), ",".join(ids)] if ids else [command]
@@ -161,14 +174,16 @@ def build_call(body: dict[str, Any]) -> SetupCall:
         "config": lambda: _config(body),
         # A step's guide: ids only; the CLI opens just the file its registry names.
         "doc": lambda: ["doc", check_registry_id(body, "tool"), check_registry_id(body, "step")],
+        # The scheduled tasks, or one tool's task turned on or off.
+        "autostart": lambda: _autostart(body),
     }
     if command == "samples":
         return _samples(body)
     if not isinstance(command, str) or command not in builders:
         raise SetupRequestError("unknown setup command")
     args = builders[command]()
-    # `config <tool> --list` and the samples count only read too.
-    reads = command in READ_ONLY or args[-1] == "--list"
+    # `config <tool> --list`, the bare `autostart` list and the samples count only read too.
+    reads = command in READ_ONLY or args[-1] == "--list" or args == ["autostart"]
     return SetupCall(args, exclusive=not reads)
 
 

@@ -10,8 +10,7 @@ const CONSENT = {
     "Claude can speak to you and control your music (play, pause, skip, queue, volume, liked songs, search, what's playing) without asking each time.",
   brief:
     "Claude can log to the brief, read it, mark items handled and turn Away on or off without asking each time. A hook adds the brief and the away rules to your prompts, reads the session's transcript, and marks items seen once Claude has passed them on.",
-  console:
-    "Claude can update the Tasks page without asking each time. Hooks tell the console when each turn starts, ends (with Claude's last reply) or waits for you, and which model each session runs.",
+  console: "Claude can update the Tasks page without asking each time.",
   mail: "Claude can search, read and draft mail without asking each time. Sending still asks.",
   sessions:
     "Claude can list your sessions and repos and check on a session without asking. Starting or messaging a session still asks.",

@@ -6,7 +6,7 @@ CalendarErrors propagate to main(), which prints them as one line.
 
 import argparse
 import json
-from datetime import datetime
+from datetime import datetime, time
 
 from calendar_tool.agenda import (
     AgendaEvent,
@@ -74,9 +74,10 @@ def add(args: argparse.Namespace) -> int:
 
 
 def agenda(args: argparse.Namespace) -> int:
-    """`calendar agenda [--days N] [--json]`: print the upcoming events with their ids."""
+    """`calendar agenda [--from DAY] [--days N] [--json]`: print the events with their ids."""
     now = datetime.now().astimezone()
-    events, skipped = fetch_agenda(build_client(), now, args.days)
+    start = datetime.combine(args.from_day, time.min).astimezone() if args.from_day else now
+    events, skipped = fetch_agenda(build_client(), start, args.days)
     if args.json:
         payload = agenda_payload(events, now, skipped, is_detailed=True)
         print(json.dumps(payload, indent=1, ensure_ascii=False))
@@ -84,7 +85,12 @@ def agenda(args: argparse.Namespace) -> int:
     if skipped:
         print(f"Couldn't read: {', '.join(skipped)}.")
     if not events:
-        print(f"Nothing in the next {args.days} days.")
+        when = (
+            f"the {args.days} days from {args.from_day}"
+            if args.from_day
+            else f"the next {args.days} days"
+        )
+        print(f"Nothing in {when}.")
     for event in events:
         print(agenda_line(event))
     return EXIT_OK

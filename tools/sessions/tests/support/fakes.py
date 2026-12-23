@@ -1,12 +1,19 @@
-"""Shared fakes for the sessions tests: a scripted SDK client, a gated approver, a recording hub.
+"""Shared fakes for the sessions tests: a scripted SDK client, a fake agent adapter,
+a gated approver and a recording hub.
 
 Nothing here starts a CLI or reaches the network. FakeClient implements the
-sdk.SessionClient protocol and emits real claude_agent_sdk message objects,
-so the real translator and can_use_tool wrapper run in the tests.
+agents.claude.SessionClient protocol and emits real claude_agent_sdk message
+objects, so the Claude adapter's real translator and can_use_tool wrapper run
+in the tests. FakeAdapter is an agent with no SDK at all: it emits
+agent-neutral events directly, to show the daemon needs nothing Claude-specific;
+its `reply` decides which events answer each prompt (streamed deltas, a failed turn).
 """
 
 import asyncio
+import json
+import uuid
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 from claude_agent_sdk import (
@@ -19,12 +26,39 @@ from claude_agent_sdk import (
 )
 from signal_hub_notify import HubNote
 
+from claude_sessions.agents import (
+    REQUIRED_CAPABILITIES,
+    AgentEvent,
+    AssistantText,
+    CallLogger,
+    Capability,
+    Compacted,
+    LaunchSpec,
+    QuestionAsker,
+    SessionIdentified,
+    ToolCallDecider,
+    TurnEnded,
+    session_commands,
+)
 from claude_sessions.approvals import ApprovalRequest
 
 _END = object()
+# What a FakeAgentSession's compact reports.
+COMPACT_PRE_TOKENS = 1000
+COMPACT_POST_TOKENS = 100
+
+RECORDINGS = Path(__file__).parent / "recordings"
+# s01's get_server_info() recording: what a FakeClient reports as its initialize response.
+SERVER_INFO = json.loads((RECORDINGS / "server_info.json").read_text(encoding="utf-8"))
+# A model FakeClient.set_model refuses, as the CLI refuses one it doesn't know.
+UNKNOWN_MODEL = "not-a-real-model"
+# The session commands a FakeAgentSession can do: it never reports context use, so no /context.
+FAKE_SESSION_COMMANDS = frozenset({"clear", "compact", "model", "stop", "cost", "help"})
 
 # What a FakeClient does with each prompt: script(client, prompt).
 Script = Callable[["FakeClient", str], Awaitable[None]]
+# What a FakeAgentSession emits for each prompt: reply(prompt, session_id).
+Reply = Callable[[str, str], list[AgentEvent]]
 
 
 def assistant_text(text: str, parent_tool_use_id: str | None = None) -> AssistantMessage:
@@ -63,6 +97,8 @@ class FakeClient:
     def __init__(self, options: ClaudeAgentOptions, script: Script) -> None:
         self.options = options
         self.queries: list[str] = []
+        # Every model set_model accepted, in order.
+        self.models: list[str | None] = []
         self.is_connected = False
         self.is_disconnected = False
         self._script = script
@@ -83,7 +119,20 @@ class FakeClient:
             yield message
 
     async def interrupt(self) -> None:
-        """Not used by the daemon; present to satisfy the protocol."""
+        """Not used by the daemon yet; present to satisfy the protocol."""
+
+    async def set_permission_mode(self, mode: str) -> None:
+        """Not used by the daemon yet; present to satisfy the protocol."""
+
+    async def set_model(self, model: str | None = None) -> None:
+        """Accept the model, or refuse UNKNOWN_MODEL with the CLI's error (s01 item 6)."""
+        if model == UNKNOWN_MODEL:
+            raise Exception(f"Model '{model}' not found")
+        self.models.append(model)
+
+    async def get_server_info(self) -> dict[str, Any] | None:
+        """s01's recorded initialize response once connected, else None (as the SDK)."""
+        return SERVER_INFO if self.is_connected else None
 
     async def disconnect(self) -> None:
         self.is_disconnected = True
@@ -114,6 +163,125 @@ class FakeClientFactory:
         client = FakeClient(options, self.script)
         self.clients.append(client)
         return client
+
+
+def fake_reply(prompt: str, session_id: str) -> list[AgentEvent]:
+    """Default reply: "fake: <prompt>" and a successful turn end."""
+    reply = f"fake: {prompt}"
+    return [AssistantText(reply), TurnEnded(session_id, reply, False, None, 0.5)]
+
+
+class FakeAgentSession:
+    """An AgentSession that answers each prompt with reply's events (fake_reply by default)."""
+
+    def __init__(self, spec: LaunchSpec, reply: Reply = fake_reply) -> None:
+        self.spec = spec
+        # Clear it to keep start() waiting; send() before start() is done fails, as Claude's does.
+        self.may_start = asyncio.Event()
+        self.may_start.set()
+        self.is_started = False
+        self.start_error: Exception | None = None
+        # Clear it to keep send() from finishing.
+        self.may_send = asyncio.Event()
+        self.may_send.set()
+        self.send_error: Exception | None = None
+        self.reply = reply
+        # The conversation's id; a clear starts a new one, as Claude's does.
+        self.session_id = spec.session_id or spec.resume
+        self.prompts: list[str] = []
+        # "compact" and "clear", in the order they were asked for.
+        self.controls: list[str] = []
+        self.interrupts = 0
+        self.interrupt_error: Exception | None = None
+        self.is_closed = False
+        self._events: asyncio.Queue[Any] = asyncio.Queue()
+
+    async def start(self) -> None:
+        await self.may_start.wait()
+        if self.start_error is not None:
+            raise self.start_error
+        self.is_started = True
+        self._events.put_nowait(SessionIdentified(self.session_id))
+
+    async def send(self, prompt: str) -> None:
+        if not self.is_started:
+            raise RuntimeError("Not connected. Call connect() first.")
+        await self.may_send.wait()
+        if self.send_error is not None:
+            raise self.send_error
+        self.prompts.append(prompt)
+        for event in self.reply(prompt, self.session_id):
+            self._events.put_nowait(event)
+
+    async def events(self):
+        while (event := await self._events.get()) is not _END:
+            yield event
+
+    async def interrupt(self) -> None:
+        """End the turn as Claude's does (a failed TurnEnded), or raise interrupt_error."""
+        self.interrupts += 1
+        if self.interrupt_error is not None:
+            raise self.interrupt_error
+        self._events.put_nowait(TurnEnded(self.session_id, "", True, "interrupted", None))
+
+    async def compact(self) -> None:
+        """Compact as Claude's /compact does: a manual boundary, then an empty turn end."""
+        self.controls.append("compact")
+        self._events.put_nowait(Compacted("manual", COMPACT_PRE_TOKENS, COMPACT_POST_TOKENS))
+        self._events.put_nowait(TurnEnded(self.session_id, "", False, None, None))
+
+    async def clear(self) -> None:
+        """Clear as Claude's /clear does: a new session id, then an empty turn end."""
+        self.controls.append("clear")
+        self.session_id = str(uuid.uuid4())
+        self._events.put_nowait(SessionIdentified(self.session_id))
+        self._events.put_nowait(TurnEnded(self.session_id, "", False, None, None))
+
+    async def set_permission_mode(self, mode: str) -> None:
+        """Unused; the protocol needs it."""
+
+    async def set_model(self, model: str) -> None:
+        """Accept any model."""
+
+    async def commands(self):
+        """Every session command, /context unsupported (see FAKE_SESSION_COMMANDS)."""
+        return session_commands(FakeAdapter.name, FAKE_SESSION_COMMANDS)
+
+    def die(self) -> None:
+        """End the event stream as a crashed CLI does, without the daemon closing it."""
+        self._events.put_nowait(_END)
+
+    async def close(self) -> None:
+        self.is_closed = True
+        self._events.put_nowait(_END)
+
+
+class FakeAdapter:
+    """An AgentAdapter with no SDK behind it; remembers the sessions it opened.
+
+    Tests may swap `reply`; sessions opened afterwards use it.
+    """
+
+    name = "fake"
+
+    def __init__(self, capabilities: frozenset[Capability] = REQUIRED_CAPABILITIES) -> None:
+        self.capabilities = capabilities
+        self.reply: Reply = fake_reply
+        # Called with every session opened from then on, before the daemon starts it.
+        self.on_open: Callable[[FakeAgentSession], None] = lambda session: None
+        self.sessions: list[FakeAgentSession] = []
+
+    def open(
+        self,
+        spec: LaunchSpec,
+        decide: ToolCallDecider,
+        ask: QuestionAsker,
+        log_call: CallLogger | None = None,
+    ) -> FakeAgentSession:
+        session = FakeAgentSession(spec, self.reply)
+        self.sessions.append(session)
+        self.on_open(session)
+        return session
 
 
 class FakeApprover:

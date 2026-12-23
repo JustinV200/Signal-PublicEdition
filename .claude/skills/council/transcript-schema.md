@@ -27,7 +27,7 @@ The council session writes `life/councils/<YYYY-MM-DD>-<slug>/transcript.json` i
 ## Fields
 
 - `version`: always `1`.
-- `question`: the user's question, as asked.
+- `question`: the owner's question, as asked.
 - `created`: when the council started, ISO-8601 with offset.
 - `president`: fixed, `{"name": "President Fable", "model": "fable"}`.
 - `members[]`: the congress the President picked, 3, 5 or 7 entries (always odd).
@@ -37,7 +37,7 @@ The council session writes `life/councils/<YYYY-MM-DD>-<slug>/transcript.json` i
   - `seat_role`: one line, what this seat is here to catch.
 - `sessions[]`: one per congress session, at most 3 (a veto starts the next).
   - `n`: session number from 1.
-  - `remarks[]`: the user's words from the gallery, in arrival order. The user doesn't vote. Always present: starts as `[]` when the session starts, even if they never speak.
+  - `remarks[]`: the owner's words from the gallery, in arrival order. The owner doesn't vote. Always present: starts as `[]` when the session starts, even if they never speak.
     - `before`: the phase the remark came before: `"openings"`, `"rebuttals"`, `"votes"` or `"president"`.
     - `text`: what they said.
   - `openings[]`: opening positions; in session 2+ these are the revised positions after the veto.

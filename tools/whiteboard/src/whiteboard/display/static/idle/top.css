@@ -40,6 +40,8 @@
   white-space: nowrap;
 }
 
+.idle-board .weather .temp .unit { font-size: 24px; }
+
 .idle-board .weather .words { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 176px; }
 .idle-board .weather .words.wide { max-width: 260px; }
 .idle-board .weather .condition { font-size: 24px; }

@@ -1,4 +1,4 @@
-"""Native masked passphrase dialog (tkinter), used by the passphrase unlock fallback.
+"""Asking for a passphrase: the native masked dialog (tkinter) and the `ask` both unlockers use.
 
 A GUI dialog rather than a terminal prompt, because fills happen inside the
 browser tool's process, which has no terminal the owner can type into. The
@@ -6,10 +6,16 @@ dialog is topmost, masks input, and cancels itself after a timeout so a fill
 never hangs forever.
 """
 
+import asyncio
 import gc
+import inspect
 import tkinter as tk
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from vault.unlock.base import UnlockError
+
+MIN_PASSPHRASE_LENGTH = 12
 DIALOG_TITLE = "Signal vault"
 MASK_CHARACTER = "\u2022"
 DEFAULT_TIMEOUT_S = 120
@@ -56,6 +62,7 @@ class _PassphraseDialog:
         self._error.pack()
         self._add_buttons()
         self._root.bind("<Return>", lambda _event: self._submit())
+        self._root.bind("<KP_Enter>", lambda _event: self._submit())  # keypad Enter on Linux
         self._root.bind("<Escape>", lambda _event: self._cancel())
         self._root.after(request.timeout_s * 1000, self._cancel)
 
@@ -122,3 +129,23 @@ def ask_passphrase(request: PassphraseRequest) -> bytearray | None:
         if the owner cancelled or the dialog timed out.
     """
     return _PassphraseDialog(request).run()
+
+
+# A prompt takes a request and returns the passphrase bytes, or None if cancelled.
+# It may be a plain blocking function (the Tk dialog) or async (the Linux child process).
+PassphrasePrompt = Callable[[PassphraseRequest], bytearray | None | Awaitable[bytearray | None]]
+
+
+async def ask(prompt: PassphrasePrompt, request: PassphraseRequest) -> bytearray:
+    """Run `prompt` without blocking the event loop and return the passphrase (caller wipes it).
+
+    Raises:
+        UnlockError: The prompt was cancelled or timed out, or couldn't be shown.
+    """
+    if inspect.iscoroutinefunction(prompt):
+        passphrase = await prompt(request)
+    else:
+        passphrase = await asyncio.to_thread(prompt, request)
+    if passphrase is None:
+        raise UnlockError("the passphrase prompt was cancelled or timed out")
+    return passphrase

@@ -5,6 +5,7 @@ from claude_agent_sdk import HookMatcher
 from support.security_hooks import hook_input, is_deny
 
 from analysis_chamber.security import build_hooks
+from analysis_chamber.security.common import MAX_COMMAND_CHARS
 from analysis_chamber.security.rules.fetch_rules import HEAD_DEADLINE_S
 
 
@@ -25,8 +26,9 @@ async def _decide(hooks: dict, tool: str, **tool_input: object) -> bool:
 async def test_write_hook_only_for_runs_not_marked_non_personal(
     make_ctx, personal, repo_write_denied
 ) -> None:
-    hooks = build_hooks(make_ctx(personal), "lead", content_type_checker=lambda url: None)
-    repo_write = {"file_path": r"C:\work\Signal\life\a.md", "content": "x"}
+    ctx = make_ctx(personal)
+    hooks = build_hooks(ctx, "lead", content_type_checker=lambda url: None)
+    repo_write = {"file_path": str(ctx.config.repo_root / "life" / "a.md"), "content": "x"}
     assert await _decide(hooks, "Write", **repo_write) is repo_write_denied
     assert await _decide(hooks, "mcp__mail__mail_send_draft")
     assert await _decide(hooks, "PowerShell", command="iwr https://example.org/blog")
@@ -53,6 +55,14 @@ async def test_hooks_fail_closed(make_ctx) -> None:
     edit = {"file_path": str(unreadable), "old_string": "a", "new_string": "b"}
     assert await _decide(hooks, "Edit", **edit)
     assert all(m.timeout and m.timeout > HEAD_DEADLINE_S for m in hooks["PreToolUse"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("extra_chars", "denied"), [(0, False), (1, True)])
+async def test_shell_commands_over_the_limit_denied_unread(make_ctx, extra_chars, denied) -> None:
+    hooks = build_hooks(make_ctx(False), "lead")
+    command = "echo " + "x" * (MAX_COMMAND_CHARS - len("echo ") + extra_chars)
+    assert await _decide(hooks, "Bash", command=command) is denied
 
 
 @pytest.mark.asyncio

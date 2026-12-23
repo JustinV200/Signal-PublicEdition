@@ -1,0 +1,48 @@
+/* The result strip: one fixed row on the phone's Voice tab.
+   It is always there, empty when idle, with a fixed height, so a result arriving
+   never moves the view; its words stay on one line. */
+.strip {
+  border-top: 1px solid var(--rule);
+  background: var(--bg);
+}
+
+.stripRow {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  height: calc(var(--control-height) + 2 * var(--sp-2));
+  color: var(--fg-2);
+}
+
+/* The small size goes here, not on the row: the frame's width is in ch, so a
+   smaller font on the row would move its left edge off everyone else's. */
+.stripWords {
+  font-size: var(--font-small);
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Narrow windows leave little room beside Retry and Dismiss, so the row keeps two
+   text rows there (still fixed, so nothing moves) and the words wrap onto both. */
+@media (max-width: 720px) {
+  .stripRow {
+    height: calc(2 * var(--row) + 2 * var(--sp-2));
+  }
+
+  .stripWords {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The word says it; the colour and weight only repeat it. */
+.stripFailed {
+  font-weight: 600;
+  color: var(--error);
+}

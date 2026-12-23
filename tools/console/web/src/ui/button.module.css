@@ -1,25 +1,30 @@
 /* The console button: a bordered box in the small type that reads as
    clickable at a glance. Hover fills it, press darkens it, focus draws the
-   accent ring; the primary one has an accent outline, a resting fill and a
-   600 label, so it differs by fill and weight, not by hue alone. Disabled goes
+   accent ring; the primary one is solid accent with an --accent-ink 600
+   label, so it differs by fill and weight, not by hue alone. Disabled goes
    faint with a dashed border, its reason beside it in --fg-2 (a reason can be
-   a consequence, so never faint). */
+   a consequence, so never faint), centred on the button's height when a row
+   stretches it. A theme with hard shadows (--shadow-control) raises the
+   enabled button on one, and a press sinks it flat onto the page. */
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 1ch;
   height: var(--control-height);
-  padding: 0 1.2ch;
+  padding: 0 var(--sp-6);
   font-size: var(--font-small);
   color: var(--fg);
   background: var(--bg-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
   white-space: nowrap;
   cursor: pointer;
+  box-shadow: var(--shadow-control-hard);
   transition:
-    background-color 80ms linear,
-    border-color 80ms linear;
+    background-color var(--duration) var(--ease-out),
+    border-color var(--duration) var(--ease-out),
+    box-shadow var(--duration) var(--ease-out),
+    transform var(--duration) var(--ease-out);
 }
 
 .btn:hover {
@@ -33,20 +38,30 @@
   border-color: var(--fg);
 }
 
-/* The label stays --fg: --accent on the light theme's fill is under 4.5:1. */
+/* Pressed: the raised button moves onto its shadow (0 when the theme has none). */
+.btn:enabled:not([aria-disabled="true"]):active {
+  box-shadow: none;
+  transform: translate(var(--shadow-control), var(--shadow-control));
+}
+
 .primary {
   font-weight: 600;
+  color: var(--accent-ink);
   border-color: var(--accent);
-  background: var(--accent-fill);
+  background: var(--accent);
 }
 
-.primary:hover {
+/* Hover and press darken the fill toward the ink; the label stays --accent-ink. */
+.primary:hover,
+.primary:active {
+  color: var(--accent-ink);
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) var(--primary-hover-mix), var(--bg-2));
-  box-shadow: var(--glow-md);
+  background: color-mix(in srgb, var(--fg) var(--primary-hover-mix), var(--accent));
+  box-shadow: var(--shadow-control-hard), var(--glow-md);
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   color: var(--fg-3);
   background: none;
   border-color: var(--rule);
@@ -76,13 +91,19 @@
   color: var(--fg-3);
 }
 
-/* --fg-3 is under 4.5:1 on the primary fill, so its hint is --fg-2. */
-.btn:hover .hint,
-.primary .hint {
+/* --fg-3 is under 4.5:1 on a hovered fill; on the solid primary the hint
+   takes the label's ink (a disabled primary has no fill, so it keeps --fg-3). */
+.btn:hover .hint {
   color: var(--fg-2);
 }
 
+.primary:enabled:not([aria-disabled="true"]) .hint {
+  color: var(--accent-ink);
+}
+
 .reason {
+  display: inline-flex;
+  align-items: center;
   color: var(--fg-2);
   font-size: var(--font-small);
 }

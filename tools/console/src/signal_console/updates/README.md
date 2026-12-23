@@ -1,6 +1,6 @@
 # updates
 
-The public edition's update button (spec: `refdocs/specs/public-update-button/spec.md`). Off unless the repo root has a `.signal-edition` file reading `public`, which only the public checkout commits; this private repo has none, so every route is a 404 and the timer never runs.
+The public edition's update button. Off unless the repo root has a `.signal-edition` file reading `public`. Without it every route is a 404 and the timer never runs.
 
 - `edition.py`: `is_public_edition(repo_root)`, the gate.
 - `gitops.py`: `Git(repo_root)`, a thin git runner (60 s timeout, no credential prompts, `GitError` on failure), plus `identity_flags()`: `-c user.name=... -c user.email=...` only when no identity is configured, so the update's own commits work without ever writing git config.

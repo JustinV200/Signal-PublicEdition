@@ -7,6 +7,7 @@ os.replace, so a reader only ever sees a whole file.
 import json
 import logging
 import os
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -74,7 +75,8 @@ def write_text_atomic(path: Path, text: str) -> None:
     Raises:
         StateFileError: The file couldn't be written.
     """
-    temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    # The thread too: two threads saving one file must not share a temp file.
+    temp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         temp.write_text(text, encoding="utf-8")

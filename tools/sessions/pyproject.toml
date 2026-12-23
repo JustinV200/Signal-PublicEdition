@@ -6,15 +6,21 @@ authors = [
     { email = "owner@example.com" }
 ]
 requires-python = "==3.12.*"
-license = "PolyForm-Noncommercial-1.0.0"
 dependencies = [
-    # Same pins as tools/audiohub: one SDK/CLI version and one MCP version across the repo.
-    "claude-agent-sdk==0.2.168",
+    # Ahead of the other tools (still 0.2.168): the opus/sonnet aliases need CLI 2.1.354 for the 5.6 models. The MCP pin still matches.
+    "claude-agent-sdk==0.2.201",
     "mcp==2.3.0",
+    # Process start times, to tell a live Claude Code session from a stale registry file
+    # (adopt, daemon/adopt/). Same pin as tools/console and tools/audiohub.
+    "psutil==7.2.2",
     # The shared owner Allow/Deny dialog (packages/confirm, stdlib only).
     "signal-confirm",
     # The shared voice-hub notification client (packages/hubnotify, stdlib only).
     "signal-hub-notify",
+    # The Claude model aliases the console offers (packages/modelchoice, stdlib only).
+    "signal-modelchoice",
+    # The data frame for model-bound text: room request text (packages/untrusted, stdlib only).
+    "signal-untrusted",
 ]
 
 [project.scripts]
@@ -30,6 +36,8 @@ module-name = "claude_sessions"
 [tool.uv.sources]
 signal-confirm = { path = "../../packages/confirm", editable = true }
 signal-hub-notify = { path = "../../packages/hubnotify", editable = true }
+signal-modelchoice = { path = "../../packages/modelchoice", editable = true }
+signal-untrusted = { path = "../../packages/untrusted", editable = true }
 
 [dependency-groups]
 dev = [

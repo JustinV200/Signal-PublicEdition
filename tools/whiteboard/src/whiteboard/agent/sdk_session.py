@@ -29,6 +29,7 @@ from claude_agent_sdk import (
 )
 from claude_agent_sdk.types import SystemPromptPreset
 
+from whiteboard.agent.models import run_model
 from whiteboard.agent.permissions import PermissionRouter
 from whiteboard.agent.prompt import BOARD_SYSTEM_APPEND
 
@@ -68,12 +69,14 @@ class SdkTurnSession:
         """Prepare the session. Nothing starts until connect().
 
         Args:
-            model: Model alias or id; empty means the CLI default.
+            model: Model alias or id, capped at the model ceiling; empty means the CLI default.
             repo_root: Working directory for Claude Code.
             router: Decides the tool calls the CLI asks about.
             client_factory: Builds the SDK client; tests pass a fake.
         """
-        self._options = build_options(model, repo_root, router)
+        self._model = model
+        self._repo_root = repo_root
+        self._router = router
         self._client_factory = client_factory
         self._client: ClaudeSDKClient | None = None
 
@@ -83,10 +86,12 @@ class SdkTurnSession:
         Raises:
             claude_agent_sdk.ClaudeSDKError: The CLI couldn't start (e.g. no login).
         """
-        client = self._client_factory(self._options)
+        # Rebuilt per connect, so a lowered model ceiling applies to the next board change.
+        options = build_options(self._model, self._repo_root, self._router)
+        client = self._client_factory(options)
         await client.connect()
         self._client = client
-        logger.info("Board agent session connected (model=%s)", self._options.model or "default")
+        logger.info("Board agent session connected (model=%s)", options.model or "default")
 
     async def disconnect(self) -> None:
         """Stop the CLI. Safe to call when not connected."""
@@ -146,9 +151,11 @@ def build_options(model: str, repo_root: Path, router: PermissionRouter) -> Clau
     hook = HookMatcher(matcher=None, hooks=[make_pre_tool_use_hook(router)], timeout=HOOK_TIMEOUT_S)
     return ClaudeAgentOptions(
         cwd=str(repo_root),
-        model=model or None,
+        model=run_model(model, "board agent"),
         system_prompt=system_prompt,
         setting_sources=SETTING_SOURCES,
+        # Board text can be copied from mail: an `@path` in it must not attach a file.
+        verbatim_prompts=True,
         permission_mode=PERMISSION_MODE,
         can_use_tool=can_use_tool,
         hooks={"PreToolUse": [hook]},

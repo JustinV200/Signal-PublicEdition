@@ -8,15 +8,15 @@ from audiohub.config import AudioSettings, WakeSettings
 from audiohub.loop.conversation import Ask, Cancel, ConversationState, Echo, Ignore
 
 WAKE = WakeSettings(phrases=("hey claude", "claude"), require_wake=True, follow_up_s=8.0)
-GLASSES = AudioSettings(barge_in=True, echo_tail_s=2.0, reply_after_s=1.3)
-HALF_DUPLEX = dataclasses.replace(GLASSES, barge_in=False)
-LAG_S = GLASSES.echo_tail_s
+BARGE_IN_AUDIO = AudioSettings(barge_in=True, echo_tail_s=2.0, reply_after_s=1.3)
+HALF_DUPLEX = dataclasses.replace(BARGE_IN_AUDIO, barge_in=False)
+LAG_S = BARGE_IN_AUDIO.echo_tail_s
 AUDIO_END = 20.0
 # The old wording, which says "yes" itself: the hard case for the echo checks.
 LOGS_QUESTION = "Should I go ahead and delete the old logs?"
 
 
-def _played_out(*sentences: str, audio=GLASSES, wake=WAKE) -> ConversationState:
+def _played_out(*sentences: str, audio=BARGE_IN_AUDIO, wake=WAKE) -> ConversationState:
     """A state that played these sentences, one a second from 10.0, until AUDIO_END."""
     state = ConversationState(
         wake,
@@ -82,11 +82,16 @@ def test_a_stop_or_wake_request_in_the_tail_is_followed_unless_it_is_claudes_own
     [
         # Regression: replies made mostly of Claude's words were dropped as
         # echo after the tail, though its voice no longer reaches the live mic.
-        ("Should I do that one?", "yeah do that one", GLASSES, Ask("yeah do that one")),
+        ("Should I do that one?", "yeah do that one", BARGE_IN_AUDIO, Ask("yeah do that one")),
         # Regression: one word added to Claude's ending was still dropped.
-        (LOGS_QUESTION, "Please delete the old logs.", GLASSES, Ask("Please delete the old logs.")),
+        (
+            LOGS_QUESTION,
+            "Please delete the old logs.",
+            BARGE_IN_AUDIO,
+            Ask("Please delete the old logs."),
+        ),
         # Claude's exact last words are still dropped; half-duplex keeps the old check.
-        (LOGS_QUESTION, "delete the old logs", GLASSES, Echo()),
+        (LOGS_QUESTION, "delete the old logs", BARGE_IN_AUDIO, Echo()),
         ("Should I do that one?", "yeah do that one", HALF_DUPLEX, Echo()),
     ],
 )
@@ -106,7 +111,7 @@ def test_the_follow_up_window_lasts_past_the_tail_and_a_tail_request_shuts_it():
     assert state.route("pass the salt", heard_at=AUDIO_END + 3.0) == Ignore()
 
 
-@pytest.mark.parametrize("audio", [GLASSES, HALF_DUPLEX])
+@pytest.mark.parametrize("audio", [BARGE_IN_AUDIO, HALF_DUPLEX])
 @pytest.mark.parametrize(
     ("is_thinking", "next_batch_s", "said_s", "route", "closed_after"),
     [

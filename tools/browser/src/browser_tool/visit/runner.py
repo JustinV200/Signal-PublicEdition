@@ -7,14 +7,15 @@ There's no code path to click, type_text, press_key, select_option or screenshot
 
 Per target: navigate, wait for the network to settle (capped at settle_s), then
 - on a [visit] signin_hosts host, or after a failed navigation whose last
-  main-frame hop went there or to CAS: google_signin_needed, for this target and
+  main-frame hop went there or to [visit] sso_host: google_signin_needed, for this target and
   every later one;
 - on the login host: the run's one fill when login.is_fill_allowed says so, then
   navigate again. A refused fill gives this target login_needed; a failed fill or
   wait gives it and every later target login_needed;
 - otherwise: snapshot, and the target is ok.
 A launch that can meet a Google sign-in (signin_hosts set) first clears every
-school cookie (sso.py, from [visit] school_domain). The session never relaunches (allow_relaunch=False), so
+school cookie (sso.py, from [visit] school_domain). The session never relaunches
+(allow_relaunch=False), so
 after the window closes every remaining target gets error.
 """
 
@@ -82,17 +83,15 @@ class _Visitor:
         self._hops = MainFrameHops()
         self._signin_hosts = {host.lower() for host in visit.signin_hosts}
         self._login_host = visit.login_host.lower()
-        self._sso_host = sso.sso_host_pattern(visit.sso_host)
         self._has_filled = False
         # Set once a target ends the launch's useful work: later targets get it too.
         self._stop_status: str | None = None
 
     async def prepare(self) -> None:
-        """Clear the school cookies on a sign-in launch, and start recording hops."""
-        if self._signin_hosts and self._visit.school_domain:
-            await self._ctx.session.clear_cookies(
-                sso.school_cookie_domain(self._visit.school_domain)
-            )
+        """Clear school cookies on a sign-in launch, and start recording hops."""
+        if self._signin_hosts:
+            pattern = sso.school_cookie_domain(self._visit.school_domain)
+            await self._ctx.session.clear_cookies(pattern)
         self._hops.attach(await self._ctx.session.current_page())
 
     async def visit(self, target: Target) -> PageResult:
@@ -149,10 +148,12 @@ class _Visitor:
 
     def _failure_status(self) -> str:
         """A failed action's status: google_signin_needed if a sign-in launch's last hop
-        went to a sign-in host or CAS, else error."""
+        went to a sign-in host or the SSO host, else error."""
         last_hop = self._hops.last_host
-        is_signin_hop = last_hop in self._signin_hosts or bool(self._sso_host.search(last_hop))
-        if self._signin_hosts and last_hop and is_signin_hop:
+        if not self._signin_hosts or not last_hop:
+            return PAGE_ERROR
+        sso_host = sso.sso_host_pattern(self._visit.sso_host)
+        if last_hop in self._signin_hosts or sso_host.search(last_hop):
             return self._stop(PAGE_GOOGLE_SIGNIN_NEEDED)
         return PAGE_ERROR
 

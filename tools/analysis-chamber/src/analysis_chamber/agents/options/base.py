@@ -9,6 +9,8 @@
   user hooks (the brief prompt hook, notifications), no plugins and no
   permission rules. The playbook is pointed at in the system prompt instead,
   with its folder in add_dirs.
+- verbatim_prompts=True: prompts quote page and mail text, and the CLI must not
+  expand `@path` and the like in it.
 - strict_mcp_config=True with explicit servers: without it the claude.ai
   connectors (Gmail send, Calendar delete) load even with no settings (spike notes,
   not published). ENABLE_CLAUDEAI_MCP_SERVERS=false is a second layer.
@@ -24,6 +26,7 @@ from claude_agent_sdk.types import SystemPromptPreset
 from analysis_chamber import kit, security
 from analysis_chamber.agents.context import RunContext
 from analysis_chamber.agents.nested import SESSION_ENV
+from analysis_chamber.agents.options.capping import run_model
 
 
 def role_options(
@@ -46,11 +49,13 @@ def role_options(
         ValueError: An unknown role (from security.disallowed_tools).
     """
     defaults: dict[str, Any] = {
-        "model": getattr(ctx.config, f"{role}_model"),
+        "model": run_model(getattr(ctx.config, f"{role}_model")),
         "cwd": str(ctx.run_dir),
         "permission_mode": "bypassPermissions",
         "disallowed_tools": security.disallowed_tools(role),
         "setting_sources": [],
+        # Prompts quote outside text: the CLI must not expand `@path` and the like in them.
+        "verbatim_prompts": True,
         "strict_mcp_config": True,
         "mcp_servers": {},
         "system_prompt": system_prompt,

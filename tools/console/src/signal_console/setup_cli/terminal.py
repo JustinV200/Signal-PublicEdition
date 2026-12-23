@@ -9,6 +9,7 @@ so it never passes through the page or this server.
 """
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -19,6 +20,13 @@ from signal_console.setup_cli.requests import SetupRequestError, check_registry_
 CREATE_NEW_CONSOLE = 0x00000010
 SETUP_SCRIPT = "setup.ps1"
 STEP_COMMAND = "step"
+# Linux terminal emulators and the flag that makes each run the rest of its command line.
+POSIX_TERMINALS = (
+    ("gnome-terminal", "--"),
+    ("konsole", "-e"),
+    ("x-terminal-emulator", "-e"),
+    ("xterm", "-e"),
+)
 
 
 def terminal_command(repo_root: Path, tool_id: str, step_id: str) -> list[str]:
@@ -40,22 +48,35 @@ def terminal_command(repo_root: Path, tool_id: str, step_id: str) -> list[str]:
 
 
 def open_terminal(repo_root: Path, tool_id: str, step_id: str) -> None:
-    """Start a visible terminal window on one setup step.
+    """Start a visible terminal window on one setup step (PowerShell, or a Linux terminal emulator).
 
     Raises:
-        SetupRequestError: A bad tool or step id, or not on Windows (the window is
-            Windows-only).
-        OSError: PowerShell couldn't be started.
+        SetupRequestError: A bad tool or step id, or no terminal emulator on Linux.
+        OSError: The terminal couldn't be started.
     """
     command = terminal_command(repo_root, tool_id, step_id)
     if sys.platform != "win32":
-        raise SetupRequestError(
-            f"run ./setup.sh {STEP_COMMAND} {tool_id} {step_id} in your terminal"
-        )
+        command = _posix_terminal_command(repo_root, tool_id, step_id)
     subprocess.Popen(
         command,
         cwd=repo_root,
         env=clean_env(os.environ),
-        creationflags=CREATE_NEW_CONSOLE,
+        # Nonzero creationflags raise ValueError on POSIX.
+        creationflags=CREATE_NEW_CONSOLE if sys.platform == "win32" else 0,
         close_fds=True,
     )
+
+
+def _posix_terminal_command(repo_root: Path, tool_id: str, step_id: str) -> list[str]:
+    """A terminal emulator running `./setup.sh step <tool> <step>`, then a shell so it stays open.
+
+    The ids were already checked by terminal_command, so they're safe inside the sh string.
+    Raises:
+        SetupRequestError: No known terminal emulator is installed.
+    """
+    manual = f"run ./setup.sh {STEP_COMMAND} {tool_id} {step_id} in your terminal"
+    for name, run_flag in POSIX_TERMINALS:
+        if shutil.which(name):
+            script = f'./setup.sh {STEP_COMMAND} {tool_id} {step_id}; exec "${{SHELL:-sh}}"'
+            return [name, run_flag, "sh", "-c", script]
+    raise SetupRequestError(f"no terminal emulator found; {manual}")

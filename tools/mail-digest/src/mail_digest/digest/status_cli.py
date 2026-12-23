@@ -1,4 +1,4 @@
-"""`mail-digest status`: the setup tool's health check, from the state file alone.
+"""`mail-digest status`: the tool's own run status, from the state file alone.
 
 Reads .state/state.json (never writes it, never takes the run lock, never starts a
 run) and prints one JSON line {words, fix, command} (tools/setup/README.md, "Verify

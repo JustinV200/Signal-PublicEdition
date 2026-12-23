@@ -19,7 +19,10 @@ from typing import Any
 import pytest
 
 from signal_setup import platforms, verify, wiring
+from signal_setup.sync import command as sync_command
+from signal_setup.sync import shim
 from signal_setup.wiring import ledger
+from signal_setup.wiring import skills as tool_skills
 
 REPO = Path(__file__).resolve().parents[3]
 # Only the public edition ships it; there a missing file or marker is real drift, so let
@@ -52,6 +55,43 @@ def repo_file() -> Callable[[str], Path]:
     return find
 
 
+@pytest.fixture(autouse=True)
+def user_skills(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The user's skills folder, moved into tmp_path for every test so none can write ~/.claude."""
+    folder = tmp_path / "home" / ".claude" / "skills"
+    monkeypatch.setattr(tool_skills, "USER_SKILLS", folder)
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def shim_syncs(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """uv stood in for every `setup sync`, so wiring a server never really syncs the MCP
+    shim. `calls` holds each uv command; set `code` to make the sync fail, or `installs`
+    to the words that must be in the command for the program to appear."""
+    fake = SimpleNamespace(calls=[], code=0, installs="sync")
+
+    def run_uv(root: Path, argv: list[str]) -> tuple[int, str]:
+        fake.calls.append(argv)
+        if fake.code == 0 and fake.installs in argv:
+            program = "Scripts/mcpshim.exe" if platforms.current() == "windows" else "bin/mcpshim"
+            path = root / shim.SHIM_PROJECT / ".venv" / program
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("x")
+        return fake.code, ""
+
+    monkeypatch.setattr(sync_command, "run_uv", run_uv)
+    return fake
+
+
+def write_tool_skill(root: Path, text: str = "---\nname: whiteboard-design\n---\nv1\n") -> Path:
+    """The whiteboard's skill source under `root`: a SKILL.md and one nested file."""
+    folder = root / "tools" / "whiteboard" / "skills" / "whiteboard-design"
+    (folder / "ref").mkdir(parents=True)
+    (folder / "SKILL.md").write_text(text, "utf-8")
+    (folder / "ref" / "notes.md").write_text("n", "utf-8")
+    return folder
+
+
 @pytest.fixture
 def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     """A fake machine, for tests that drive setup's real write paths on tmp_path.
@@ -66,7 +106,7 @@ def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     monkeypatch.setattr(platforms, "current", lambda: platforms.WINDOWS)
     monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
     monkeypatch.setattr(
-        subprocess, "run", lambda argv, cwd: SimpleNamespace(returncode=state.returncode)
+        subprocess, "run", lambda argv, cwd, **_: SimpleNamespace(returncode=state.returncode)
     )
     monkeypatch.setattr(
         verify, "check", lambda *_: verify.CheckResult(state.checks_pass, "installed")
@@ -79,10 +119,9 @@ def _mine(*args: str) -> dict[str, Any]:
     return {"type": "command", "command": "mine", "args": list(args)}
 
 
-TURN_HOOK = _mine("-m", "signal_console.hooks.turn")
+SESSION_HOOK = _mine("-m", "signal_console.hooks.session")
 USAGE_HOOK = _mine("-I", "-m", "usage.hook")
-# Evidence that these were installed here. Mail and the browser then read as found; the
-# console doesn't, since its session hook is missing.
+# Evidence that these were installed here, so they read as found.
 BY_HAND_VENVS = ("mail", "browser", "console")
 BY_HAND_MCP = {
     # browser-docker is a server only an optional step grants; `other` is no tool of setup's.
@@ -97,8 +136,8 @@ BY_HAND_SETTINGS = {
     },
     "enabledMcpjsonServers": ["other"],
     "hooks": {
-        "Stop": [{"hooks": [TURN_HOOK]}],
-        "SubagentStart": [{"hooks": [USAGE_HOOK, TURN_HOOK]}],  # two tools' hooks, one group
+        "SessionStart": [{"hooks": [SESSION_HOOK]}],
+        "SubagentStart": [{"hooks": [USAGE_HOOK, SESSION_HOOK]}],  # two tools' hooks, one group
     },
     "model": "opus",
 }

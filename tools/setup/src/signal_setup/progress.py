@@ -17,6 +17,7 @@ from collections.abc import Callable, Collection, Iterable
 from pathlib import Path
 from typing import Any
 
+from signal_setup import registry
 from signal_setup.registry import Step, Tool
 
 PROGRESS_FILE = Path(".setup") / "progress.json"
@@ -61,14 +62,27 @@ def stored_port(answers: dict[str, Any], say: Callable[[str], None]) -> int:
 
 
 def load(root: Path) -> dict[str, Any]:
-    """The saved progress, or an empty one when setup never ran."""
+    """The saved progress, or an empty one when setup never ran.
+
+    A recorded step id the registry no longer has (a step that was renamed or removed) is
+    dropped, so a stale file cleans itself instead of showing a step nobody can run.
+    """
     path = root / PROGRESS_FILE
     if not path.exists():
         return {"chosen": [], "answers": {}, "tools": {}}
     data = json.loads(path.read_text("utf-8"))
     for key, empty in (("chosen", []), ("answers", {}), ("tools", {})):
         data.setdefault(key, empty)
+    _drop_unknown_steps(data)
     return data
+
+
+def _drop_unknown_steps(data: dict[str, Any]) -> None:
+    """Remove recorded step ids that no registry step has; tools the registry lacks stay as is."""
+    known = {tool.id: {step.id for step in tool.steps} for tool in registry.load()}
+    for tool_id, entry in data["tools"].items():
+        if tool_id in known and isinstance(entry.get("steps"), dict):
+            entry["steps"] = {s: v for s, v in entry["steps"].items() if s in known[tool_id]}
 
 
 def write_state(path: Path, data: Any) -> None:
@@ -154,11 +168,22 @@ def adopt(data: dict[str, Any], tool_id: str, record: dict[str, Any] | None) -> 
         data["tools"][tool_id] = copy.deepcopy(record)
 
 
+NOT_ON_THIS_OS = "not on this OS"
+
+
 def applicable_steps(tool: Tool, platform: str) -> tuple[Step, ...]:
-    """The steps that apply on `platform`: scheduled-task steps (powershell) are Windows-only."""
-    if platform == "windows":
-        return tool.steps
-    return tuple(s for s in tool.steps if not (s.argv and s.argv[0] == "powershell"))
+    """The steps that apply on `platform`: a command step needs a command for that OS.
+
+    A PowerShell-only step has none on Linux (see unavailable_steps); one with a
+    `linux_argv` runs that there, and one with only a `linux_argv` is Linux-only.
+    """
+    return tuple(s for s in tool.steps if s.kind != "run" or s.argv_for(platform))
+
+
+def unavailable_steps(tool: Tool, platform: str) -> tuple[Step, ...]:
+    """The steps with no command on `platform`: listed as "not on this OS", never dropped
+    silently. A step another OS adds (empty `argv`, a `linux_argv`) isn't a missed one."""
+    return tuple(s for s in tool.steps if s.kind == "run" and s.argv and not s.argv_for(platform))
 
 
 def tool_status(data: dict[str, Any], tool: Tool, platform: str) -> str:

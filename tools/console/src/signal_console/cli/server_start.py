@@ -4,7 +4,8 @@ Each step says what happens, so a failure is reported in words at once rather
 than after the whole wait: a port another program holds (the health package's
 port row, which only reads the socket table and never connects, so no key or
 token reaches that program), and a server that exits during the wait (the last
-line of its server.log, which is where its output goes).
+line of its server.log, which is where its output goes). On Linux, when this checkout
+has a `signal-console@<port>.service`, systemd starts it instead, so there is only one.
 """
 
 import os
@@ -19,6 +20,7 @@ from signal_console.local_api import LOGIN_KEY_PATH, ConsoleNotRunningError, pos
 from signal_console.open_hint import open_command
 from signal_console.paths import SERVER_LOG_FILE, TOOL_ROOT
 from signal_console.state_files import ensure_state_dir
+from signal_console.systemd_unit import runs_this_checkout, start_unit
 
 REQUEST_TIMEOUT_S = 2.0
 STARTUP_TIMEOUT_S = 15.0
@@ -57,7 +59,8 @@ def start_server(paths: HealthPaths) -> str:
 
     Raises:
         OpenError: Another program holds the port, the server exited during the wait
-            (with the last line of its log), or it didn't answer in time.
+            (with the last line of its log), it didn't answer in time, or its systemd unit
+            couldn't be asked or started.
         OSError: The server couldn't be started.
     """
     port_check = port_row(paths)
@@ -66,6 +69,9 @@ def start_server(paths: HealthPaths) -> str:
         raise OpenError(f"{port_check.words} {fix}")
     print("Starting the console server...")
     ensure_state_dir(paths.state_dir)
+    unit = f"signal-console@{paths.default_port}.service"
+    if _start_installed(unit):
+        return _wait_for_login_key(paths, None, unit)
     command = [sys.executable, "-m", "signal_console", "serve", "--port", str(paths.default_port)]
     # Output goes to server.log, which also catches a crash before logging starts; serve
     # sees its stderr is that file and adds no second writer (cli/server_log.py).
@@ -74,7 +80,21 @@ def start_server(paths: HealthPaths) -> str:
     return _wait_for_login_key(paths, process)
 
 
-def _wait_for_login_key(paths: HealthPaths, process: subprocess.Popen[bytes]) -> str:
+def _start_installed(unit: str) -> bool:
+    """Start this checkout's unit through systemd. False when it has none."""
+    try:
+        if not runs_this_checkout(unit, "console"):
+            return False
+        start_unit(unit)
+    except OSError as error:
+        # A server started here as well would be a second one.
+        raise OpenError(f"couldn't start {unit} through systemd: {error}") from error
+    return True
+
+
+def _wait_for_login_key(
+    paths: HealthPaths, process: subprocess.Popen[bytes] | None, unit: str = ""
+) -> str:
     # Poll for the key; a server that exits meanwhile won't answer, so say why now.
     deadline = time.monotonic() + STARTUP_TIMEOUT_S
     while time.monotonic() < deadline:
@@ -82,11 +102,11 @@ def _wait_for_login_key(paths: HealthPaths, process: subprocess.Popen[bytes]) ->
         key = login_key(paths.state_dir)
         if key is not None:
             return key
-        if process.poll() is not None:
+        if process is not None and process.poll() is not None:
             raise OpenError(_exit_words(paths, process.returncode))
+    where = f"journalctl --user -u {unit}" if unit else paths.state_dir / SERVER_LOG_FILE
     raise OpenError(
-        f"the console server didn't start within {STARTUP_TIMEOUT_S:.0f} s; "
-        f"see {paths.state_dir / SERVER_LOG_FILE}"
+        f"the console server didn't start within {STARTUP_TIMEOUT_S:.0f} s; see {where}"
     )
 
 

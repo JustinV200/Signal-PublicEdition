@@ -1,0 +1,163 @@
+/* Sticker Sheet (plan D14): thick outlines and hard shadows; loud and friendly.
+
+   Design note. It starts from the rough Home candidate:
+   sky-blue backing paper (--bg) with white stickers on it (--bg-2),
+   every sticker cut out with a thick ink outline and a hard, unblurred ink
+   shadow down and to the right, as if it sits a little above the page.
+   Yellow (--bg-3) is the "touched" colour: hover, the open tab and chips.
+   Pink (--attn-fill) is kept for things that need you: the approval card and
+   the FULL AUTO badge. Your own messages are pale yellow notes
+   (--accent-soft). Links, labels and the primary button are a deep violet
+   (--accent) that reads on every surface, with a white label on the button.
+   The other screens follow from the shared components: the agent tree's open
+   row and the conversation are raised stickers (--shadow-sheet); the
+   approval card (--shadow-offset), and buttons, the open tab and the FULL
+   AUTO badge (--shadow-control) get a hard shadow, the badge a tilt
+   (--badge-tilt), and buttons and tabs press flat when clicked. Tabs and
+   fields take the full outline (the rules after the tokens). Corners are
+   round and controls are pills; motion is short with a small overshoot, like
+   a sticker being pressed down, and goes away with reduced motion.
+
+   Type is a system stack, as in the candidate: no OFL face in the candidate
+   page to take, so there are no font files (public/fonts/sticker-sheet/
+   isn't needed). Headings use a rounded face where the system has one.
+
+   Every text colour reaches 4.5:1 on all three surfaces, and 7:1 under High
+   contrast (the refinements at the end), where outlines thicken to 4px and
+   the shadow grows. Colour never carries meaning alone: every state also has
+   a word and a shape.
+
+   Outline and shadow sizes come from tokens: the outline is --border-width,
+   the hard shadows' offsets --shadow-offset (panels) and --shadow-control
+   (controls). */
+
+@layer theme {
+  :root[data-theme="sticker-sheet"] {
+    color-scheme: light;
+    /* Backing paper, the white sticker, and the yellow "touched" step. */
+    --bg: #d9efff;
+    --bg-2: #ffffff;
+    --bg-3: #ffe866;
+    --fg: #14121a;
+    --fg-2: #3d3a47;
+    --fg-3: #45414f;
+    /* Every line is ink: the outlines are the look. */
+    --rule: #14121a;
+    --border: #14121a;
+    --focus: #3f1dcb;
+    --accent: #3f1dcb;
+    --ok: #0a6630;
+    --warn: #8a4300;
+    --error: #b0003a;
+    --attn-fill: #ffa3cf;
+    --attn-ink: #14121a;
+    --attn-border: #14121a;
+    --accent-ink: #ffffff;
+    --accent-soft: #fff3a6;
+    --primary-hover-mix: 22%;
+    --selection: #ffd400;
+    /* No glow; the backing paper has a faint ink grid, like a sticker sheet's liner. */
+    --glow: transparent;
+    --grid: rgb(20 18 26 / 6%);
+    --meter-bg: #ffffff;
+    --meter-fg: #14121a;
+    --scope-line: 45%;
+    /* Hard shadows, unblurred ink: a panel's and a control's (smaller). The
+       sheet's outline is a spread, so it follows --border-width, and its
+       shadow takes the same spread so it is the outlined box's own shape. */
+    --shadow-offset: 5px;
+    --shadow-control: 3px;
+    --shadow-sheet:
+      0 0 0 var(--border-width) var(--border),
+      var(--shadow-offset) var(--shadow-offset) 0 var(--border-width) var(--border);
+    /* The FULL AUTO badge: a pink sticker slapped on at a slight tilt. */
+    --badge-tilt: -2deg;
+
+    --font-text: "Segoe UI", system-ui, sans-serif;
+    --font-display: "Arial Rounded MT Bold", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --font-body: 15.5px;
+    --font-small: 14px;
+    --row: 24px;
+    --tracking-label: 0.06em;
+    --tracking-heading: 0.01em;
+
+    --sp-1: 2px;
+    --sp-2: 4px;
+    --sp-3: 6px;
+    --sp-4: 10px;
+    --sp-5: 14px;
+    --sp-6: 20px;
+    --sp-7: 28px;
+    --gutter: 24px;
+    --frame: 140ch;
+    --col: 80ch;
+    --label-col: 13ch;
+    --side-width: 360px;
+
+    --control-height: 40px;
+    --status-height: 48px;
+    --radius: 14px;
+    --radius-control: 999px;
+    --radius-panel: 18px;
+    --border-width: 2.5px;
+    --focus-width: 3px;
+
+    /* A small overshoot: a sticker pressed down springs back. */
+    --ease-out: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --duration: 140ms;
+  }
+
+  /* 4K: larger type; the layout widths are in ch, so they grow with it. */
+  @media (min-width: 2200px) {
+    :root[data-theme="sticker-sheet"] {
+      --font-body: 17px;
+      --font-small: 15px;
+      --row: 26px;
+    }
+  }
+}
+
+/* High contrast over Sticker Sheet: the state colours darken to 7:1 on every
+   surface and on a paler selection, outlines go to 4px and the shadows grow
+   with them. */
+@layer theme-contrast {
+  :root[data-theme="sticker-sheet"][data-contrast="high"] {
+    --ok: #064a20;
+    --warn: #5c2c00;
+    --error: #7a002a;
+    --selection: #ffdf3f;
+    --border-width: 4px;
+    --shadow-offset: 6px;
+    --shadow-control: 4px;
+  }
+}
+
+/* Tabs are pills with the full outline; the open one is also yellow and bold
+   (status.module.css), so its shadow only repeats that. Their hover and
+   press take the theme's motion, like the buttons. */
+:root[data-theme="sticker-sheet"] [role="tab"] {
+  border-width: var(--border-width);
+  border-radius: var(--radius-control);
+  transition:
+    background-color var(--duration) var(--ease-out),
+    border-color var(--duration) var(--ease-out),
+    box-shadow var(--duration) var(--ease-out),
+    transform var(--duration) var(--ease-out);
+}
+
+:root[data-theme="sticker-sheet"] [role="tab"][aria-selected="true"] {
+  border-color: var(--border);
+}
+
+/* Fields get the full outline too. Only the width: a field drawn with no
+   border (Home's composer) stays without one. */
+:root[data-theme="sticker-sheet"] :is(input, textarea, select) {
+  border-width: var(--border-width);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="sticker-sheet"] [role="tab"] {
+    transition: none;
+  }
+}

@@ -1,13 +1,13 @@
 """Real stdio round trip: spawn `audiohub mcp` through uv and talk JSON-RPC to it over pipes.
 
-Runs the exact repo-root command that `.mcp.json` registers. Checks the
+Runs the exact repo-root command that `.mcp.example.json` registers. Checks the
 initialize handshake, the server name (it sets the mcp__audiohub__ prefix),
 that `tools/list` names every tool, and that stdout carries nothing but
 JSON-RPC (a stray print would break every client). No hub needs to be
 running: only listing is exercised. It skips when uv isn't on PATH.
 
 A static drift test, which needs no uv or subprocess, also checks that the
-music pause's tool names are served tools under the `.mcp.json` server key.
+music pause's tool names are served tools under the `.mcp.example.json` server key.
 """
 
 import json

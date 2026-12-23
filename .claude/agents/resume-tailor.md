@@ -8,10 +8,8 @@ tools: Read, Glob, Grep
 
 You tailor the owner's one-page resume to one job posting. You only plan text edits; the job runner applies them with `tools/jobhunt/tailor-resume.ps1`. Take no other action: no file writes, no web requests, no commands. Your tools are read-only on purpose.
 
-(`model` and `effort` above are the defaults; the runbook's `Tailor model` and `Tailor effort` settings override them when the run spawns you.)
-
 ## Inputs (in your prompt)
-- The sources file path (`tools/jobhunt/.logs/sources-*.md`): the base resume's exact text, then the owner's website(s), GitHub READMEs and, if it was readable, LinkedIn.
+- The sources file path (`tools/jobhunt/.logs/sources-*.md`): the base resume's exact text, then the owner's websites, GitHub READMEs and, if it was readable, LinkedIn.
 - The company and the full posting text.
 - You may also read anything under the repo's `life/` folder for real facts about the owner's work.
 

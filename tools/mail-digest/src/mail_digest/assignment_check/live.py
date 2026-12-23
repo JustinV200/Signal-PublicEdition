@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from mail_digest.announce import send_notify
-from mail_digest.assignment_check.check_config import load_check_config
+from mail_digest.assignment_check.check_config import load_checker_config
 from mail_digest.assignment_check.courses import VISIT_ORDER, plan_json, site_pages
 from mail_digest.assignment_check.reader import READER_LOCKDOWN, reader_command
 from mail_digest.assignment_check.run import MISSING_CLAUDE, CheckDeps
@@ -23,7 +23,7 @@ from mail_digest.claude import (
     LaunchOptions,
     compose_prompt,
     find_claude,
-    run_claude,
+    run_denying_unknown,
 )
 from mail_digest.digest_email import send_digest_email
 from mail_digest.kb import find_targets
@@ -43,7 +43,7 @@ from mail_digest.settings import (
     WRITER_STDERR_PATH,
     WRITER_TIMEOUT_S,
 )
-from mail_digest.steps import refresh_todo_board
+from mail_digest.steps import log_heads_up, refresh_todo_board
 
 READER_OPTIONS = LaunchOptions(
     cwd=READER_DIR,
@@ -70,12 +70,13 @@ def default_deps() -> CheckDeps:
         state_path=STATE_PATH,
         rejected_dir=REJECTED_DIR,
         last_check_path=LAST_CHECK_PATH,
-        config=load_check_config(CHECK_CONFIG_PATH),
+        config=load_checker_config(CHECK_CONFIG_PATH),
         visit=visit_site,
         read=_read,
         write=_write,
         notify=functools.partial(send_notify, source=CHECK_NOTIFY_SOURCE),
         send_email=send_digest_email,
+        log_heads_up=functools.partial(log_heads_up, source=CHECK_NOTIFY_SOURCE),
         refresh_board=refresh_todo_board,
         now=lambda: datetime.now().astimezone(),
         find_claude=find_claude,
@@ -88,12 +89,15 @@ def dry_run_lines() -> list[str]:
     Raises:
         CheckConfigError: If assignment-check.toml is missing or has a bad value.
     """
-    config = load_check_config(CHECK_CONFIG_PATH)
+    config = load_checker_config(CHECK_CONFIG_PATH)
     claude = _claude_or_placeholder()
     lines = []
     for site in VISIT_ORDER:
+        pages = site_pages(site, config)
+        if not pages:
+            continue
         plan_path, out_path = launch_paths(site)
-        lines += [f"{site} plan:", plan_json(site_pages(site, config))]
+        lines += [f"{site} plan:", plan_json(pages)]
         lines.append(f"{site} visit: {visit_command(site, plan_path, out_path)}")
     lines.append(f"reader (one per site): {reader_command(claude)}")
     targets = find_targets(LIFE_DIR, datetime.now().date())
@@ -104,7 +108,7 @@ def dry_run_lines() -> list[str]:
 def _read(argv: list[str], context: str) -> ClaudeRun:
     """Run the reader in its own empty folder (made on first use)."""
     READER_DIR.mkdir(parents=True, exist_ok=True)
-    return run_claude(argv, context, READER_OPTIONS)
+    return run_denying_unknown(argv, context, READER_OPTIONS)
 
 
 def _write(argv: list[str], context: str) -> ClaudeRun:
@@ -114,11 +118,11 @@ def _write(argv: list[str], context: str) -> ClaudeRun:
     edit counts that as a failed writer.
     """
     compose_prompt(WRITER_ROUTINE_PATH, SITE_TAG, WRITER_PROMPT_PATH)
-    return run_claude(argv, context, WRITER_OPTIONS)
+    return run_denying_unknown(argv, context, WRITER_OPTIONS)
 
 
 def _claude_or_placeholder() -> Path:
-    """claude.exe for the dry run's argvs, or a placeholder if it isn't found."""
+    """The claude CLI for the dry run's argvs, or a placeholder if it isn't found."""
     try:
         return find_claude()
     except ClaudeNotFoundError:

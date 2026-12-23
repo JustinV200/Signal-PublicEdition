@@ -34,18 +34,15 @@
   }
 }
 
-@keyframes fade-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
 /* Message or feed row appended live. */
 .anim-row {
   animation: rise-4 160ms var(--ease-out);
+}
+
+/* The tool page frame's Advanced drawer, Main's reply panel, a new activity row and a run's
+   details rising into place (ds3 frame spec 6); they close instantly. */
+.anim-rise {
+  animation: rise-4 var(--duration) var(--ease-out);
 }
 
 /* Incoming view on a switch; the outgoing one is removed instantly. */
@@ -53,17 +50,12 @@
   animation: rise-3 140ms var(--ease-out);
 }
 
-/* Segment text change, working row and pill appearing. */
+/* Segment text change, the help panel, the tour bar and the pill appearing. */
 .anim-fade {
   animation: fade-in 120ms var(--ease-out);
 }
 
-/* Working row leaving. */
-.anim-fade-out {
-  animation: fade-out 120ms linear forwards;
-}
-
-/* Command palette opening. */
+/* Popovers and the question dialog opening. */
 .anim-pop {
   animation: rise-4 120ms var(--ease-out);
 }
@@ -111,13 +103,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .anim-row,
+  .anim-rise,
   .anim-view,
   .anim-fade,
   .anim-pop {
     animation: fade-in 80ms linear;
-  }
-  .anim-fade-out {
-    animation: fade-out 80ms linear forwards;
   }
   .anim-pulse,
   .anim-pulse-slow,

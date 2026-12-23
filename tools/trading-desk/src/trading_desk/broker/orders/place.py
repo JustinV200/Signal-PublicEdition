@@ -1,10 +1,11 @@
 """place: send one Proposal to Alpaca, every leg through check_order first.
 
-Flow: fresh snapshot and quote -> cost priced in code (never the model's figure) -> legs
-from Alpaca's positions -> per leg: OrderIntent, check_order (allow, clip to new_size, or
-reject), request body, DB rows written, then send. A leg the guards reject, or one that
-can't be built or priced, is never sent. A duplicate client_order_id
-answer means an earlier try got through, so the existing order is fetched and used.
+Flow: notional limit orders sized in units -> fresh snapshot and quote -> cost priced in code
+(never the model's figure) -> legs from Alpaca's positions -> per leg: OrderIntent,
+check_order (allow, clip to new_size, or reject), request body, DB rows written, then send.
+A leg the guards reject, or one that can't be built or priced, is never sent. A duplicate
+client_order_id answer means an earlier try got through, so the existing order is fetched
+and used.
 """
 
 from dataclasses import replace
@@ -14,6 +15,7 @@ from typing import Any
 
 from trading_desk.broker.agent_trades import CORE_SOURCE
 from trading_desk.broker.orders.legs import CLOSE, OPEN, Leg, split_legs
+from trading_desk.broker.orders.limit_size import as_qty_limit
 from trading_desk.broker.orders.order_body import build_order_body
 from trading_desk.broker.orders.outcome import LegOutcome
 from trading_desk.broker.orders.pricing import unit_cost
@@ -63,6 +65,10 @@ def place(broker: BookBroker, proposal: Proposal, ledger: BookLedger) -> tuple[L
     recorded = recorded_legs(broker.db, cids)
     if recorded:
         return resume(broker, proposal, recorded)
+    try:
+        proposal = as_qty_limit(proposal)
+    except ValueError as error:
+        return (LegOutcome(OPEN, error=str(error)),)
     # Agent trades are guarded against the active sleeve; a core order against the whole book.
     account = snapshot(broker, ledger, is_whole_book=proposal.is_core)
     if account.is_trading_blocked:

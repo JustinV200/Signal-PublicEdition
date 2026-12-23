@@ -1,9 +1,12 @@
 """Where the console keeps its state and where it finds the other Signal tools.
 
 Every other module takes its paths from here (tests pass their own state folder).
-Stdlib only, so the turn hook can import it cheaply.
+Stdlib only.
 """
 
+import os
+import shutil
+from collections.abc import Iterable
 from pathlib import Path
 
 TOOL_ROOT = Path(__file__).resolve().parents[2]  # tools/console
@@ -16,40 +19,88 @@ DEFAULT_PORT = 8790
 
 # Files in STATE_DIR.
 DAEMON_FILE = "daemon.json"  # {pid, createTime, port, startedAt} of the running server
-LOCAL_KEY_FILE = "local-key"  # secret the turn hook and the CLI send as LOCAL_KEY_HEADER
+DESKTOP_KEY_FILE = "desktop-key"  # a desktop shell's key; absent means none may connect
+LOCAL_KEY_FILE = "local-key"  # secret the CLI sends as LOCAL_KEY_HEADER
 SESSION_DIGESTS_FILE = "session-digests.json"  # SHA-256 of the page tokens, never a token
-CLAIM_FILE = "orchestrator.json"  # the claimed session's inbox {socket, token, label, claimedAt}
 HUB_FILE = "hub.json"  # {pid, createTime} of the voice hub `console hub start` started
 HUB_LOG_FILE = "hub.log"  # that hub's stdout and stderr
 HUB_PREV_LOG_FILE = "hub.prev.log"  # the hub.log before the last start (why the last hub died)
 HISTORY_FILE = "history.jsonl"  # recent message/voice events, replayed on connect
 SERVER_LOG_FILE = "server.log"  # output of a server `console open` started
-HOOK_LOG_FILE = "hook.log"  # turn hook failures (the hook must never print)
-TASKS_FILE = "tasks.json"  # the orchestrator's task list (packages/tasks), via `console tasks`
-SESSION_MODELS_FILE = "session-models.json"  # {session_id: {model, at}}, from the session hook
+TASKS_FILE = "tasks.json"  # the daemon's manager tasks, mirrored (packages/tasks)
 SETTINGS_BACKUP_FILE = "settings.local.bak.json"  # settings.local.json before its last write
 MODELS_LOCK_FILE = "models.lock"  # one model or effort pick written at a time
+MODEL_SETTINGS_FILE = "model-settings.json"  # Settings > Models; the sessions daemon reads it
+CEILING_FILE_NAME = "model-ceiling.json"  # highest model agents may use; every tool's copy reads it
+REMOTE_CONFIG_FILE = "remote.json"  # the phone door's config; absent means the door is off
+PHONE_DEVICES_FILE = "remote-devices.json"  # paired phones: label, token digest, times
+
+# The phone door listens here (127.0.0.1 only); `tailscale serve` publishes it on HTTPS 8443.
+PHONE_LISTEN_PORT = 8791
+PHONE_PUBLIC_PORT = 8443
 
 LOCAL_KEY_HEADER = "X-Console-Key"
+DESKTOP_KEY_HEADER = "X-Console-Desktop"
 
 # The repo's .env (gitignored, the MCP servers' secrets): the console reads only SIGNAL_OWNER_NAME.
 ENV_FILE_PATH = REPO_ROOT / ".env"
 
+# The reviewer tiers, one row of which Settings > Models may change.
+MODEL_RANKING_PATH = REPO_ROOT / "refdocs" / "model-ranking.md"
+
 # Signal's local Claude Code settings: the console writes only `model` and `effortLevel` there.
 LOCAL_SETTINGS_PATH = REPO_ROOT / ".claude" / "settings.local.json"
-# The checked-in project settings; the doctor reads hooks from both files, never writes either.
-PROJECT_SETTINGS_PATH = REPO_ROOT / ".claude" / "settings.json"
 
-# `console open` starts this for the app window (else the default browser).
-EDGE_PATH = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+# Chromium browsers `console open` tries for the app window, best first (else the default browser).
+# Windows: absolute install paths (Edge first, as before); Linux: names looked up on PATH.
+WINDOWS_BROWSERS = tuple(
+    Path(root) / sub
+    for sub in (
+        r"Microsoft\Edge\Application\msedge.exe",
+        r"Google\Chrome\Application\chrome.exe",
+        r"BraveSoftware\Brave-Browser\Application\brave.exe",
+    )
+    for root in (
+        os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)"),
+        os.environ.get("PROGRAMFILES", r"C:\Program Files"),
+        os.environ.get("LOCALAPPDATA", ""),
+    )
+    if root
+)
+LINUX_BROWSERS = (
+    "microsoft-edge-stable",
+    "microsoft-edge",
+    "google-chrome-stable",
+    "google-chrome",
+    "chromium",
+    "chromium-browser",
+    "brave-browser",
+)
+
+
+def find_browser(candidates: Iterable[Path | str]) -> Path | None:
+    """The first candidate that exists: a Path must be a file, a str is looked up on PATH."""
+    for candidate in candidates:
+        if isinstance(candidate, Path):
+            if candidate.is_file():
+                return candidate
+        elif found := shutil.which(candidate):
+            return Path(found)
+    return None
+
+
+# The browser `console open` starts, or (none installed) a path that doesn't exist, so it
+# falls back to the default browser. Named EDGE_PATH for HealthPaths.edge_path's sake.
+_IS_WINDOWS = os.name == "nt"
+EDGE_PATH = find_browser(WINDOWS_BROWSERS if _IS_WINDOWS else LINUX_BROWSERS) or Path(
+    WINDOWS_BROWSERS[0] if _IS_WINDOWS else "chromium"
+)
 
 # The voice hub (tools/audiohub). Its port is audiohub's default [ipc] port.
 AUDIOHUB_ROOT = REPO_ROOT / "tools" / "audiohub"
 HUB_TOKEN_PATH = AUDIOHUB_ROOT / ".cache" / "ipc-token"
 # The hub's own {pid, create_time} record, written by every `audiohub run`; Stop falls back to it.
 HUB_SELF_RECORD_PATH = AUDIOHUB_ROOT / ".cache" / "hub.json"
-# Voice's model and effort pick (signal_modelchoice); the brain reads it before each turn.
-BRAIN_CHOICE_PATH = AUDIOHUB_ROOT / ".cache" / "brain-choice.json"
 # shortcut: assumes audiohub.toml keeps the default port; read its [ipc] port if that changes.
 HUB_PORT = 8765
 

@@ -5,11 +5,13 @@ back to the config alone when the daemon is down; pause and resume need the daem
 """
 
 import argparse
+import json
 import sys
 from decimal import Decimal
 from typing import Any
 
 from trading_desk.api import ApiClient, ApiClientError, DaemonNotRunningError
+from trading_desk.cli.books_json import books_json
 from trading_desk.cli.commands import EXIT_FAILED
 from trading_desk.config import DEFAULT_CONFIG_PATH, STATE_DIR, ConfigError, load_settings
 
@@ -23,6 +25,10 @@ def books(args: argparse.Namespace) -> int:
     Returns:
         0, or 1 when the daemon is down and the config doesn't load.
     """
+    if args.json:
+        code, reply = books_json()
+        print(json.dumps(reply))
+        return code
     try:
         reply = ApiClient(STATE_DIR).books()
     except DaemonNotRunningError:

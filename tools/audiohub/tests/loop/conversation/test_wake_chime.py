@@ -22,7 +22,7 @@ async def test_a_bare_wake_phrase_chimes_and_the_request_after_it_is_asked(fakes
         assert hub.speaker.played == [CHIME_SAMPLES]
         hub.hearing.hear("what's the time?")
         await fakes.wait_until(lambda: len(hub.speaker.played) == 2)
-    assert hub.brain.requests == ["what's the time?"]
+    assert hub.relay.requests == ["what's the time?"]
     assert hub.ducker.calls == ["duck", "restore"] * 2  # the chime ducks the music too
 
 
@@ -35,7 +35,7 @@ async def test_a_wake_request_chimes_but_a_follow_up_does_not(fakes, make_hub):
         await fakes.wait_until(lambda: len(hub.speaker.played) == 2 and not hub.ducker.is_ducked)
         await asyncio.sleep(0.1)
         hub.hearing.hear("And the date?", started_at=time.monotonic())  # a follow-up
-        await fakes.wait_until(lambda: len(hub.brain.requests) == 2)
+        await fakes.wait_until(lambda: len(hub.relay.requests) == 2)
         await fakes.wait_until(lambda: len(hub.speaker.played) == 3)
     assert hub.speaker.played == [
         CHIME_SAMPLES,

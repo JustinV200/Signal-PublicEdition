@@ -15,7 +15,8 @@ A small client for the Gmail REST API (`https://gmail.googleapis.com/gmail/v1/us
 - `checked_id(value, kind)`: accepts only `[A-Za-z0-9_-]{1,128}` (up to 4096 for kind `ATTACHMENT_KIND`, since Gmail's attachment ids are long), so an id can't rewrite the URL path.
 - `header_map(part)`: maps lower-cased header names to their first value. `header_values(part, name)` returns every value of one header, since a message can repeat To.
 - `extract_content(payload) -> MessageContent(text, attachments)`: prefers the first `text/plain` part; otherwise it converts the first `text/html` part. Parts with a file name, and any other leaf part that isn't `text/plain` or `text/html` (named `(unnamed)`), are listed as `Attachment(filename, mime_type, size, part_id, gmail_id, inline_data)` and never downloaded.
-- `html_to_text(html)`: stdlib `html.parser`. It drops script, style, title, noscript and template, turns blocks into line breaks and tidies whitespace.
+- `find_attachment(payload, part_id)`: looks an attachment up again by its MIME part id, which stays the same across fetches (Gmail's `attachmentId` doesn't). `decode_base64url(data)` decodes attachment data.
+- `html_to_text(html)`: stdlib `html.parser`. It drops script, style, title, noscript and template, turns blocks into line breaks and tidies whitespace. Links keep their target as `text <url>` (http/https only, not repeated when the text equals the URL, each URL cut at 2,000 chars with a marker).
 - `strip_quoted(text)`: removes `>` lines and `On ... wrote:` lines, and cuts a top-posted reply at the `On ... wrote:` line, for the thread view.
 - `DraftContent`, `as_reply(content, original_headers)`, `encode_draft(content)` (base64url) and `draft_bytes(content)`: the RFC 2822 draft with `In-Reply-To`/`References` and the `Re:` subject. Line breaks in headers are refused. `DraftContent.attachments` holds `DraftAttachment(name, data, mime)`s, which make it multipart/mixed.
 

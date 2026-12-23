@@ -3,9 +3,10 @@
 Two jobs, both purely about reading names:
 - `friendly_device_name` expands the unexpanded Windows resource strings that
   WDM-KS reports for some Bluetooth endpoints.
-- `bluetooth_hints` guesses which devices belong to a Bluetooth headset (such
-  as the user's glasses) and which of those are Hands-Free (HFP) endpoints.
-  Windows exposes no flag for this, so it works from naming conventions.
+- `bluetooth_hints` guesses which devices belong to a Bluetooth headset (any
+  paired headset or earbuds) and which of those are Hands-Free (HFP)
+  endpoints. Windows exposes no flag for this, so it works from naming
+  conventions.
 """
 
 import re
@@ -62,6 +63,8 @@ def bluetooth_hints(devices: Iterable[_NamedDevice]) -> dict[int, str]:
     A device is HANDS_FREE if its name carries a Hands-Free marker. Any other
     device is BLUETOOTH if its name says so, or if its parenthesised label
     matches a Hands-Free device's label (the same headset's stereo endpoint).
+    A device that carries its own `hint` (Linux, where the sound server says
+    what it is) keeps that one, whatever its name.
 
     Args:
         devices: Objects with `index` and `name`, e.g. `DeviceInfo`.
@@ -72,14 +75,18 @@ def bluetooth_hints(devices: Iterable[_NamedDevice]) -> dict[int, str]:
     """
     devices = list(devices)
     hints = {device.index: HANDS_FREE for device in devices if _is_hands_free(device.name)}
-    headset_labels = {_device_label(device.name) for device in devices if device.index in hints}
+    headset_labels = {device_label(device.name) for device in devices if device.index in hints}
     headset_labels.discard("")
     for device in devices:
         if device.index in hints:
             continue
         is_named_bluetooth = any(marker in device.name.casefold() for marker in _BLUETOOTH_MARKERS)
-        if is_named_bluetooth or _device_label(device.name) in headset_labels:
+        if is_named_bluetooth or device_label(device.name) in headset_labels:
             hints[device.index] = BLUETOOTH
+    for device in devices:
+        own_hint = getattr(device, "hint", None)
+        if own_hint:
+            hints[device.index] = own_hint
     return hints
 
 
@@ -90,7 +97,8 @@ def _is_hands_free(name: str) -> bool:
     )
 
 
-def _device_label(name: str) -> str:
+def device_label(name: str) -> str:
+    """Return a headset's label from its endpoint name, e.g. 'bt-glasses-01'; '' if it has none."""
     # 'Headphones (BT-Glasses-01 Stereo)' -> 'bt-glasses-01'. MME truncates names to
     # 31 characters, so a missing closing parenthesis is tolerated.
     start = name.find("(")

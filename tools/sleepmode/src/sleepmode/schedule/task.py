@@ -9,6 +9,7 @@ DeleteExpiredTaskAfter) in case `wake` couldn't remove it.
 
 import logging
 import os
+import re
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -27,6 +28,10 @@ TASK_EXPIRY = timedelta(days=1)
 # schtasks normally answers in well under a second; a hung one mustn't hang a wake.
 SCHTASKS_TIMEOUT_S = 15.0
 _XML_TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
+# What schtasks says when the task isn't there (locale-dependent; another locale reads as unknown).
+_NOT_FOUND = "cannot find the file specified"
+# The first trigger's start in a queried definition (the XML's namespace is no help to a regex).
+_START_BOUNDARY = re.compile(r"<StartBoundary>\s*([^<\s]+)\s*</StartBoundary>")
 
 RunCommand = Callable[[list[str]], subprocess.CompletedProcess[str]]
 
@@ -111,6 +116,11 @@ def query_args(name: str) -> list[str]:
     return [SCHTASKS, "/Query", "/TN", name]
 
 
+def query_xml_args(name: str) -> list[str]:
+    """schtasks arguments that print the task's definition as XML."""
+    return [SCHTASKS, "/Query", "/TN", name, "/XML"]
+
+
 def delete_args(name: str) -> list[str]:
     """schtasks arguments that delete the task without asking."""
     return [SCHTASKS, "/Delete", "/TN", name, "/F"]
@@ -183,6 +193,31 @@ class WakeScheduler:
         self._check(self._run(delete_args(self._task.name)), "delete")
         log.info("wake task %r removed", self._task.name)
         return True
+
+    def task_time(self) -> datetime | None:
+        """The time the wake task is set to start, as naive local time (what a hand edit in Task
+        Scheduler changes), or None when there is no such task.
+
+        Raises:
+            ScheduleError: schtasks failed for any reason but a missing task, or the task's
+                definition has no readable start time.
+            OSError, subprocess.TimeoutExpired: schtasks couldn't run or hung (from run_hidden).
+        """
+        completed = self._run(query_xml_args(self._task.name))
+        if completed.returncode != 0:
+            output = f"{completed.stdout} {completed.stderr}".lower()
+            if _NOT_FOUND in output:
+                return None
+            # Access denied, a stopped service and the like say nothing about the task.
+            self._check(completed, "read")
+        match = _START_BOUNDARY.search(completed.stdout or "")
+        try:
+            start = datetime.fromisoformat(match[1]) if match else None
+        except ValueError:
+            start = None
+        if start is None:
+            raise ScheduleError("couldn't read the wake task's start time")
+        return start.astimezone().replace(tzinfo=None) if start.tzinfo else start
 
     def _check(self, completed: subprocess.CompletedProcess[str], action: str) -> None:
         if completed.returncode != 0:

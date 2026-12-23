@@ -33,7 +33,7 @@ SEND_NO_UPDATES = "none"
 
 @dataclass(frozen=True)
 class CalendarEntry:
-    """One calendar in the owner's list: its id, the name he sees, and if he can edit it."""
+    """One calendar in the owner's list: its id, the name they see, and if they can edit it."""
 
     calendar_id: str
     name: str
@@ -57,7 +57,7 @@ def calendar_entry(client: CalendarClient, calendar_id: str) -> CalendarEntry:
     """The owner's calendarList entry for `calendar_id` ("primary" works too).
 
     Raises:
-        ApiError: It isn't in his list, or has no id; otherwise as CalendarClient.get.
+        ApiError: It isn't in their list, or has no id; otherwise as CalendarClient.get.
     """
     entry = client.get(f"users/me/calendarList/{quote_id(calendar_id)}", {"fields": ENTRY_FIELDS})
     real_id = entry.get("id")

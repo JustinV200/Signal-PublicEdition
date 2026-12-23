@@ -1,0 +1,46 @@
+/* The Quiet Desk message (MessageFrame): the head line (who in the display
+   face, then the time) above the body. Rows sit var(--sp-4) above and below,
+   so messages are twice that apart: further than the paragraphs of one reply
+   (markdown.module.css). */
+.msg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-4) 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-5);
+  font-size: var(--font-small);
+}
+
+.who {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--fg);
+}
+
+/* A console notice: the word Note and its weight mark it, so the warn colour
+   is a third cue rather than the only one. */
+.note {
+  color: var(--warn);
+}
+
+.time {
+  color: var(--fg-2);
+}
+
+/* The owner's own message: a bubble on the right, its tail corner low right.
+   The word You in its head says whose it is, not the side or the fill. */
+.mine {
+  width: fit-content;
+  max-width: min(60ch, 85%);
+  margin: var(--sp-4) 0 var(--sp-4) auto;
+  padding: var(--sp-5) var(--sp-6);
+  background: var(--accent-soft);
+  border-radius: var(--radius-panel) var(--radius-panel) var(--sp-2) var(--radius-panel);
+}

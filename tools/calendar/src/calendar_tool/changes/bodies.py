@@ -82,8 +82,8 @@ def reply_body(raw: dict[str, Any], response: str) -> dict[str, Any]:
     """The events.patch body that sets only the owner's own response to an invitation.
 
     Raises:
-        ChangeRefused: Nobody else invited him (no invitation to answer).
-        ApiError: His attendee entry has no address.
+        ChangeRefused: Nobody else invited them (no invitation to answer).
+        ApiError: Their attendee entry has no address.
     """
     attendee = own_attendee(raw)
     if attendee is None:

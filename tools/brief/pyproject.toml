@@ -6,7 +6,6 @@ authors = [
     { email = "owner@example.com" }
 ]
 requires-python = "==3.12.*"
-license = "PolyForm-Noncommercial-1.0.0"
 dependencies = [
     # The brief MCP tools. Same pin as tools/audiohub, sessions, whiteboard and sleepmode.
     "mcp==2.3.0",
@@ -16,6 +15,8 @@ dependencies = [
     "signal-untrusted",
     # signal-brief's lock and atomic files (packages/jsonstate); listed so uv finds its path.
     "signal-jsonstate",
+    # One tool-less Haiku turn for brief triage. Same pin as tools/audiohub and sessions.
+    "claude-agent-sdk==0.2.168",
 ]
 
 [project.scripts]

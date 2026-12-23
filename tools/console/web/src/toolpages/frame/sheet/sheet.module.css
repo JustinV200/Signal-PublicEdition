@@ -1,0 +1,136 @@
+/* The View sheet, its loading and error blocks, and Recent activity (ds3 frame spec
+   3.4, 3.5). The sheet is the one raised block on the page. Tokens only. */
+.sheet {
+  min-width: 0;
+  padding: var(--sp-6) 2ch;
+  background: var(--bg-2);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sheet);
+}
+
+.sheetHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-1) 2ch;
+  margin-bottom: var(--sp-4);
+}
+
+.sheetTitle {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+
+.sheetWords {
+  display: inline-flex;
+  /* Baseline: the mark stays with the first line of words that wrap. */
+  align-items: baseline;
+  gap: 0.5ch;
+  font-size: var(--font-small);
+  color: var(--fg-2);
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  padding: var(--sp-5) 0;
+  color: var(--fg-2);
+}
+
+.error {
+  display: grid;
+  gap: var(--sp-3);
+  justify-items: start;
+  padding-bottom: var(--sp-4);
+}
+
+.errorLead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 1ch;
+  color: var(--error);
+  font-weight: 600;
+}
+
+.bad {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--error);
+  font-weight: 600;
+  font-size: var(--font-small);
+}
+
+/* Recent activity. */
+.activity {
+  min-width: 0;
+}
+
+.activityHead {
+  margin-bottom: var(--sp-4);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.activityFilter {
+  margin: calc(-1 * var(--sp-2)) 0 var(--sp-3);
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.log {
+  list-style: none;
+}
+
+.log li {
+  display: grid;
+  grid-template-columns: 10ch var(--label-col) minmax(0, 1fr);
+  gap: 0 1ch;
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--font-small);
+}
+
+.log li:last-child {
+  border-bottom-color: transparent;
+}
+
+.logTime {
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.logKind {
+  font-weight: 600;
+}
+
+.logText {
+  overflow-wrap: anywhere;
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 1.5ch;
+  margin-top: var(--sp-4);
+}
+
+@media (max-width: 859.98px) {
+  .log li {
+    grid-template-columns: 10ch minmax(0, 1fr);
+  }
+
+  .logText {
+    grid-column: 2;
+  }
+}

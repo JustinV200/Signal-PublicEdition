@@ -21,8 +21,8 @@ from support.browser_helpers import headless_settings
 from support.fakes import FakeConfirmer, FakeLoginFiller
 
 PARENT = "example.localhost"
-CAS = f"cas.{PARENT}"
-MOODLE = f"moodle.{PARENT}"
+CAS = f"sso.{PARENT}"
+MOODLE = f"lms.{PARENT}"
 GOOGLE_SIGNIN = "accounts.google.localhost"
 CLASSROOM = "classroom.google.localhost"
 CREDENTIAL = "school"

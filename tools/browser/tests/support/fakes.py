@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from browser_tool.credentials import CredentialInfo, FillResult
+from browser_tool.credentials import AddResult, CredentialInfo, FillResult
 from browser_tool.gates import ConfirmationRequest
 
 SECRET_PASSWORD = "vault-secret-Pa55-9f3k"
@@ -52,6 +52,8 @@ class FakeLoginFiller:
     def __init__(self, error: Exception | None = None):
         self.error = error
         self.filled_pages: list[Any] = []
+        self.add_result = AddResult(ok=True, reason="added", credential_id="gh")
+        self.add_calls: list[tuple[str, str, str]] = []
 
     def list_credentials(self) -> list[CredentialInfo]:
         return [DEMO_CREDENTIAL]
@@ -65,6 +67,12 @@ class FakeLoginFiller:
         await page.locator("input[type=password]").first.fill(SECRET_PASSWORD)
         self.filled_pages.append(page)
         return FillResult(ok=True, reason="filled")
+
+    async def request_login_add(self, credential_id: str, name: str, origin: str) -> AddResult:
+        self.add_calls.append((credential_id, name, origin))
+        if self.error is not None:
+            raise self.error
+        return self.add_result
 
     async def has_filled_fields(self, page: Any) -> bool:
         return page in self.filled_pages

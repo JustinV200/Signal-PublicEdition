@@ -1,6 +1,6 @@
 # signal_tasks (packages/tasks)
 
-The orchestrator's task list as a library: the `tasks.json` schema, the field checks, pruning of old done tasks, the display order every view shares, and the usage line shown beside it. Design: `refdocs/research/console-models-tasks-mcp.md` §2.
+The task list as a library: the `tasks.json` schema, the field checks, pruning of old done tasks, the display order every view shares, and the usage line shown beside it. Design: `refdocs/research/console-models-tasks-mcp.md` §2.
 
 The path is always the caller's. The console keeps the file at `tools/console/.state/tasks.json`; the whiteboard reads the same file.
 
@@ -22,9 +22,10 @@ The path is always the caller's. The console keeps the file at `tools/console/.s
 
 - `read_tasks(path) -> TaskList(tasks, updated_at)`.
 - `set_task(path, id, TaskChange(name, pct, status, next, you), now) -> Task`: upsert; `None` fields stay as they are (a new task needs `name`, and starts `queued` at 0%). Raises `TaskError` (a `ValueError`) for a bad field, writing nothing.
+- `mirror_source(path, source, rows, now) -> int`: replace every row tagged `source` (a Task's optional `source` field, `""` for rows the removed `console tasks set` wrote) with `rows`, keeping other rows; bad rows and id clashes are skipped. The console mirrors the sessions daemon's manager tasks in as `agents`.
 - `mark_done(path, id, now)`, `remove_task(path, id, now)`: `TaskError` for an unknown id.
 - `group_tasks(tasks) -> TaskGroups(active, queued, done)`: active by pct (highest first), queued in file order, done newest first; `needs_you` and `overall_pct` (the mean over active and queued).
-- `read_usage(path, now) -> UsageSummary | None`: the 5-hour and weekly windows (None once reset), fresh agents over all sessions and the file's age. `None` means "unreadable right now, keep your last copy" (the usage README's reader rules); a missing file is `NO_USAGE`.
+- `read_usage(path, now) -> UsageSummary | None`: the 5-hour and weekly windows (None once reset), fresh agents over all sessions and the file's age. Each window also has `changed_at` (when its reading last changed, or None), `seen_at` and `source` (who last confirmed it, or None), and `fable_week` is the same kind of window for the Fable week, and `sessions` maps a session id to `SessionUsage(agents, updated_at)` for sessions with fresh agents. `None` means "unreadable right now, keep your last copy" (the usage README's reader rules); a missing file is `NO_USAGE`. `UsageSummary.last_reading` is a `LastReading(window, used_pct, changed_at, source)`: the newest stored window even if it has reset (`source` defaults to `status_line`), or None with no valid window; it words "no reading since ...".
 - `prune(tasks, now)`, `check_task(task)`, `task_to_dict(task)`.
 - `StateFileError` (re-exported from `signal_jsonstate`): the file couldn't be locked, read or written.
 

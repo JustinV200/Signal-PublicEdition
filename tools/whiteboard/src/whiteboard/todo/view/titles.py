@@ -2,7 +2,7 @@
 
 Plan lines carry notes meant for the agents that keep them, not for a glance across
 the room: source tags such as "(site)" and "(mail)", long parentheticals listing files
-or status, struck-through done parts ("~~Reading 1 video~~ done 2026-10-09."), and clauses
+or status, struck-through done parts ("~~Recipe 1 video~~ done 2026-10-09."), and clauses
 after a comma or colon. The rules, in order, all deterministic:
 1. Struck-through parts are dropped, with a "done <date>" note right after them.
 2. Every parenthetical longer than SHORT_NOTE_CHARS is dropped, wherever it sits.
@@ -10,8 +10,8 @@ after a comma or colon. The rules, in order, all deterministic:
    notes, like "(attend)", stay.
 4. A title still over MAX_TITLE_CHARS is cut at its first clause break (", ", "; ",
    ": ", " - ", " – ", " — ") that keeps MIN_HEAD_CHARS to MAX_TITLE_CHARS, so the
-   kept part still says what the item is ("Check A3, A5, A7, A9 in Classroom", not
-   "Check A3"). With no such break it's cut at the last space within MAX_TITLE_CHARS
+   kept part still says what the item is ("Check B3, B5, B7, B9 in the tracker", not
+   "Check B3"). With no such break it's cut at the last space within MAX_TITLE_CHARS
    and ends in an ellipsis.
 """
 

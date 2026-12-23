@@ -7,6 +7,7 @@ fill this process made.
 
 from vault.audit import AuditLog
 from vault.confirm import DialogConfirmer
+from vault.dialogs.child import run_dialog_child
 from vault.fill import (
     FillDeps,
     FilledRegistry,
@@ -15,7 +16,7 @@ from vault.fill import (
     scrub_text,
 )
 from vault.fill.page_protocol import PageLike
-from vault.models import CredentialInfo, FillResult
+from vault.models import AddResult, CredentialInfo, FillResult
 from vault.paths import default_audit_path, default_store_path
 from vault.store import load_vault, vault_exists
 from vault.unlock import unlocker_for
@@ -61,6 +62,26 @@ async def fill_login(page: PageLike, credential_id: str, *, submit: bool = False
         raises, except asyncio.CancelledError.
     """
     return await fill_login_with(_default_deps(), page, credential_id, submit=submit)
+
+
+async def request_login_add(credential_id: str, name: str, origin: str) -> AddResult:
+    """Ask the owner, in the vault's own window, to save a new login. No secret is supplied.
+
+    Runs `vault dialog add` as an agent request (policy always: an agent can't choose
+    "fill without asking"). The owner types the username and password in the window.
+
+    Args:
+        credential_id: The id to store it under.
+        name: The display name.
+        origin: The exact https origin it may be filled on.
+
+    Returns:
+        AddResult(ok, reason, credential_id); reason is a fixed code. Never raises,
+        except asyncio.CancelledError.
+    """
+    args = ["add", credential_id, f"--name={name}", f"--origin={origin}", "--via=agent"]
+    reply = await run_dialog_child(args)
+    return AddResult(reply.ok, reply.reason, reply.credential_id)
 
 
 async def has_filled_fields(page: PageLike) -> bool:

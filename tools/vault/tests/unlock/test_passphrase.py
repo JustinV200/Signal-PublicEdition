@@ -1,10 +1,14 @@
 """Passphrase unlocker with a fake prompt, real scrypt and real DPAPI."""
 
+import sys
+
 import pytest
 
 from vault.crypto import ScryptParams
 from vault.unlock import UnlockError
 from vault.unlock.passphrase import PassphraseUnlocker
+
+pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="uses the real DPAPI")
 
 FAST_PARAMS = ScryptParams(n=2**14)
 CHALLENGE = b"c" * 32

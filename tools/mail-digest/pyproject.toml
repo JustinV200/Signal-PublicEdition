@@ -5,8 +5,8 @@ description = "Locked-down headless Claude Code runs that keep life/ current: th
 authors = [
     { email = "owner@example.com" }
 ]
-requires-python = "==3.12.*"
 license = "PolyForm-Noncommercial-1.0.0"
+requires-python = "==3.12.*"
 # Standard library, plus signal-untrusted (packages/untrusted, itself stdlib only),
 # the shared frame the assignment checker puts page text in before a model reads it.
 dependencies = [
@@ -15,7 +15,7 @@ dependencies = [
 
 [project.scripts]
 mail-digest = "mail_digest.digest:main"
-# On-demand course-site check (refdocs/research/checker-v2.md). Only the owner starts it.
+# On-demand course-site check. Only the owner starts it.
 assignment-check = "mail_digest.assignment_check:main"
 
 [build-system]

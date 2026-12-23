@@ -1,7 +1,7 @@
 """One task in tasks.json: its fields, their limits, and the checks on them.
 
-tasks.json is written by the orchestrator through `console tasks set` and read
-by the console page and the whiteboard grid, so every field is checked on the
+tasks.json is written by the console's mirror of the sessions daemon's tasks and
+read by the console page and the whiteboard grid, so every field is checked on the
 way in, and a hand-edited entry that fails the checks is skipped on the way out.
 """
 
@@ -50,6 +50,9 @@ class Task:
         next: The next step, one line ("" if none).
         you: What the owner must do; required while status is needs_you.
         updated_at: ISO time of the last change (local, with offset).
+        source: Who owns the row ("" for rows the removed `console tasks set` wrote,
+            which the console drops at start; "agents" for rows the console mirrors
+            from the sessions daemon, see mirror.py).
     """
 
     id: str
@@ -59,6 +62,7 @@ class Task:
     next: str
     you: str
     updated_at: str
+    source: str = ""
 
 
 def check_task(task: Task) -> Task:
@@ -101,11 +105,12 @@ def task_from_dict(raw: Any) -> Task:
             next=raw.get("next", ""),
             you=raw.get("you", ""),
             updated_at=raw.get("updated_at", ""),
+            source=raw.get("source", ""),
         )
     except KeyError as error:
         raise TaskError(f"a task is missing {error.args[0]}") from error
-    if not isinstance(task.updated_at, str):
-        raise TaskError("updated_at must be a string")
+    if not isinstance(task.updated_at, str) or not isinstance(task.source, str):
+        raise TaskError("updated_at and source must be strings")
     return check_task(task)
 
 

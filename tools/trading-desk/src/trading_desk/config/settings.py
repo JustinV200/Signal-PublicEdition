@@ -1,9 +1,9 @@
 """load_settings: config.toml over the code defaults, validated into a frozen Settings.
 
 Top-level fred_api_key plus the tables [pack], [big_win], [trading], [models], [pdt],
-[cadence], [notifier], [research], [sources], [stream], [signals], [presets.<name>], [limits.<name>]
-and [[books]]. A missing file means all defaults and no books. config.example.toml
-documents every key.
+[cadence], [notifier], [research], [fundamentals], [sources], [stream], [signals],
+[presets.<name>], [limits.<name>] and [[books]]. A missing file means all defaults and no
+books. config.example.toml documents every key.
 """
 
 import tomllib
@@ -38,10 +38,12 @@ from trading_desk.config.paths import DEFAULT_CONFIG_PATH
 from trading_desk.config.secret import Secret
 from trading_desk.config.sections import (
     Cadences,
+    Fundamentals,
     Notifier,
     PdtRule,
     Research,
     parse_cadences,
+    parse_fundamentals,
     parse_notifier,
     parse_pdt,
     parse_research,
@@ -58,6 +60,7 @@ TOP_LEVEL_KEYS = (
     "cadence",
     "notifier",
     "research",
+    "fundamentals",
     "sources",
     "presets",
     "limits",
@@ -95,7 +98,7 @@ class Settings:
             the owner, re-arming each step (7.12).
         fred_api_key: FRED API key ("" = FRED off in practice).
         models: Model per agent role and the per-call timeout (config/models.py).
-        pdt, cadences, notifier, research: See config/sections.py.
+        pdt, cadences, notifier, research, fundamentals: See config/sections.py.
         sources: Data source name -> on/off.
         presets, limits: Preset name -> effective knobs / hard limits. These are read-only
             mappings of frozen dataclasses, so no code path can change a limit after load
@@ -115,6 +118,7 @@ class Settings:
     cadences: Cadences
     notifier: Notifier
     research: Research
+    fundamentals: Fundamentals
     sources: Mapping[str, bool]
     presets: Mapping[str, Preset]
     limits: Mapping[str, RiskLimits]
@@ -134,7 +138,7 @@ class Settings:
 
     def secret_values(self) -> tuple[str, ...]:
         """Every configured secret's real value, for log redaction (spec 13); unset ones skipped."""
-        secrets = [self.fred_api_key, self.notifier.webhook_url]
+        secrets = [self.fred_api_key, self.notifier.webhook_url, self.fundamentals.finnhub_key]
         for book in self.books:
             secrets += [book.key_id, book.secret_key]
         return tuple(secret.reveal() for secret in secrets if secret.is_set())
@@ -176,6 +180,7 @@ def load_settings(path: Path | None = None) -> Settings:
         cadences=parse_cadences(table(raw, "cadence", "")),
         notifier=parse_notifier(table(raw, "notifier", "")),
         research=parse_research(table(raw, "research", "")),
+        fundamentals=parse_fundamentals(table(raw, "fundamentals", "")),
         sources=parse_sources(table(raw, "sources", "")),
         presets=presets,
         limits=limits,

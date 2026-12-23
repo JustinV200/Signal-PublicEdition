@@ -1,157 +1,209 @@
-"""SessionManager: the daemon's operations on managed sessions (start, send, resume, stop, ...).
+"""SessionManager: the daemon's operations on its agents (create, send, resume, adopt, stop, ...).
 
-Owns every ManagedSession and persists their records after each change. On
-load, sessions that were live when the daemon last ran are marked stopped:
-their CLI processes are gone, but their Claude session ids can be resumed.
+Holds every ManagedSession (one per agent: main, a manager or an adopted
+session) through AgentTable (agent_table.py), which also loads, saves and
+shows them. At most one main exists: ensure_main creates it only when there
+is none. An adopted session still open in VS Code or a terminal is driven
+through daemon.adopt; once it is closed there, resume takes it over through
+the SDK. A session is never resumed while another process has it open, since
+two writers fork its transcript.
 """
 
-import asyncio
+import dataclasses
 import logging
 import uuid
-from collections.abc import Callable
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-from signal_hub_notify import Notifier
-
-from claude_sessions.approvals import Approver, validate_permission_mode
+from claude_sessions.agents import LaunchSpec
+from claude_sessions.approvals import validate_permission_mode
+from claude_sessions.daemon.adopt import refuse_record_open_elsewhere
+from claude_sessions.daemon.adopt_table import AdoptTable
+from claude_sessions.daemon.lifecycle import send_after_reload, start_saved
+from claude_sessions.daemon.lifecycle.local_data import forget_closed, forget_local_data
+from claude_sessions.daemon.lookup import find_by_ref, find_live_on, find_main
+from claude_sessions.daemon.private.folders import discard_data, refuse_private_folder
+from claude_sessions.daemon.private.waiting import resume_unstarted
+from claude_sessions.daemon.records import apply_update, new_record
+from claude_sessions.daemon.room_mark import RoomMark
 from claude_sessions.daemon.session import (
+    AgentRole,
     ManagedSession,
-    SessionDeps,
+    Sent,
     SessionError,
     SessionRecord,
-    SessionState,
-    SessionStore,
+    refuse_room_resume,
+    refuse_switching,
+    refuse_unlaunchable,
+    sent_status,
     session_status,
-    session_summary,
 )
-from claude_sessions.repos import RepoNotFoundError, require_inside_roots
-from claude_sessions.sdk import ClientFactory, LaunchSpec
+from claude_sessions.ipc.ops import AgentRequest
+from claude_sessions.models import ModelRefused, launch_model
 
 logger = logging.getLogger(__name__)
 
-ID_PREFIX = "s-"
-ID_HEX_CHARS = 8
-DEFAULT_LAST_N = 3
-_LIVE_STATES = frozenset(
-    {SessionState.IDLE, SessionState.WORKING, SessionState.AWAITING_PERMISSION}
-)
 
-# Finds the folder an existing Claude session ran in (repos.find_transcript_cwd).
-FindTranscriptCwd = Callable[[str], Path | None]
+class SessionManager(AdoptTable):
+    """Every managed session, keyed by managed id, and the operations on them."""
 
+    async def create_manager(self, request: AgentRequest) -> dict[str, Any]:
+        """Create and launch a manager. Returns once its CLI is starting.
 
-@dataclass(frozen=True)
-class ManagerDeps:
-    """The manager's collaborators; tests pass fakes for all but the store.
-
-    Attributes:
-        store: Persists records.
-        client_factory: Builds SDK clients.
-        approver: Decides tool calls.
-        notifier: Sends voice notifications.
-        find_transcript_cwd: Looks up where an unmanaged Claude session ran.
-        clock: Seconds since the epoch.
-        repo_roots: Sessions may only run in folders inside these.
-    """
-
-    store: SessionStore
-    client_factory: ClientFactory
-    approver: Approver
-    notifier: Notifier
-    find_transcript_cwd: FindTranscriptCwd
-    clock: Callable[[], float]
-    repo_roots: tuple[Path, ...]
-
-
-class SessionManager:
-    """Every managed session, keyed by managed id."""
-
-    def __init__(self, deps: ManagerDeps) -> None:
-        """Create an empty manager; call load() to restore persisted sessions."""
-        self._deps = deps
-        self._session_deps = SessionDeps(
-            deps.client_factory, deps.approver, deps.notifier, self._save, deps.clock
-        )
-        self._sessions: dict[str, ManagedSession] = {}
-
-    def load(self) -> None:
-        """Restore records from the store, marking formerly live sessions stopped."""
-        for record in self._deps.store.load():
-            if record.state in _LIVE_STATES:
-                record.state = SessionState.STOPPED
-            self._sessions[record.id] = ManagedSession(record, self._session_deps)
-        logger.info("Loaded %d managed sessions", len(self._sessions))
-        self._save()
-
-    async def start(
-        self, repo: str, prompt: str, model: str | None = None, permission_mode: str = "default"
-    ) -> dict[str, Any]:
-        """Start a new session in a repo folder. Returns once the CLI is starting.
+        The CLI runs in request.cwd, else request.worktree, else request.repo.
+        Its parent is main, when main exists.
 
         Args:
-            repo: Absolute path of an existing folder inside a repo root.
-            prompt: The first user message.
-            model: Model name or alias, or None/"" for the settings' default.
-            permission_mode: "default", "acceptEdits" or "plan".
+            request: Where and how to launch, and the first prompt.
 
         Returns:
-            The new session's status (state "working").
+            The new manager's status (state "working").
 
         Raises:
-            SessionError: repo isn't an existing local folder inside a repo root.
+            SessionError: A folder isn't an existing local folder inside a repo root, or the
+                rules refuse the model. No record is left.
             PermissionModeError: The mode isn't allowed.
         """
-        mode = validate_permission_mode(permission_mode)
-        repo_path = self._contained(repo)
-        record = self._new_record(repo_path, model or None, mode, str(uuid.uuid4()))
+        return await self._create(request, AgentRole.MANAGER)
+
+    async def _create(self, request: AgentRequest, role: AgentRole) -> dict[str, Any]:
+        """Create and launch main or a manager (see create_manager); only one main may exist."""
+        mode = validate_permission_mode(request.permission_mode)
+        repo_path = self._contained(request.repo)
+        # Checked even when cwd is given: d05 deletes record.worktree on remove.
+        worktree = str(self._contained(request.worktree)) if request.worktree else None
+        cwd = self._contained(request.cwd or worktree or request.repo)
+        refuse_private_folder(cwd, worktree)
+        main = find_main(self._sessions.values())
+        if role is AgentRole.MAIN and main is not None:
+            raise SessionError(f"Main already exists as {main.record.id}; there is only one.")
+        try:
+            capped = launch_model(request.model, role is AgentRole.MANAGER, role=role.value)
+        except ModelRefused as error:  # owner_start and ensure_main handle SessionError.
+            raise SessionError(str(error)) from error
+        spec = LaunchSpec(cwd, capped.model, mode, session_id=str(uuid.uuid4()))
+        record = new_record(spec, self._deps.clock())
+        record.repo_name = repo_path.name or str(repo_path)
+        record.role, record.name = role, request.name or ""
+        record.worktree, record.branch = worktree, request.branch
+        record.scratch = request.scratch
+        record.parent = main.record.id if main is not None else None
+        record.owner_request = request.owner_request
+        record.model_why = " ".join(filter(None, (request.why, capped.note))) or None
+        self.keep_prompt(record, request.prompt)
+        mark = request.room_mark
+        if mark is not None:
+            mark = dataclasses.replace(mark, at=record.created_at)  # "Marked at birth", exactly.
         session = ManagedSession(record, self._session_deps)
-        self._sessions[record.id] = session
-        spec = LaunchSpec(repo_path, record.model, mode, session_id=record.claude_session_id)
-        session.launch(prompt, spec)
-        logger.info("Started session %s in %s", record.id, repo_path)
-        return session_status(session, 0)
+        is_newly_marked = self.admit(session, mark)
+        try:
+            session.launch(request.prompt, spec)
+        except Exception:
+            # Nothing started, so no record stays: main's would keep the refused model for good.
+            self._drop_unlaunched(record.id)
+            raise
+        if is_newly_marked:
+            self.publish_mark(record)
+        logger.info("Started %s %s in %s", role.value, record.id, cwd)
+        status = session_status(session, 0)
+        if capped.words:
+            status["model_capped"] = capped.words
+        return status
 
-    async def send(self, session_id: str, prompt: str) -> dict[str, Any]:
-        """Send a prompt to a live, idle session (see ManagedSession.send for errors)."""
-        session = self._get(session_id)
-        await session.send(prompt)
-        return session_status(session, 0)
+    async def ensure_main(self, request: AgentRequest) -> dict[str, Any]:
+        """Return main's status, creating main from request when there is none.
 
-    def status(self, session_id: str, last_n: int = DEFAULT_LAST_N) -> dict[str, Any]:
-        """A session's status with its newest last_n assistant texts.
+        A main that isn't live is returned as is; the ensure_main op restarts it (lifecycle).
+
+        Args:
+            request: Used only when main has to be created.
 
         Raises:
-            SessionError: No session has this id.
+            SessionError, PermissionModeError: See create_manager.
         """
-        return session_status(self._get(session_id), last_n)
+        main = find_main(self._sessions.values())
+        if main is not None:
+            return session_status(main, 0)
+        return await self._create(request, AgentRole.MAIN)
 
-    async def resume(self, session_ref: str, prompt: str) -> dict[str, Any]:
+    async def send(self, agent_id: str, prompt: str, interrupt: bool = False) -> dict[str, Any]:
+        """Send a prompt; it queues while a turn runs (see ManagedSession.send for errors).
+
+        Returns the status plus the prompt's turn_id and whether it queued. An agent
+        marked by a repo-scoped reload_tools is reloaded here, with this prompt. A manager
+        that isn't running but has a saved job is started with it (lifecycle.start_saved).
+        """
+        session = self._get(agent_id)
+        if session.record.first_prompts and not session.is_live:
+            await self.resume(agent_id, prompt)
+            session = self._get(agent_id)
+            return sent_status(session, Sent(session.last_queued_id, queued=True))
+        self.note_later(session, prompt)
+        reloaded = await send_after_reload(self, agent_id, prompt, interrupt)
+        if reloaded is not None:
+            return reloaded
+        session = self._get(agent_id)
+        return sent_status(session, await session.send(prompt, interrupt))
+
+    async def interrupt(self, agent_id: str) -> dict[str, Any]:
+        """Stop the agent's running turn; a no-op when none runs (see ManagedSession.interrupt)."""
+        session = self._get(agent_id)
+        await session.interrupt()
+        return session_status(session, 0)
+
+    async def resume(
+        self, session_ref: str, prompt: str, mark: RoomMark | None = None
+    ) -> dict[str, Any]:
         """Resume a stopped session, or adopt and resume any existing Claude session.
 
         Args:
             session_ref: A managed id, or a Claude session id (managed or not).
-            prompt: The user message to continue with.
+            prompt: The user message to continue with; it goes after a saved job, if there is one.
+            mark: What the prompt's text marks it with, or None.
 
         Returns:
             The session's status (state "working").
 
         Raises:
-            SessionError: The session is already live, no transcript or folder
-                for it can be found, or its folder is outside the repo roots.
+            SessionError: A room's run; live here, switching models or open in VS Code or a
+                terminal; no transcript or folder for it, or one outside the repo roots.
         """
-        session = self._find(session_ref) or await self._adopt(session_ref)
+        session = find_by_ref(self._sessions, session_ref)
+        job = session.record.private if session else None
+        if job is not None and job.first_prompt is not None:
+            return resume_unstarted(self, session, prompt)
+        await refuse_room_resume(session, session_ref)
+        # Before the record is made or marked: a refused resume leaves both as they were.
+        refuse_unlaunchable(self.adapter, session.record.model if session else None)
+        is_new_record = False
+        if session is None:
+            session, is_new_record = await self._adopt_transcript(session_ref)
         record = session.record
-        # Any live record on this transcript counts: two CLIs resuming one transcript conflict.
-        live = self._live_on(record.claude_session_id)
-        if live is not None:
-            raise SessionError(f"Session {live.record.id} is already running; use send instead.")
-        repo_path = self._contained(record.repo_path)
-        spec = LaunchSpec(
-            repo_path, record.model, record.permission_mode, resume=record.claude_session_id
-        )
-        session.launch(prompt, spec)
+        try:
+            await self.refuse_if_open_elsewhere(record)
+            refuse_switching(self._sessions.get(record.id))  # No await up to admit.
+            # Any live record on this transcript counts: two CLIs on one transcript conflict.
+            by = find_live_on(self._sessions.values(), record.claude_session_id)
+            if by is not None:
+                raise SessionError(f"Session {by.record.id} is already running; use send instead.")
+            repo_path = self._contained(record.repo_path)
+            spec = LaunchSpec(
+                repo_path, record.model, record.permission_mode, resume=record.claude_session_id
+            )
+            if record.role is AgentRole.ADOPTED:  # Taken over: the SDK resumes it from here on.
+                session = ManagedSession(record, self._session_deps)
+            is_newly_marked = self.admit(session, mark)
+            self.note_later(session, prompt)
+            if record.first_prompts:
+                start_saved(self, session, prompt)
+            else:
+                session.launch(prompt, spec)
+        except Exception:
+            if is_new_record:  # Nothing started, so the record made for it goes again.
+                self._drop_unlaunched(record.id)
+            raise
+        forget_closed(self._deps.store.folder, record.id)  # If an auto-close kept it.
+        if is_newly_marked:
+            self.publish_mark(record)
         logger.info("Resumed Claude session %s as %s", record.claude_session_id, record.id)
         return session_status(session, 0)
 
@@ -165,88 +217,45 @@ class SessionManager:
         await session.stop()
         return session_status(session, 0)
 
-    def list(self) -> list[dict[str, Any]]:
-        """Summaries of every managed session, most recently updated first."""
-        sessions = sorted(self._sessions.values(), key=lambda s: s.record.updated_at, reverse=True)
-        return [session_summary(session) for session in sessions]
+    async def remove(self, agent_id: str, *, can_undo: bool = False) -> dict[str, Any]:
+        """Stop an agent and forget its record. A local conversation goes too, unless can_undo.
 
-    async def stop_all(self) -> None:
-        """Stop every live session (daemon shutdown)."""
-        live = [session for session in self._sessions.values() if session.is_live]
-        await asyncio.gather(*(session.stop() for session in live))
+        Raises:
+            SessionError: No agent has this id, or it is main (main is never removed).
+        """
+        session = self._get(agent_id)
+        if session.record.role is AgentRole.MAIN:
+            raise SessionError("Main can't be removed; it stays up while the console runs.")
+        await self.remove_helpers(agent_id)
+        await session.stop()
+        discard_data(self._deps.store.private_root, session.record)
+        del self._sessions[agent_id]
+        forget_local_data(self._deps.store.folder, session.record, can_undo=can_undo)
+        self._deps.bus.forget(agent_id)
+        self._save()
+        logger.info("Removed agent %s", agent_id)
+        await self.tell_removed(session.record)
+        return {"id": agent_id, "removed": True}
 
-    def _get(self, session_id: str) -> ManagedSession:
-        """The session with this managed id, or SessionError."""
-        session = self._sessions.get(session_id)
-        if session is None:
-            raise SessionError(
-                f"No managed session {session_id!r}; list_managed_sessions shows them."
-            )
-        return session
+    def update(self, agent_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+        """Rename or retask an agent (a manager main repurposes, spec 7.2).
 
-    def _find(self, session_ref: str) -> ManagedSession | None:
-        """A session by managed id, else the newest one with this Claude session id."""
-        if session_ref in self._sessions:
-            return self._sessions[session_ref]
-        matches = [s for s in self._sessions.values() if s.record.claude_session_id == session_ref]
-        return max(matches, key=lambda s: s.record.updated_at, default=None)
+        Args:
+            agent_id: The agent's id.
+            changes: New values for name, current_task, progress_pct and/or next_step.
 
-    def _live_on(self, claude_session_id: str) -> ManagedSession | None:
-        """A live session running this Claude session id, or None."""
-        return next(
-            (
-                s
-                for s in self._sessions.values()
-                if s.is_live and s.record.claude_session_id == claude_session_id
-            ),
-            None,
-        )
+        Returns:
+            The agent's status.
 
-    async def _adopt(self, claude_session_id: str) -> ManagedSession:
-        """Create a managed record for an existing, unmanaged Claude session."""
-        cwd = await asyncio.to_thread(self._deps.find_transcript_cwd, claude_session_id)
-        if cwd is None:
-            raise SessionError(
-                f"No Claude session {claude_session_id!r} found in ~/.claude/projects; "
-                "list_sessions shows the existing ones."
-            )
-        # A concurrent resume of the same id may have adopted it while we looked.
-        existing = self._find(claude_session_id)
-        if existing is not None:
-            return existing
-        # A transcript's cwd is data from disk; it gets the same check as a caller's path.
-        record = self._new_record(self._contained(cwd), None, "default", claude_session_id)
-        session = ManagedSession(record, self._session_deps)
-        self._sessions[record.id] = session
-        return session
+        Raises:
+            SessionError: No agent has this id, changes is empty, or it names
+                another field.
+        """
+        session = self._get(agent_id)
+        apply_update(session.record, changes, self._deps.clock())
+        self._save()
+        return session_status(session, 0)
 
-    def _new_record(
-        self, repo_path: Path, model: str | None, mode: str, claude_session_id: str
-    ) -> SessionRecord:
-        """A fresh record in the stopped state (launch() moves it on)."""
-        now = self._deps.clock()
-        return SessionRecord(
-            id=f"{ID_PREFIX}{uuid.uuid4().hex[:ID_HEX_CHARS]}",
-            repo_name=repo_path.name or str(repo_path),
-            repo_path=str(repo_path),
-            claude_session_id=claude_session_id,
-            model=model,
-            permission_mode=mode,
-            state=SessionState.STOPPED,
-            created_at=now,
-            updated_at=now,
-        )
-
-    def _contained(self, folder: str | Path) -> Path:
-        """The folder fully resolved, or SessionError unless it is a local folder inside a root."""
-        try:
-            return require_inside_roots(folder, self._deps.repo_roots)
-        except RepoNotFoundError as error:
-            raise SessionError(str(error)) from error
-
-    def _save(self) -> None:
-        """Persist every record; a failed write is logged and retried on the next change."""
-        try:
-            self._deps.store.save(session.record for session in self._sessions.values())
-        except OSError:
-            logger.exception("Couldn't save the sessions file; sessions keep running in memory")
+    async def refuse_if_open_elsewhere(self, record: SessionRecord) -> None:
+        """Refuse a conversation that VS Code or a terminal has open."""
+        await refuse_record_open_elsewhere(record, self._sessions)

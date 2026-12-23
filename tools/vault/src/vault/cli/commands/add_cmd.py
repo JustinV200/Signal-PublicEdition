@@ -11,15 +11,15 @@ import asyncio
 from vault.audit import EVENT_ADD
 from vault.cli.context import CliContext
 from vault.cli.exclusions import excluded_category
+from vault.cli.lock import dialog_lock
+from vault.cli.meta_fields import validated_meta_fields
 from vault.cli.terminal import CliError, read_hidden_twice, require_interactive_stdin
 from vault.crypto import DecryptionError
-from vault.origin import OriginError, origin_of_url, parse_registered_origin
 from vault.store import (
-    CREDENTIAL_ID_PATTERN,
     DEFAULT_POLICY,
-    MAX_NAME_CHARS,
     CredentialMeta,
     CredentialRecord,
+    VaultData,
     VaultHeader,
     load_vault,
     save_vault,
@@ -46,34 +46,6 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _origin_from_input(text: str, context: CliContext) -> str:
-    """A bare origin as-is; a full https URL is cut down to its origin, saying so."""
-    try:
-        return parse_registered_origin(text)
-    except OriginError:
-        origin = origin_of_url(text.strip())  # same rules; raises if the URL is bad
-    context.out(f"using origin {origin}")
-    return origin
-
-
-def _validated_meta_fields(
-    args: argparse.Namespace, context: CliContext
-) -> tuple[str, str, tuple[str, ...]]:
-    """Check id, name and origins; return them canonicalised."""
-    if not CREDENTIAL_ID_PATTERN.match(args.id):
-        raise CliError("id must be 1-64 chars of a-z, 0-9, _ or -, starting with a letter or digit")
-    name = args.name.strip()
-    if not 0 < len(name) <= MAX_NAME_CHARS:
-        raise CliError(f"name must be 1-{MAX_NAME_CHARS} characters")
-    try:
-        origins = tuple(
-            dict.fromkeys(_origin_from_input(origin, context) for origin in args.origin)
-        )
-    except OriginError as error:
-        raise CliError(f"bad --origin: {error}") from None
-    return args.id, name, origins
-
-
 def _owner_accepts_category(
     context: CliContext, credential_id: str, name: str, origins: tuple[str, ...]
 ) -> bool:
@@ -86,6 +58,14 @@ def _owner_accepts_category(
         "they can reset or drain other accounts, and an agent logged in there can do the same."
     )
     return context.ask_line(f"Type '{CONFIRM_WORD}' to store it anyway: ").strip() == CONFIRM_WORD
+
+
+def _load_without(context: CliContext, credential_id: str) -> VaultData:
+    """Load the vault; CliError if `credential_id` is already in it."""
+    data = load_vault(context.store_path)
+    if data.find(credential_id) is not None:
+        raise CliError(f"{credential_id} already exists; remove it first to replace it")
+    return data
 
 
 async def _seal(
@@ -103,10 +83,11 @@ def run(args: argparse.Namespace, context: CliContext) -> int:
         CliError: Not a terminal, invalid input, duplicate id, or unlock failed.
     """
     require_interactive_stdin(context.stdin)
-    credential_id, name, origins = _validated_meta_fields(args, context)
-    data = load_vault(context.store_path)
-    if data.find(credential_id) is not None:
-        raise CliError(f"{credential_id} already exists; remove it first to replace it")
+    credential_id, name, origins = validated_meta_fields(
+        args.id, args.name, args.origin, context.out
+    )
+    # Checked before the prompts, so a duplicate fails early.
+    _load_without(context, credential_id)
     if not _owner_accepts_category(context, credential_id, name, origins):
         context.out("not added")
         return EXIT_CANCELLED
@@ -118,13 +99,16 @@ def run(args: argparse.Namespace, context: CliContext) -> int:
     meta = CredentialMeta(
         credential_id, name, origins, username_hint(username), dict(DEFAULT_POLICY)
     )
-    try:
-        record = asyncio.run(_seal(context, data.header, meta, username, password))
-    except (UnlockError, DecryptionError):
-        raise CliError("could not unlock the vault; nothing was added") from None
-    finally:
-        del username, password
-    save_vault(context.store_path, data.with_record(record))
+    # Not held while typing. Reloaded under it: the store may have changed meanwhile.
+    with dialog_lock(context.lock_path):
+        data = _load_without(context, credential_id)
+        try:
+            record = asyncio.run(_seal(context, data.header, meta, username, password))
+        except (UnlockError, DecryptionError):
+            raise CliError("could not unlock the vault; nothing was added") from None
+        finally:
+            del username, password
+        save_vault(context.store_path, data.with_record(record))
     context.audit.record(EVENT_ADD, credential_id, RESULT_OK)
     context.out(f"added {credential_id}")
     return 0

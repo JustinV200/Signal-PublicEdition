@@ -5,9 +5,13 @@ the hook procedures directly with the structs Windows would pass.
 """
 
 import ctypes
+import sys
 from ctypes import wintypes
 
 import pytest
+
+if sys.platform != "win32":
+    pytest.skip("Windows input hooks", allow_module_level=True)
 
 from sleepmode.keeper import input_hooks
 from sleepmode.keeper.input_hooks import InputHooks

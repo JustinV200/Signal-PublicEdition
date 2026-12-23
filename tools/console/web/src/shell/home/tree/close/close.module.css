@@ -1,0 +1,10 @@
+/* The `Checking…` words while Close looks at what a close would cancel. Tokens only. */
+.checking {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* The wrapper that anchors returning focus takes no box of its own. */
+.anchor {
+  display: contents;
+}

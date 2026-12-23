@@ -1,4 +1,4 @@
-"""Run one action step (voice hub start/stop or a whiteboard command) and say what happened.
+"""Run one action step (voice hub, whiteboard or sleepmode command) and say what happened.
 
 The hub calls are the same functions `console hub start|stop` runs, with the
 same safety: start refuses while a hub runs, stop asks the hub to exit
@@ -15,8 +15,10 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from signal_console.actions.plans import HubStep, Step, WhiteboardStep
-from signal_console.actions.whiteboard_cli import StepFailed, run_whiteboard
+from signal_console.actions.cli_process import StepFailed
+from signal_console.actions.plans import HubStep, SleepStep, Step, WhiteboardStep
+from signal_console.actions.sleepmode_cli import run_sleepmode
+from signal_console.actions.whiteboard_cli import run_whiteboard
 from signal_console.hub import HubError, HubRecord, start_hub, stop_hub, wait_for_hub
 
 log = logging.getLogger(__name__)
@@ -31,12 +33,14 @@ class ActionTools:
         stop_hub: signal_console.hub.stop_hub.
         run_whiteboard: Runs `whiteboard <args>` and returns its stdout, or raises StepFailed.
         wait_for_hub: signal_console.hub.wait_for_hub.
+        run_sleepmode: Runs `sleepmode <args>` and returns its stdout, or raises StepFailed.
     """
 
     start_hub: Callable[[Path], HubRecord] = start_hub
     stop_hub: Callable[[Path], bool] = stop_hub
     run_whiteboard: Callable[[Sequence[str]], Awaitable[str]] = run_whiteboard
     wait_for_hub: Callable[[Path, HubRecord], bool] = wait_for_hub
+    run_sleepmode: Callable[[Sequence[str]], Awaitable[str]] = run_sleepmode
 
 
 async def run_step(
@@ -55,6 +59,9 @@ async def run_step(
     """
     if isinstance(step, HubStep):
         return await _run_hub(step, state_dir, tools, unlock)
+    if isinstance(step, SleepStep):
+        await tools.run_sleepmode(step.args)
+        return step.done_text
     return await _run_whiteboard(step, tools)
 
 

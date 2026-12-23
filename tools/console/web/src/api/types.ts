@@ -1,33 +1,14 @@
 // Wire types for the console backend (tools/console/src). Everything the
-// server sends is untrusted until api/parse.ts has checked its shape.
+// server sends is untrusted until api/parse.ts has checked its shape. The
+// agent events' types are in agents/types.ts.
+import type { ModelSettings } from "./models/types";
+import type { AgentEvent, Appearance } from "./agents/types";
+import type { QuestionEvent } from "./questions/types";
+import type { RoomEvent } from "./rooms/types";
+import type { UsageWindowName } from "./ui/prefs";
 
 /** `starting`: the hub process is up but not listening yet (loading its models). */
 export type VoicePhase = "starting" | "listening" | "thinking" | "speaking" | "off";
-
-/** The orchestrator's turn, from its turn hooks (start, end, idle) and usage.json's agents. */
-export type TurnStateName = "working" | "agents" | "idle" | "stale" | "unknown";
-
-export interface TurnStatus {
-  state: TurnStateName;
-  /** Epoch ms the open turn started (the hook's stamp); null with no turn open. */
-  startedAt: number | null;
-  /** Epoch ms of the last hook from the session; null before any. */
-  lastActivityAt: number | null;
-  /** Running subagents; null when unknown. */
-  agents: number | null;
-  /** usage.json and the last Stop disagree on `agents` (it is the lower one). */
-  agentsUnsure: boolean;
-}
-
-export interface OrchestratorState {
-  claimed: boolean;
-  /** The claimed session is still open (its inbox pipe exists); false with no claim. */
-  alive: boolean;
-  label: string;
-  /** When the session claimed the console (ISO); null with no claim or an older server. */
-  claimedAt: string | null;
-  turn: TurnStatus;
-}
 
 export interface VoiceState {
   running: boolean;
@@ -58,9 +39,21 @@ export interface BoardState {
   itemCount: number | null;
   /** The whiteboard daemon answered. False until the first board request starts it. */
   online: boolean;
+  /** How many projector pages are connected; null when it is off or sends none. */
+  pagesConnected: number | null;
+  /** The camera in words (`1920x1080 via msmf`); null when unknown. */
+  camera: string | null;
+  /** Whether the camera is calibrated; null when unknown. */
+  calibrated: boolean | null;
+  /** Whether the board is fitted to the projector; null when unknown. */
+  fitted: boolean | null;
+  /** The board's size in board pixels; null when unknown. */
+  stage: { width: number; height: number } | null;
+  /** Words when the daemon answered but not with its status; null otherwise. */
+  error: string | null;
 }
 
-/** A model and effort; null means unknown (now) or not set (a pick). */
+/** A model and effort; null means not set. */
 export interface ModelPick {
   model: string | null;
   effort: string | null;
@@ -72,23 +65,32 @@ export interface ModelChoices {
   effort: (string | null)[];
 }
 
-export type ModelTarget = "orchestrator" | "voice";
-export type ModelField = keyof ModelChoices;
+export type ModelTarget = "orchestrator" | "agents";
+export type ModelField = keyof ModelChoices | "ceiling";
+
+/** The model ceiling, "Highest model agents may use"; `unreadable` when its file is bad (agents cap at sonnet). */
+export interface CeilingState {
+  ceiling: string | null;
+  unreadable: boolean;
+}
 
 export interface ModelsState {
   orchestrator: {
-    /** The claimed session's model and last effort; null with no claim. */
-    now: ModelPick | null;
     /** settings.local.json's pick for new Signal sessions; null when the file can't be read. */
     next: ModelPick | null;
   };
-  /** Voice's pick; null fields mean audiohub.toml decides. */
-  voice: ModelPick;
-  choices: Record<ModelTarget, ModelChoices>;
+  /** Null from a server that predates the ceiling. */
+  agents: CeilingState | null;
+  /** Settings > Models' picks; null from an older server. */
+  settings: ModelSettings | null;
+  choices: {
+    orchestrator: ModelChoices;
+    /** The ceiling list a pick indexes into (null first: no limit); null from an older server. */
+    agents: { ceiling: (string | null)[] } | null;
+  };
 }
 
 export interface ServerState {
-  orchestrator: OrchestratorState;
   voice: VoiceState;
   board: BoardState;
   /** Null from an older server. */
@@ -100,6 +102,8 @@ export interface ServerState {
    * runs from any folder. Cached for while the server is down; null from an older server.
    */
   openCommand: string | null;
+  /** The PC page's saved look, so it follows a change made elsewhere; null on the phone. */
+  appearance: Appearance | null;
 }
 
 /** `console` is the UI's own `note` rows; the server never sends it as a message role. */
@@ -112,20 +116,28 @@ export interface Message {
   text: string;
   at: string | number;
   kind: MessageKind;
+  /** The agent a reply came from (or a send went to); none for main on an older server. */
+  agent?: string;
+  /** The reply was cut off (an error or Stop & send) and shows `(interrupted)`. */
+  interrupted?: boolean;
+  /** A reply's `agent|messageId|part`: the streamed text it replaces (agents' streamKeyOf). */
+  streamKey?: string;
 }
 
-/** A console notice, e.g. the orchestrator claim changed; shown in the chat stream. */
+/** A console notice, e.g. main restarted; shown in the chat stream. */
 export interface Note {
   id: string;
   text: string;
   at: string | number;
+  /** The agent it is about (main restarted, a compaction, a usage warning); none for the console's own. */
+  agent?: string;
 }
 
 /**
- * `sent`: a typed message reached the orchestrator. A button's action goes
- * `running` (the server is running it), then `done` or `failed`.
+ * `sent`: a typed message reached the agent now; `queued`: the agent was busy, so it waits for the running turn (a
+ * `failed` can still follow it); a button's action goes `running`, then `done` or `failed`.
  */
-export type DeliveryStatus = "sent" | "running" | "done" | "failed";
+export type DeliveryStatus = "sent" | "queued" | "running" | "done" | "failed";
 
 export interface Delivery {
   /** The delivery event's own id (replayed events repeat it). */
@@ -175,6 +187,16 @@ export interface UsageInfo {
   agents: number;
   /** The usage file's last write; null when it has none. */
   updatedAt: string | null;
+  /** The newest stored window, even an expired one; null with none. Words "no reading since". */
+  lastReading: LastReading | null;
+}
+
+/** The usage file's newest window reading: which window, when, and who wrote it. */
+export interface LastReading {
+  window: UsageWindowName;
+  usedPct: number;
+  at: string | null;
+  source: string;
 }
 
 /** The `tasks` event: tasks in display order plus the usage line. */
@@ -193,7 +215,7 @@ export interface TasksPayload {
 
 export type DeviceState = "on" | "off" | "unknown";
 
-/** One device row (System's DEVICES group); `words` always says the state. */
+/** One device row (Settings' DEVICES group); `words` always says the state. */
 export interface DeviceRow {
   id: string;
   name: string;
@@ -223,7 +245,7 @@ export type CheckLevel = "ok" | "attention" | "fail";
 
 /** One of the console's own checks (GET /api/health), as `console doctor` prints it. */
 export interface ConsoleCheck {
-  /** Stable, e.g. `turn-hook` (TURN_HOOK_CHECK); never a socket name or token. */
+  /** Stable, e.g. `web-build`; never a socket name or token. */
   id: string;
   name: string;
   level: CheckLevel;
@@ -237,10 +259,6 @@ export interface ConsoleCheck {
   command: string;
 }
 
-/** The checks whose state other views word: Claude's turn state and the model strip. */
-export const TURN_HOOK_CHECK = "turn-hook";
-export const SESSION_HOOK_CHECK = "session-hook";
-
 /** One parsed SSE event from GET /api/events. */
 export type ServerEvent =
   | { type: "state"; data: ServerState }
@@ -248,7 +266,14 @@ export type ServerEvent =
   | { type: "message"; data: Message }
   | { type: "delivery"; data: Delivery }
   | { type: "voice"; data: VoiceEvent }
-  | { type: "note"; data: Note };
+  | { type: "note"; data: Note }
+  /** A schedule changed (a console write): the Scheduler and that tool's page re-read at once. */
+  | { type: "schedules"; data: { id: string; tool: string } }
+  /** A desktop shell brought this window forward for an agent's chat (null: Main's). */
+  | { type: "show"; data: { id: string; agent: string | null } }
+  | AgentEvent
+  | QuestionEvent
+  | RoomEvent;
 
 export type ActionName =
   | "voice.start"
@@ -258,8 +283,15 @@ export type ActionName =
   | "board.idle"
   | "board.realign"
   | "board.calibrate"
-  | "board.update";
+  | "board.outline"
+  | "board.fit"
+  | "board.update"
+  | "board.stop"
+  | "sleep.on"
+  | "sleep.off";
 
 export interface ActionArgs {
   name?: string;
+  /** `sleep.on`: when to wake (`07:00`, `7am` or an ISO date-time); left out for no wake time. */
+  wakeAt?: string;
 }

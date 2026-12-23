@@ -1,4 +1,4 @@
-/* Devices, as System's YOU and DEVICES groups: the header words, the
+/* Devices, as Settings' YOU and DEVICES groups: the header words, the
    Away/Here block, the device rows (shape, name, state words, action), then
    the camera panel when open. The Away block and the camera are the global
    .panel; these add only their layout. */
@@ -31,21 +31,23 @@
   flex-wrap: wrap;
   gap: 1ch;
   margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .untilLabel {
   color: var(--fg-2);
 }
 
-/* 33ch: the 28ch placeholder, the side padding and the border, plus a little slack, so it shows in full. */
+/* 33ch: the 28ch placeholder, the side padding and the border, plus a little slack, so it shows in full; the row's width on a phone. */
 .until {
-  width: 33ch;
+  width: min(33ch, 100%);
   height: var(--control-height);
   padding: 0 1ch;
   color: var(--fg);
   background: var(--bg);
   border: 1px solid var(--fg-3);
-  border-radius: 3px;
+  border-radius: var(--radius);
 }
 
 .until::placeholder {
@@ -55,7 +57,7 @@
 .list {
   list-style: none;
   border: 1px solid var(--rule);
-  border-radius: 3px;
+  border-radius: var(--radius);
 }
 
 .row {
@@ -63,7 +65,7 @@
   grid-template-columns: 2ch 24ch minmax(0, 1fr) auto;
   align-items: center;
   gap: 1ch;
-  padding: 6px 1ch 6px 0.5ch;
+  padding: var(--sp-3) 1ch var(--sp-3) 0.5ch;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -115,7 +117,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 8px;
+  padding-bottom: var(--sp-4);
   color: var(--fg-2);
 }
 
@@ -127,7 +129,7 @@
 
 .problem {
   color: var(--warn);
-  padding-top: 6px;
+  padding-top: var(--sp-3);
 }
 
 @media (max-width: 720px) {

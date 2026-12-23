@@ -72,6 +72,6 @@ def _user_error_types() -> tuple[type[Exception], ...]:
     """Errors caused by config or environment that the user can fix."""
     # Imported only once an error needs checking: audiohub.audio loads
     # sounddevice and numpy (~0.4 s), which most commands never use.
-    from audiohub.audio import AudioStreamError, DeviceNotFoundError
+    from audiohub.audio import AudioStreamError, DeviceNotFoundError, PactlError
 
-    return (ConfigError, DeviceNotFoundError, AudioStreamError)
+    return (ConfigError, DeviceNotFoundError, AudioStreamError, PactlError)

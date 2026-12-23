@@ -25,6 +25,11 @@ STATUSLINE = (
     "It also sets Claude Code's status line in your user settings, unless you have your own."
 )
 
+# What a tool's skills add: the consent page is where they're approved (no separate dialog).
+SKILLS_ADDED = (
+    "the {names} skill to your own skills folder, so every Claude Code session can use it."
+)
+
 
 class Grants(NamedTuple):
     """What one finished tool grants, as the plan worked it out."""
@@ -33,10 +38,15 @@ class Grants(NamedTuple):
     has_servers: bool  # it adds at least one MCP server
     sets_statusline: bool  # a done step of it sets the user's status line
     runs_claude: bool  # a done step of it registers an unattended Claude run
+    skills: tuple[str, ...] = ()  # the skills setup copies into the user's skills folder
 
 
 def consent_line(tool: Tool, grants: Grants) -> str:
-    """`<tool name>: <what Claude may do without asking>`, from what `tool` grants."""
+    """`<tool name>: <what Claude may do without asking>`, from what `tool` grants.
+
+    A tool with skills ends with the sentence naming them (setup copies them into the user's
+    skills folder; the consent page is where they're approved).
+    """
     if grants.allow or tool.hooks or grants.runs_claude:
         words = tool.consent or UNWORDED
     elif grants.has_servers:
@@ -45,4 +55,7 @@ def consent_line(tool: Tool, grants: Grants) -> str:
         words = ADDS_NOTHING
     if grants.sets_statusline:
         words = f"{words} {STATUSLINE}"
+    if grants.skills:
+        added = SKILLS_ADDED.format(names=", ".join(grants.skills))
+        words = f"adds {added}" if words == ADDS_NOTHING else f"{words} It also adds {added}"
     return f"{tool.name}: {words}"

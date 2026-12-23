@@ -6,14 +6,20 @@ import type { ServerState } from "../api";
 
 const HASH_KEY_PARAM = "k";
 // `console open --view setup --tool mail` adds `&v=setup&t=mail` after the key.
+// `console phone pair` opens `#pair=<key>`: a one-time key to pair a plain browser.
+const HASH_PAIR_PARAM = "pair";
 const HASH_VIEW_PARAM = "v";
 const HASH_TOOL_PARAM = "t";
+// `console open --agent <id>` adds `&a=<id>`: Home opens at that agent's chat.
+const HASH_AGENT_PARAM = "a";
 
-/** What the opening URL asked for: the login key, and a view and tool to open on. */
+/** What the opening URL asked for: the login key, and a view, tool or agent to open on. */
 export interface HashLink {
   key: string | null;
+  pair: string | null;
   view: string | null;
   tool: string | null;
+  agent: string | null;
 }
 
 export interface SessionApi {
@@ -27,13 +33,15 @@ export type SessionOutcome =
   | { kind: "out"; reason: string; openCommand: string | null }
   | { kind: "down"; error: unknown };
 
-/** The key, view and tool from a `#k=<key>&v=<view>&t=<tool>` hash (each null if absent). */
+/** The key (or pairing key), view, tool and agent from a `#k=<key>&v=<view>&t=<tool>&a=<agent>` hash (each null if absent). */
 export function readHashLink(hash: string): HashLink {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   return {
     key: params.get(HASH_KEY_PARAM),
+    pair: params.get(HASH_PAIR_PARAM),
     view: params.get(HASH_VIEW_PARAM),
     tool: params.get(HASH_TOOL_PARAM),
+    agent: params.get(HASH_AGENT_PARAM),
   };
 }
 

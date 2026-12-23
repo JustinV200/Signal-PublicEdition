@@ -1,6 +1,6 @@
 # Signal
 
-Signal is a personal assistant system for Claude Code that runs on your own PC, built for Windows and Linux. It gives Claude local tools: a gated web browser, Gmail and Calendar, a daily mail digest, a password vault, a catch-up brief for when you're away, background Claude sessions, a task console, spoken notifications and music control, a projector whiteboard, a sleep mode that darkens screens and lights, and a job-application runner, plus rules that have one agent plan the work, hand it to helper agents, and get every result checked by a fresh reviewer. You pick only the tools you want, and setup installs, signs in and checks each one for you.
+Signal is a personal assistant system for Claude Code that runs on your own PC, built for Windows and Linux. It gives Claude local tools: a gated web browser, Gmail and Calendar, a daily mail digest, a password vault, a catch-up brief for when you're away, background Claude sessions, a task console, spoken notifications and music control, a projector whiteboard, a sleep mode that darkens screens and lights, and a job-application runner, plus rules that have one agent plan the work, hand it to helper agents, and get every result checked by a fresh reviewer. You pick only the tools you want, and setup installs and checks each one for you and opens the sign-ins it needs.
 
 ## What you can do with it
 
@@ -18,7 +18,7 @@ Claude can draft mail on its own but sending it needs you to click Allow, and th
 
 - Windows 11, or Linux. Linux here means tested on Arch with Hyprland.
 - [uv](https://docs.astral.sh/uv/) (it brings Python with it) and [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
-- Microsoft Edge for the console, the browser tool and mail sign-in, and [Node.js LTS](https://nodejs.org) for the console's web page. On Linux the browser tool also works with Chromium, Chrome or Brave.
+- Microsoft Edge for the console and the browser tool, and [Node.js LTS](https://nodejs.org) for the console's web page. On Linux the console and the browser tool also work with Chromium, Chrome or Brave.
 - A Google Cloud project if you want Gmail or Calendar. Setup walks you through it, it takes about 15 minutes.
 
 Some tools need special things, so skip them if you don't have these.
@@ -26,7 +26,7 @@ Some tools need special things, so skip them if you don't have these.
 - The whiteboard needs a projector, a webcam and a real whiteboard.
 - Text messages needs an Android phone with Google Messages, and you build its engine from source with Go.
 - KeyForge needs your own trained model, none is included.
-- The job-application runner's job scan covers US new-graduate software jobs only.
+- The job-application runner needs your own resume and profile, and you tell it your field, roles, experience level, places and job sources. The ready-made source lists are mostly US tech, for anything else it searches the web and the job sites you name.
 - An NVIDIA GPU is optional. Voice and the analysis chamber use it if you have one. The analysis chamber downloads the large GPU build of PyTorch either way.
 - Spotify search and queue need Spotify Premium.
 
@@ -37,9 +37,9 @@ Agents can also run on local models or Codex. Both are off by default and Linux 
 ```
 git clone https://github.com/JustinV200/Signal-PublicEdition
 cd Signal-PublicEdition
-.\setup.cmd        # Windows (or double-click setup.cmd)
-./setup.sh         # Linux
 ```
+
+Then on Windows run `.\setup.cmd` (or double-click it), and on Linux run `./setup.sh`.
 
 This opens the setup window, a wizard in the Signal console that runs each step with a button and shows its output live. Add `--no-ui` to stay in the terminal. You can also open Claude Code in this folder and say "set up". If you stop partway, run it again and it carries on where you left off.
 
@@ -94,6 +94,8 @@ There are also skills you can call from Claude Code. [council](.claude/skills/co
 - [SETUP.md](SETUP.md) covers what setup does, changing settings later and removing a tool.
 - [AGENTS.md](AGENTS.md) has the rules every agent working in this repo follows.
 - [life/README.md](life/README.md) explains the optional folder for your own notes and plans.
+
+Some comments and tool docs cite things like "spec 7.2" or "plan D4". Those are design notes that aren't published, you can ignore them.
 
 ## License
 

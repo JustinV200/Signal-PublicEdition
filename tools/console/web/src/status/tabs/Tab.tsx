@@ -1,10 +1,11 @@
-// One view tab in the status line: a bordered box with the view's name and
+// One tab in the shell's tab row: a bordered box with the view's name and
 // its live status words; the keyboard shortcut is the tooltip (Help lists
 // them too), which keeps the tabs to one row. Only the active tab is in the
-// Tab order (a roving tabindex: TabRow moves focus with the arrow keys). The
+// Tab order (a roving tabindex: ShellTabs moves focus with the arrow keys). The
 // status text is keyed by `textKey`, so a change of state fades the new
 // wording in; ticking numbers inside it keep the key. The console tour's
-// stop reads `◂ tour` after the words, so the bar and its tab line up.
+// stop reads `◂ tour` after the words, so the bar and its tab line up. Home's
+// `N needs you` can stay under 720px, where the other status words hide.
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Mark } from "../../ui";
@@ -21,6 +22,8 @@ interface TabProps {
   textKey: string;
   /** The console tour's bar is showing this tab's stop: the tab reads `◂ tour`. */
   isTourStop?: boolean;
+  /** The status words stay under 720px too (Home's `N needs you`). */
+  keepsWordsNarrow?: boolean;
   children?: ReactNode;
 }
 
@@ -32,6 +35,7 @@ export function Tab({
   onClick,
   textKey,
   isTourStop = false,
+  keepsWordsNarrow = false,
   children,
 }: TabProps) {
   // Nothing fades on the first paint; only a later change of wording does.
@@ -53,7 +57,16 @@ export function Tab({
     >
       <span className={styles.tabName}>{name}</span>
       {children && (
-        <span key={textKey} className={`${styles.tabStatus} ${hasChanged ? "anim-fade" : ""}`}>
+        <span
+          key={textKey}
+          className={[
+            styles.tabStatus,
+            keepsWordsNarrow && styles.tabStatusKeep,
+            hasChanged && "anim-fade",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        >
           {children}
         </span>
       )}

@@ -1,6 +1,6 @@
 """`audiohub run [--no-listen] [--input-wav FILE] [--phone]`: the hub, until Ctrl+C.
 
-Full mode is the voice loop: glasses mic -> Whisper -> Claude -> kernel ->
+Full mode is the voice loop: audio-device mic -> Whisper -> Claude -> kernel ->
 TTS, with the notification server alongside. `--no-listen` runs a
 speak-only hub (kernel, notifications and voice output; no mic or Claude
 session). `--input-wav` feeds a file in instead of the mic. `--phone` hears
@@ -9,6 +9,7 @@ and speaks through the phone page instead of local devices (phone_mode.py).
 
 import argparse
 import asyncio
+import signal
 import sys
 
 from audiohub.cli.command import Command
@@ -57,12 +58,22 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
     else:
         parts = build_parts(settings, args.listen, HubIo(source=args.input_wav))
         hub = Conversation(settings, args.listen, parts).run()
+    if sys.platform != "win32":
+        _stop_on_sigterm()
     try:
         asyncio.run(hub)
     except HubStartError as error:
         print(f"audiohub: error: {error}", file=sys.stderr)
         return EXIT_USER_ERROR
     return EXIT_OK
+
+
+def _stop_on_sigterm() -> None:
+    """Make SIGTERM (logout, a stopped service) stop the hub like Ctrl+C, restoring the music."""
+    # A hub started in the background inherits SIGINT ignored, which would swallow
+    # the signal raised below (and asyncio only takes over Python's own handler).
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.signal(signal.SIGTERM, lambda signum, frame: signal.raise_signal(signal.SIGINT))
 
 
 def _option_conflict(args: argparse.Namespace) -> str | None:

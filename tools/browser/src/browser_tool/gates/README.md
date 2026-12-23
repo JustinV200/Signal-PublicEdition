@@ -15,7 +15,7 @@ Owner confirmation for sensitive actions such as buying, paying, sending, postin
   - It runs in a child process (the event loop keeps going) and shows one dialog at a time.
   - It denies by itself after `timeout_s`. A dialog that fails to show also counts as no.
 - `build_dialog_text(request)` builds the dialog body: the action, site, frame and reason.
-- `ActionRules(patterns).find_match(texts) -> str | None` does case-insensitive regex matching.
+- `ActionRules(patterns, timed=False).find_match(texts) -> str | None` does case-insensitive regex matching. `timed=True` (the owner's `[gates] patterns`) matches in one long-lived worker process (`custom_patterns.py`, `pattern_worker.py`; started when `ConfirmRules` is built) under a 50 ms limit. On a timeout or a dead worker it kills the worker, restarts it on the next check, and counts the check as a match (fail toward asking, logged once). `ConfirmRules.close()` stops it.
 - `ConfirmRules(category_patterns, always_confirm, extra_patterns=())` sorts sensitive actions into "ask" and "log".
   - It keeps one `ActionRules` per category. The categories and their patterns are `browser_tool.config.CATEGORY_PATTERNS`, `always_confirm` is `[gates] always_confirm`, and `extra_patterns` is `[gates] patterns`, which always ask.
   - `check(category, reason) -> GateCheck` asks only if `category` is in `always_confirm`. `None` is for rules that only log.

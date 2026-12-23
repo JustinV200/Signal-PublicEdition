@@ -1,7 +1,8 @@
 """DecisionLog: the append-only JSONL record of every model call (spec 7.14), kept forever.
 
 One file per UTC month, `decisions-YYYY-MM.jsonl` under .state/logs. Records are only ever
-appended, so orders placed after a call go in a later "orders" record with the same call_id.
+appended, so orders placed after a call go in a later "orders" record with the same call_id;
+each on-demand research round of a decision goes in a "research" record under its packet_id.
 Every configured secret is masked before a line is written (spec 13): keys must never reach
 a log, even if a model or an error message echoes one.
 """
@@ -15,6 +16,7 @@ from typing import Any
 MASK = "***"
 KIND_CALL = "call"
 KIND_ORDERS = "orders"
+KIND_RESEARCH = "research"
 
 
 class DecisionLog:
@@ -45,6 +47,15 @@ class DecisionLog:
         self._append(
             {"kind": KIND_ORDERS, "call_id": call_id, "packet_id": packet_id, "orders": orders}
         )
+
+    def log_research(self, packet_id: str, round_record: dict[str, Any]) -> None:
+        """Append one on-demand research round of a decision (agents.review.research_rounds).
+
+        Args:
+            packet_id: The decision's packet id.
+            round_record: The round's number, book, questions and their answers.
+        """
+        self._append({"kind": KIND_RESEARCH, "packet_id": packet_id} | round_record)
 
     def _append(self, record: dict[str, Any]) -> None:
         """Stamp, redact and append one line."""

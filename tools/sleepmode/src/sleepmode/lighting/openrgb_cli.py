@@ -25,7 +25,8 @@ from sleepmode.shared import popen_detached
 log = logging.getLogger(__name__)
 
 SERVER_ARGS = ("--server", "--startminimized")
-_DETACHED = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+# DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP, as numbers so this imports on Linux too.
+_DETACHED = 0x00000008 | 0x00000200
 
 # Opens a fresh SDK client, or answers None if the server isn't up.
 Connect = Callable[[], OpenRGBClient | None]

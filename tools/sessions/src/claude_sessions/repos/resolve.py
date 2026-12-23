@@ -73,8 +73,8 @@ def locate_repo(repo: str, roots: Iterable[Path], max_depth: int) -> Path:
 
 def _match_by_name(name: str, repos: Sequence[Repo]) -> Repo:
     """Exact name match (case-sensitive, then not), then a unique substring match."""
-    # Case matters first: "OtherRepo" (the folder the owner works in) and its inner
-    # git repo "Otherrepo" are both real, and the exact spelling picks one.
+    # Case matters first: "webshop" (the folder the owner works in) and its inner
+    # git repo "Webshop" are both real, and the exact spelling picks one.
     exact_case = [repo for repo in repos if repo.name == name]
     if len(exact_case) == 1:
         return exact_case[0]

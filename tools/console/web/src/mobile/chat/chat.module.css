@@ -1,0 +1,148 @@
+/* Phone Chat: the agent list, the rows' bodies (messages' MessageFrame
+   draws the head and the bubble), replies in the theme's text face, and the
+   bottom composer (quick asks, box, Stop & send, Send). Code blocks and
+   tables scroll inside their own box (markdown's styles); the page never
+   does. */
+.log {
+  display: flex;
+  flex-direction: column;
+}
+
+.note {
+  white-space: pre-wrap;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.plain {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+
+/* Replies read in the theme's text face; inline code keeps the mono face. */
+.reply {
+  font-family: var(--font-text);
+  line-height: 1.5;
+}
+
+/* A reply cut off by an error or a Stop & send keeps its text, marked in words. */
+.interrupted {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  font-style: italic;
+}
+
+/* The agent list above the log: capped, so the conversation keeps the screen. */
+.agents {
+  max-height: 34vh;
+  overflow: auto;
+  border-bottom: var(--border-width) solid var(--rule);
+}
+
+.reply :not(pre) > code {
+  font-family: var(--font-mono);
+}
+
+.delivery {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+/* The cross stays beside the words; the words wrap in their own column and
+   Retry drops below when the row is too narrow. */
+.failed {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 1ch;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.failedWords {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1ch;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.failedWords > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pinned {
+  display: grid;
+  gap: var(--sp-3);
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+
+.pinned:empty {
+  display: none;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-block: var(--sp-4);
+  border-top: 1px solid var(--rule);
+  background: var(--bg);
+}
+
+.asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4) 1ch;
+}
+
+/* Wraps, so Stop & send and Send never push the page wider than the phone. */
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-4) 1ch;
+}
+
+/* 16px, so the phone doesn't zoom in on focus. */
+.box {
+  flex: 1 1 12em;
+  min-width: 0;
+  min-height: 48px;
+  max-height: 30dvh;
+  padding: var(--sp-3) 1ch;
+  font-size: 16px;
+  color: var(--fg);
+  background: var(--bg-2);
+  border: 1px solid var(--fg-3);
+  border-radius: var(--radius);
+  resize: none;
+}
+
+.box::placeholder {
+  color: var(--fg-3);
+}
+
+/* For screen readers only. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The words under the box while it holds only Reply's prefill. */
+.hint {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}

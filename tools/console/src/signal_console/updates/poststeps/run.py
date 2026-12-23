@@ -1,6 +1,6 @@
 """Run the post-steps an update or undo needs (spec 7.3 step 4), logging each one.
 
-Order: `uv sync --frozen` per changed tool, `npm ci` + build of the console's
+Order: `setup sync <name>` per changed tool or package, `npm ci` + build of the console's
 page, a running voice hub restarted, the setup health check, then the console
 itself (only when everything before worked, so a broken update leaves the old
 console up to offer Undo and Hand to Claude). A failing step is logged and the
@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from signal_console.updates.poststeps.plan import PostPlan, plan_post_steps
+from signal_console.updates.poststeps.plan import OWN_VENV_PACKAGES, PostPlan, plan_post_steps
 
 Log = Callable[[str], None]
 CONSOLE_WEB = Path("tools") / "console" / "web"
@@ -76,13 +76,19 @@ class PostSteps:
     def _commands(self, plan: PostPlan) -> list[tuple[list[str], Path]]:
         """The (argv, cwd) of each sync and build step, in order."""
         commands = [
-            (["uv", "sync", "--frozen"], self._repo_root / "tools" / tool)
-            for tool in plan.sync_tools
+            ([*self._tools.setup_prefix, "sync", name], self._repo_root)
+            for name in plan.sync_tools
+            if self._has_project(name)
         ]
         if plan.build_web:
             web = self._repo_root / CONSOLE_WEB
             commands += [(["npm", "ci"], web), (["npm", "run", "build"], web)]
         return commands
+
+    def _has_project(self, name: str) -> bool:
+        """False once an update or undo removed the tool: there is nothing left to sync."""
+        parent = "packages" if name in OWN_VENV_PACKAGES else "tools"
+        return (self._repo_root / parent / name / "pyproject.toml").is_file()
 
     def _command(self, argv: list[str], cwd: Path, log: Log) -> bool:
         log(f"> {' '.join(argv)}")

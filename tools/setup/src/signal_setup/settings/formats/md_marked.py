@@ -1,7 +1,7 @@
 """Marked values inside Markdown prose: `<!-- setting:key -->value<!-- /setting -->`.
 
 For settings that live in a sentence rather than a `- Label: value` line, such as the
-context-handoff threshold in AGENTS.md section 4. The markers are HTML comments, so the
+context-handoff threshold in AGENTS.md. The markers are HTML comments, so the
 rendered page shows only the value, and only marked values count (prose with `<...>`
 slots or example hosts is never read as a placeholder).
 """

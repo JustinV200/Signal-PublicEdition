@@ -87,6 +87,12 @@ class HelloUnlocker:
         finally:
             wipe(signature)
 
+    async def derive_again(self, challenge: bytes, unlock_params: Mapping[str, Any]) -> None:
+        """One try per operation: a key that didn't open the vault ends it."""
+
+    async def remember(self, challenge: bytes, kek: bytearray) -> None:
+        """Nothing is cached: the owner is asked every time."""
+
 
 def _kek_from_signature(signature: bytearray, challenge: bytes) -> bytearray:
     """HKDF-SHA256 the signature into the KEK, salted with the per-vault challenge."""

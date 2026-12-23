@@ -1,10 +1,10 @@
 """Async playback of whole audio buffers on an output device.
 
-`Speaker.play` resolves the device spec (indexes change when Bluetooth
-reconnects), opens a mono stream at the device's native rate, resamples the
-buffer to that rate, and waits until PortAudio has played it out, with a
-deadline in case the device stalls. `stop()` cuts playback short. TTS output
-(24 kHz from Kokoro) is the usual input.
+`Speaker.play` selects the device (indexes change when Bluetooth
+reconnects, and `auto` follows the connected headset), opens a mono stream at
+the device's native rate, resamples the buffer to that rate, and waits until
+PortAudio has played it out, with a deadline in case the device stalls.
+`stop()` cuts playback short. TTS output (24 kHz from Kokoro) is the usual input.
 """
 
 import asyncio
@@ -15,11 +15,12 @@ import numpy as np
 import sounddevice as sd
 
 from audiohub.audio.resample import resample
+from audiohub.audio.selection import AUTO
 from audiohub.audio.streams import AudioStreamError, close_stream, open_mono_stream, start_stream
 
 # Extra time allowed beyond the buffer's duration before playback counts as
-# stalled. Covers stream start-up and Bluetooth buffering, plus the glasses'
-# switch to the Hands-Free profile when their mic opens, which was measured
+# stalled. Covers stream start-up and Bluetooth buffering, plus a headset's
+# switch to the Hands-Free profile when its mic opens, which was measured
 # delaying a 1 s tone by up to 1.7 s.
 PLAYBACK_DEADLINE_MARGIN_S = 5.0
 
@@ -60,11 +61,11 @@ class Speaker:
     Call `play` and `stop` from the asyncio loop thread.
     """
 
-    def __init__(self, device: str | int | None = None) -> None:
+    def __init__(self, device: str | int | None = AUTO) -> None:
         """Remember the output device; it is resolved and opened per `play` call.
 
         Args:
-            device: Device spec (name substring, index, or None for the default).
+            device: "auto" (or None), a name substring, or an index; see `select_device`.
         """
         self._device_spec = device
         self._current: tuple[_PlaybackBuffer, asyncio.Event] | None = None
@@ -84,7 +85,6 @@ class Speaker:
 
         Raises:
             RuntimeError: If another `play` is already in progress.
-            DeviceNotFoundError: If the spec matches no current output device.
             AudioStreamError: If the device can't be opened or started, or
                 playback doesn't finish within its duration plus
                 PLAYBACK_DEADLINE_MARGIN_S.

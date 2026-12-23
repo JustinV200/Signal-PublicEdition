@@ -1,5 +1,5 @@
 // Which wizard page is open, once the tool list has loaded: the page kept in
-// the store (`setupPage`, set by the strip, Back and Next, or by a System
+// the store (`setupPage`, set by the strip, Back and Next, or by a Settings
 // tools row's button or `#t=<tool>` asking for a tool), so leaving Setup and
 // coming back lands on it again; else, on the first visit or when that page
 // is gone (its tool unpicked), where setup stopped

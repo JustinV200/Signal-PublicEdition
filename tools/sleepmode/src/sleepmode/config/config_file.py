@@ -17,7 +17,7 @@ from sleepmode.config.paths import CONFIG_FILE
 
 _SECTIONS = {"lighting", "input"}
 _LIGHTING_KEYS = {"enabled", "openrgb_path", "off_commands", "restore_commands"}
-_INPUT_KEYS = {"mouse_move_px", "mouse_move_window_s"}
+_INPUT_KEYS = {"mouse_wakes", "mouse_move_px", "mouse_move_window_s"}
 
 
 class ConfigError(ValueError):
@@ -43,7 +43,7 @@ class LightingSettings:
 
 @dataclass(frozen=True)
 class InputSettings:
-    """The [input] section: how far the mouse must move to wake sleep mode.
+    """The [input] section: whether the mouse wakes sleep mode, and how far it must move.
 
     Optical mice jitter by a few pixels on their own, so a move only wakes once the
     cursor spans mouse_move_px (across or down) within mouse_move_window_s. A deliberate
@@ -53,10 +53,12 @@ class InputSettings:
     Attributes:
         mouse_move_px: Pixels the cursor must span, horizontally or vertically.
         mouse_move_window_s: Seconds that span must happen within.
+        mouse_wakes: False when only a key wakes it: no move, click or wheel does.
     """
 
     mouse_move_px: float = 100.0
     mouse_move_window_s: float = 1.5
+    mouse_wakes: bool = True
 
 
 def load_lighting_settings(path: Path = CONFIG_FILE) -> LightingSettings:
@@ -80,14 +82,19 @@ def load_input_settings(path: Path = CONFIG_FILE) -> InputSettings:
 
     Raises:
         ConfigError: The file can't be read or parsed, or [input] has an unknown key or
-            a value that isn't a positive number.
+            a value of the wrong type.
     """
     section = _read_section(path, "input")
     unknown = set(section) - _INPUT_KEYS
     if unknown:
         raise ConfigError(f"{path.name}: unknown [input] key(s) {sorted(unknown)}")
-    values = {key: _positive_number(section, key, path.name) for key in section}
-    return InputSettings(**values)
+    mouse_wakes = section.get("mouse_wakes", True)
+    if not isinstance(mouse_wakes, bool):
+        raise ConfigError(f"{path.name}: [input] mouse_wakes isn't true or false")
+    distances = {
+        key: _positive_number(section, key, path.name) for key in section if key != "mouse_wakes"
+    }
+    return InputSettings(**distances, mouse_wakes=mouse_wakes)
 
 
 def _read_section(path: Path, name: str) -> dict[str, Any]:

@@ -19,7 +19,7 @@ class Phase(StrEnum):
 
 @dataclass(frozen=True)
 class Ask:
-    """Send `request` (wake phrase stripped) to the brain.
+    """Send `request` (wake phrase stripped) to the fast path or main.
 
     Attributes:
         request: What the user asked, in their own words.

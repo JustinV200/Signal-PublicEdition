@@ -1,0 +1,37 @@
+[project]
+name = "signal-fleet"
+version = "0.1.0"
+description = "Signal's fleet: move this install to another PC (`fleet migrate`)."
+requires-python = "==3.12.*"
+# Everything else is the standard library; signal-jsonstate gives the one-run lock.
+dependencies = ["signal-jsonstate"]
+
+[project.scripts]
+fleet = "signal_fleet.cli.main:main"
+
+[build-system]
+requires = ["uv_build==0.12.15"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+signal-jsonstate = { path = "../../packages/jsonstate", editable = true }
+
+[dependency-groups]
+dev = [
+    "pytest==9.1.1",
+    "ruff==0.17.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# importlib mode lets test files share basenames across the mirrored folders.
+addopts = ["--import-mode=importlib"]
+# So tests can import the shared helpers in tests/support.
+pythonpath = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]

@@ -5,13 +5,13 @@ fake Confirmer and a fake LoginFiller instead.
 """
 
 import weakref
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from playwright.async_api import Page
 
 from browser_tool.actions.snapshot_cache import SnapshotCache
 from browser_tool.backends import Backend
-from browser_tool.config import CATEGORY_PATTERNS, Settings
+from browser_tool.config import CATEGORY_PATTERNS, GateSettings, Settings
 from browser_tool.cookie_store import CookieMode
 from browser_tool.credentials import LoginFiller
 from browser_tool.gates import Confirmer, ConfirmRules
@@ -30,6 +30,11 @@ NO_VAULT_PASSWORD_REFUSAL = (
     "refused: this is a password or one-time-code field. This browser has no saved "
     "logins: never type passwords or codes."
 )
+
+
+def _confirm_rules(gates: GateSettings) -> ConfirmRules:
+    """The gate rules for `gates`: the built-in categories plus the owner's own patterns."""
+    return ConfirmRules(CATEGORY_PATTERNS, gates.always_confirm, gates.patterns)
 
 
 class RefLabels:
@@ -123,9 +128,7 @@ class ActionContext:
         return cls(
             settings=settings,
             policy=policy,
-            rules=ConfirmRules(
-                CATEGORY_PATTERNS, settings.gates.always_confirm, settings.gates.patterns
-            ),
+            rules=_confirm_rules(settings.gates),
             session=BrowserSession(
                 settings,
                 policy,
@@ -137,3 +140,14 @@ class ActionContext:
             confirmer=confirmer,
             filler=filler,
         )
+
+    def replace_gates(self, gates: GateSettings) -> None:
+        """Swap in new [gates] rules between actions (the live re-read, server.live_gates).
+
+        The host policy and the session are never touched: site access is baked into
+        Edge's launch flags. The old rules' pattern worker is stopped.
+        """
+        old_rules = self.rules
+        self.settings = replace(self.settings, gates=gates)
+        self.rules = _confirm_rules(gates)
+        old_rules.close()

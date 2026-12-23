@@ -5,7 +5,7 @@ Adds, changes, deletes and answers events, one Calendar write each, behind the o
 ## Public API
 
 - `EventChanges(client, gate, zone=None)`:
-  - `create(NewEvent) -> AgendaEvent`: on a calendar he can edit, with the tool's private marker, no attendees, `sendUpdates=none`. Never asks.
+  - `create(NewEvent) -> AgendaEvent`: on a calendar they can edit, with the tool's private marker, no attendees, `sendUpdates=none`. Never asks.
   - `update(EventRef, EventEdit) -> AgendaEvent`: title, times, location or description only, `sendUpdates=none`. A new start alone keeps the length; a timed value keeps the old `timeZone` (repeating events need one).
   - `delete(EventRef)`: the event, the one occurrence, or the series. `sendUpdates=none`.
   - `respond(EventRef, response)`: `accepted`, `declined` or `tentative`. It sends only the owner's own attendee entry with `attendeesOmitted`, and `sendUpdates=all` (`REPLY_SEND_UPDATES`) so the organizer gets the answer by email, as with Google Calendar's own buttons.

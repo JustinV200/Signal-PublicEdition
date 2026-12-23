@@ -1,8 +1,8 @@
 """Tests for image path checks: the /files boundary must reject remote and escaping paths early."""
 
-import _winapi
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -56,8 +56,13 @@ def test_junction_out_of_the_state_folder_is_rejected(tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "secret.png").write_bytes(b"png")
-    # A junction needs no admin rights, unlike a symlink. CPython's own tests use this helper.
-    _winapi.CreateJunction(str(outside), str(state / "link"))
+    if sys.platform == "win32":
+        # A junction needs no admin rights, unlike a symlink. CPython's own tests use this helper.
+        import _winapi
+
+        _winapi.CreateJunction(str(outside), str(state / "link"))
+    else:
+        (state / "link").symlink_to(outside, target_is_directory=True)
 
     assert resolve_image_path(f"{STATE}/ok.png", repo_root=repo) == (state / "ok.png").resolve()
     with pytest.raises(SceneError, match="outside"):

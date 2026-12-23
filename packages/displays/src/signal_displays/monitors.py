@@ -1,44 +1,18 @@
-"""List the attached monitors and pick the projector (ctypes EnumDisplayMonitors + GetMonitorInfoW).
+"""List the attached monitors and pick the projector, on Windows or Hyprland.
 
-Lifted from tools/whiteboard (whiteboard.display.screen.monitors) so other tools find
-the projector the same way; the only addition is Monitor.handle (the HMONITOR).
-Bounds are physical desktop pixels: enumeration runs with a per-monitor-DPI-aware
-thread context, so a scaled primary display doesn't distort the projector's position.
-Each monitor also carries its Windows display scale (GetDpiForMonitor). The board's
-"projector pixels" are the logical size, physical / scale: a 1920x1080 projector at
-150% is a 1280x720 CSS-pixel page.
+Lifted from tools/whiteboard so other tools find the projector the same way.
+The enumeration itself is platform specific (windows.py, hyprland.py) and imported
+only when used. The board's "projector pixels" are the logical size, physical /
+scale: a 1920x1080 projector at 150% is a 1280x720 CSS-pixel page.
 """
 
-import contextlib
-import ctypes
+from __future__ import annotations
+
 import logging
-from collections.abc import Iterator
-from ctypes import wintypes
+import sys
 from dataclasses import dataclass
 
-from signal_displays.friendly_names import friendly_names
-
 log = logging.getLogger(__name__)
-
-MONITORINFOF_PRIMARY = 0x1
-MDT_EFFECTIVE_DPI = 0
-BASE_DPI = 96
-# DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, a pseudo-handle defined as ((HANDLE)-4).
-_PER_MONITOR_AWARE_V2 = ctypes.c_void_p(-4)
-
-_MonitorEnumProc = ctypes.WINFUNCTYPE(
-    wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
-)
-
-
-class _MonitorInfoEx(ctypes.Structure):
-    _fields_ = [
-        ("cbSize", wintypes.DWORD),
-        ("rcMonitor", wintypes.RECT),
-        ("rcWork", wintypes.RECT),
-        ("dwFlags", wintypes.DWORD),
-        ("szDevice", wintypes.WCHAR * 32),
-    ]
 
 
 class ProjectorNotFoundError(LookupError):
@@ -47,10 +21,13 @@ class ProjectorNotFoundError(LookupError):
 
 @dataclass(frozen=True)
 class Monitor:
-    """One display: its `\\\\.\\DISPLAYn` name, EDID friendly name, physical bounds and scale.
+    """One display: its OS name, EDID friendly name, physical bounds and scale.
 
-    `handle` is the HMONITOR from enumeration (0 when built by hand, e.g. in tests). It is
-    only valid until the display layout changes, so use it right after list_monitors.
+    `device_name` is `\\\\.\\DISPLAYn` on Windows and the Hyprland output name (`DP-1`)
+    on Linux. `x` and `y` are physical desktop pixels on Windows and Hyprland layout
+    coordinates on Linux. `handle` is the Windows HMONITOR from enumeration (0 on Linux,
+    or when built by hand). It is only valid until the display layout changes, so use it
+    right after list_monitors.
     """
 
     device_name: str
@@ -70,36 +47,22 @@ class Monitor:
 
 
 def list_monitors() -> list[Monitor]:
-    """List every attached monitor with its physical-pixel desktop bounds.
+    """List every attached monitor with its physical-pixel size.
 
-    Friendly names are best-effort: if the display-config API fails, they're
+    Friendly names are best-effort on Windows: if the display-config API fails, they're
     empty strings and a warning is logged.
 
     Raises:
-        OSError: If EnumDisplayMonitors or GetMonitorInfoW fails.
+        OSError: If enumeration fails (on Linux: no Hyprland session, or no hyprctl).
     """
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    handles: list[int] = []
+    # Imported here so the other platform's module (and its calls) never loads.
+    if sys.platform == "win32":
+        from signal_displays.windows import list_windows_monitors
 
-    def collect(handle: int, _hdc: int, _rect: object, _data: int) -> bool:
-        handles.append(handle)
-        return True
+        return list_windows_monitors()
+    from signal_displays.hyprland import list_hyprland_monitors
 
-    callback = _MonitorEnumProc(collect)
-    with _per_monitor_dpi(user32):
-        if not user32.EnumDisplayMonitors(None, None, callback, 0):
-            raise ctypes.WinError(ctypes.get_last_error())
-        infos = [_monitor_info(user32, handle) for handle in handles]
-        scales = [_monitor_scale(handle) for handle in handles]
-    try:
-        names = friendly_names()
-    except OSError as error:
-        log.warning("monitor friendly names unavailable: %s", error)
-        names = {}
-    return [
-        _to_monitor(info, names.get(info.szDevice, ""), scale, handle)
-        for info, scale, handle in zip(infos, scales, handles, strict=True)
-    ]
+    return list_hyprland_monitors()
 
 
 def pick_projector(monitors: list[Monitor], name_match: str) -> Monitor:
@@ -135,50 +98,3 @@ def find_projector(name_match: str) -> Monitor:
         OSError: If monitor enumeration fails.
     """
     return pick_projector(list_monitors(), name_match)
-
-
-@contextlib.contextmanager
-def _per_monitor_dpi(user32: ctypes.WinDLL) -> Iterator[None]:
-    # Thread-scoped, so the rest of the process keeps its own DPI awareness.
-    set_context = user32.SetThreadDpiAwarenessContext
-    set_context.restype = ctypes.c_void_p
-    set_context.argtypes = [ctypes.c_void_p]
-    previous = set_context(_PER_MONITOR_AWARE_V2)
-    try:
-        yield
-    finally:
-        if previous:
-            set_context(previous)
-
-
-def _monitor_info(user32: ctypes.WinDLL, handle: int) -> _MonitorInfoEx:
-    info = _MonitorInfoEx()
-    info.cbSize = ctypes.sizeof(info)
-    if not user32.GetMonitorInfoW(wintypes.HMONITOR(handle), ctypes.byref(info)):
-        raise ctypes.WinError(ctypes.get_last_error())
-    return info
-
-
-def _monitor_scale(handle: int) -> float:
-    dpi_x, dpi_y = wintypes.UINT(), wintypes.UINT()
-    result = ctypes.WinDLL("shcore").GetDpiForMonitor(
-        wintypes.HMONITOR(handle), MDT_EFFECTIVE_DPI, ctypes.byref(dpi_x), ctypes.byref(dpi_y)
-    )
-    if result != 0:
-        raise OSError(f"GetDpiForMonitor failed with HRESULT {result:#x}")
-    return dpi_x.value / BASE_DPI
-
-
-def _to_monitor(info: _MonitorInfoEx, friendly_name: str, scale: float, handle: int) -> Monitor:
-    rect = info.rcMonitor
-    return Monitor(
-        device_name=info.szDevice,
-        friendly_name=friendly_name,
-        x=rect.left,
-        y=rect.top,
-        width=rect.right - rect.left,
-        height=rect.bottom - rect.top,
-        is_primary=bool(info.dwFlags & MONITORINFOF_PRIMARY),
-        scale=scale,
-        handle=handle,
-    )

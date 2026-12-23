@@ -89,7 +89,7 @@ class EventChanges:
         """Answer an invitation: set only the owner's own response.
 
         Raises:
-            ChangeRefused: The owner didn't approve, or nobody invited him.
+            ChangeRefused: The owner didn't approve, or nobody invited them.
             CalendarError: A bad response, or an API call failed.
         """
         response = check_response(response)

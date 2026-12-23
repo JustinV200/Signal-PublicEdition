@@ -12,7 +12,12 @@
       "type": "str",
       "level": "basic",
       "description": "Where the desk's texts (trades, big wins, the daily summary) go",
-      "hint": "none (console only) or webhook (then set webhook_url in config.toml by hand)"
+      "hint": "none: the console only; webhook: also set webhook_url in config.toml by hand; rcs: texts you (needs the Texts tool set up)",
+      "choices": [
+        "none",
+        "webhook",
+        "rcs"
+      ]
     },
     {
       "key": "big_win.pct",
@@ -21,7 +26,49 @@
       "level": "advanced",
       "description": "Book gain over its pot, in %, that texts you",
       "hint": "re-arms at each further step",
-      "min": 1
+      "min": 1,
+      "max": 1000,
+      "unit": "%"
+    },
+    {
+      "key": "models.triage",
+      "file": "tools/trading-desk/config.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "Model that triages flags",
+      "hint": "Haiku recommended: it only flags what's worth a look; speed beats depth. Applies after the desk restarts.",
+      "is_model": true,
+      "recommended": "haiku"
+    },
+    {
+      "key": "models.decider",
+      "file": "tools/trading-desk/config.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "Model that decides trades",
+      "hint": "Opus recommended: real money, so the trade thesis gets the strongest model you allow. Applies after the desk restarts.",
+      "is_model": true,
+      "recommended": "opus"
+    },
+    {
+      "key": "models.reviewer",
+      "file": "tools/trading-desk/config.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "Model that reviews each order",
+      "hint": "Opus recommended: it checks each order before it's placed; keep it at the decider's tier. Applies after the desk restarts.",
+      "is_model": true,
+      "recommended": "opus"
+    },
+    {
+      "key": "models.research",
+      "file": "tools/trading-desk/config.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "Model for pre-market research",
+      "hint": "Sonnet recommended: it gathers pre-market news and sums it up. Applies after the desk restarts.",
+      "is_model": true,
+      "recommended": "sonnet"
     }
   ]
 }

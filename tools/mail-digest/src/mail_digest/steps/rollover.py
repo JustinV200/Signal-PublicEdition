@@ -1,6 +1,6 @@
 """Rolls life/ over to today's week at the start of a run, before anything reads the week.
 
-So the week's first digest already finds, edits and emails the new week's plan, and
+So the Monday 07:00 digest already finds, edits and emails the new week's plan, and
 the whiteboard sync after it shows that week. It runs before the KB snapshot, so the
 guard never takes the new files for the model's work. A failed rollover doesn't stop
 the run (readers fall back to last week's plan), but it, and a week that falls

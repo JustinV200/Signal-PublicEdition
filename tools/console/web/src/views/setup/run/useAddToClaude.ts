@@ -3,7 +3,7 @@
 // the owner's click. Claude Code reads those files when it starts, so whoever
 // holds this shows the restart line (AddResult) once `added` is true, and it
 // stays until the owner moves on. Used by the wizard (kept above its screens,
-// so Summary still knows) and System's tools list.
+// so Summary still knows) and Settings' tools list.
 import { useCallback, useState } from "react";
 import { useSetupRun } from "./useSetupRun";
 import type { SetupRun } from "./useSetupRun";

@@ -1,6 +1,6 @@
 """Slow automatic gain that lifts quiet microphone input before VAD.
 
-The Bluetooth audio glasses' Bluetooth Hands-Free mic is narrowband and often very
+A Bluetooth Hands-Free headset mic is narrowband and often very
 quiet, and Silero scores faint speech low. Measured with an 8 kHz-limited
 speech clip: at peak 0.003 Silero alone clips the utterance (2.2 s of 3.5 s),
 and at 0.002 it misses it entirely. With this gain stage, both come through

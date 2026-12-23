@@ -2,10 +2,13 @@
 
 from pathlib import Path
 
+import pytest
 from support.openrgb_fakes import FakeProfile, make_server
 
 from sleepmode.config import DAY_PROFILE, SNAPSHOT_PROFILE
 from sleepmode.lighting import Lighting
+
+pytestmark = pytest.mark.usefixtures("windows_lighting")
 
 
 def test_one_snapshot_per_sleep_and_wake_prefers_the_day_profile(tmp_path: Path) -> None:
@@ -36,3 +39,17 @@ def test_one_snapshot_per_sleep_and_wake_prefers_the_day_profile(tmp_path: Path)
     assert server.saved == [SNAPSHOT_PROFILE]
     # Every session is closed, and the snapshot's CLI save closed one more connection.
     assert server.disconnects == 7
+
+
+def test_with_no_snapshot_yet_even_a_second_sleep_takes_one(tmp_path: Path) -> None:
+    server = make_server()
+    lighting = Lighting(tmp_path / "sleepmode.toml", open_session=server.opener())
+    lighting.off(may_snapshot=False)
+    assert server.saved == [SNAPSHOT_PROFILE]
+
+
+def test_a_restore_with_nothing_to_load_is_not_a_failure(tmp_path: Path) -> None:
+    server = make_server()
+    report = Lighting(tmp_path / "sleepmode.toml", open_session=server.opener()).restore()
+    assert report.notes and not report.has_failed  # so the wake stops owing it
+    assert server.loaded == []

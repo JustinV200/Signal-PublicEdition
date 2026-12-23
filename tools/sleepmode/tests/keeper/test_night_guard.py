@@ -5,7 +5,7 @@ from concurrent.futures import Future
 
 from sleepmode.keeper.night_guard import NIGHT_RETRY_S, NightGuard, NightView
 
-PROJECTOR = (1920, 0, 1920, 1080)
+PROJECTOR = (3840, 0, 1920, 1080)
 
 
 class FakeCover:

@@ -6,12 +6,12 @@ Everything the projector shows: the scene model and its store, the daemon's HTTP
 
 - `scene/`: the scene model, pure ops, JSON parsing and validation, SVG sanitizing, the `scene.json` store, and the board-fit math. See its README.
 - `server/`: `BoardController` (the live scene, mode and pages) and `create_app` (the aiohttp app). See its README.
-- `screen/`: `find_projector` (ctypes monitor enumeration) and `launch_kiosk` (Edge fullscreen on the projector). See its README.
+- `screen/`: `find_projector` (from `packages/displays`) and `launch_kiosk` (the browser fullscreen on the projector). See its README.
 - `static/`: the board page (`board.html`, `board.css`, `todo.css`, and ES modules `board.js`, `stage.js`, `renderers.js`, `diagrams.js`, `todo.js`, `dom.js`), the idle view in `idle/` and the night sky in `night/` (see their READMEs), plus vendored JS in `vendor/` (versions in `vendor/README.md`).
 
 ## Coordinates
 
-- **Projector pixels:** the projector's logical size, i.e. physical pixels / Windows display scale. A 1920x1080 projector at 150% is 1280x720. Pattern markers and the board quad use this space.
+- **Projector pixels:** the projector's logical size, i.e. physical pixels / display scale. A 1920x1080 projector at 150% is 1280x720. Pattern markers and the board quad use this space.
 - **Stage pixels:** what item and highlight boxes use. With no board fit, the stage is the projector. With a fit (`POST /api/fit`), the stage is the board: its height is `display.fit_height` and its width follows the board's aspect ratio. The page warps it onto the quad with a CSS `matrix3d`, and nothing outside the quad is lit. `GET /api/status` reports `stage.width`/`stage.height`.
 - `stage_homography(quad, size)` maps stage to projector pixels. Invert it to warp camera images into board space.
 
@@ -27,4 +27,4 @@ The night view sits on top of the other three. The scene keeps its `{seed, previ
 
 ## Dependencies
 
-`aiohttp`, `numpy` (homography solve), `whiteboard.config`. Windows-only APIs via ctypes (`user32`, `shcore`). PowerShell is used to find the kiosk's Edge process.
+`aiohttp`, `numpy` (homography solve), `whiteboard.config`. The projector finder is `packages/displays`. To find the kiosk's browser process, Windows uses PowerShell and Linux reads `/proc`.

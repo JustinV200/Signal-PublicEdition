@@ -13,7 +13,7 @@ from datetime import date
 from typing import Any
 
 from trading_desk.books import trading_day, watch_asset_classes
-from trading_desk.broker import LegOutcome, Proposal, Watch, reconcile
+from trading_desk.broker import LegOutcome, Proposal, Watch, crypto_pair, reconcile
 from trading_desk.config import CRYPTO_SEPARATOR
 from trading_desk.daemon.cycles.book_view import read_book
 from trading_desk.daemon.cycles.desk import Desk
@@ -23,8 +23,6 @@ from trading_desk.rebalance import rebalance_core
 logger = logging.getLogger(__name__)
 
 CRYPTO = "crypto"
-# Quote currencies of Alpaca crypto pairs, longest first so "USDT" isn't read as "USD".
-CRYPTO_QUOTES = ("USDT", "USDC", "USD", "BTC")
 
 
 async def refresh_books(desk: Desk) -> None:
@@ -135,12 +133,7 @@ def stream_symbol(position: dict[str, Any]) -> str:
     """A position's symbol as the streams want it: crypto as "BASE/QUOTE" (Alpaca's
     positions may say "BTCUSD"; watcher README)."""
     symbol = str(position.get("symbol", ""))
-    if position.get("asset_class") != CRYPTO or "/" in symbol:
-        return symbol
-    for quote in CRYPTO_QUOTES:
-        if symbol.endswith(quote) and len(symbol) > len(quote):
-            return f"{symbol[: -len(quote)]}/{quote}"
-    return symbol
+    return crypto_pair(symbol) if position.get("asset_class") == CRYPTO else symbol
 
 
 def _refresh_book(

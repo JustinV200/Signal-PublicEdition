@@ -6,6 +6,8 @@ Everything here blocks (urllib), so async callers run it in a thread.
 
 from signal_weather.codes import condition_word
 from signal_weather.forecast import (
+    CELSIUS,
+    FAHRENHEIT,
     STALE_LIMIT,
     Reading,
     Weather,
@@ -16,6 +18,8 @@ from signal_weather.http import WeatherError
 from signal_weather.location import Place, locate, lookup_place
 
 __all__ = [
+    "CELSIUS",
+    "FAHRENHEIT",
     "STALE_LIMIT",
     "Place",
     "Reading",

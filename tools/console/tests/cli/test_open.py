@@ -40,6 +40,8 @@ def started(monkeypatch) -> list[list[str]]:
 
     monkeypatch.setattr(server_start, "spawn_detached", fake_spawn)
     monkeypatch.setattr(open_command, "spawn_detached", fake_spawn)
+    # No test starts a real unit; the unit test below says when one is installed.
+    monkeypatch.setattr(server_start, "runs_this_checkout", lambda unit, tool: False)
     monkeypatch.setattr(server_start, "POLL_INTERVAL_S", 0)
     return commands
 
@@ -67,7 +69,7 @@ def test_open_stops_before_starting_anything(
     monkeypatch.setattr(server_check, "find_port_holder", lambda port: holder)
 
     with pytest.raises(OpenError) as error:
-        open_command.open_console(paths)
+        open_command.open_console(paths, open_command.OpenAt())
 
     assert named in str(error.value)
     if holder is not None:
@@ -84,10 +86,36 @@ def test_a_server_that_exits_during_the_wait_is_reported_with_its_log_line(
     (paths.web_dist_dir / "index.html").write_text("<!doctype html>")
 
     with pytest.raises(OpenError) as error:
-        open_command.open_console(paths)
+        open_command.open_console(paths, open_command.OpenAt())
 
     assert capsys.readouterr().out.startswith("Starting the console server...")
     assert len(started) == 1
     # Its last log line, and the --port way out since it couldn't take the port.
     assert BIND_ERROR in str(error.value)
     assert "--port <a free port>" in str(error.value)
+
+
+@pytest.mark.parametrize(("start_fails", "said"), [(False, "journalctl"), (True, "no bus")])
+def test_an_installed_unit_is_started_by_systemd_and_no_other_server(
+    tmp_path, monkeypatch, started, start_fails, said
+) -> None:
+    paths = tmp_health_paths(tmp_path)
+    paths.web_dist_dir.mkdir()
+    (paths.web_dist_dir / "index.html").write_text("<!doctype html>")
+    asked: list[str] = []
+
+    def start(unit: str) -> None:
+        asked.append(unit)
+        if start_fails:
+            raise OSError("no bus")
+
+    monkeypatch.setattr(server_start, "runs_this_checkout", lambda unit, tool: tool == "console")
+    monkeypatch.setattr(server_start, "start_unit", start)
+    monkeypatch.setattr(server_start, "STARTUP_TIMEOUT_S", 0)
+
+    with pytest.raises(OpenError) as error:
+        open_command.open_console(paths, open_command.OpenAt())
+
+    assert asked == [f"signal-console@{paths.default_port}.service"]
+    assert said in str(error.value)
+    assert started == []

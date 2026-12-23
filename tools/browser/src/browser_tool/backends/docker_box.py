@@ -3,8 +3,7 @@
 No Python dependency: every call is `docker ...` through subprocess, with
 CREATE_NO_WINDOW, because docker.exe is a console program and the MCP server
 has no console, so each call would otherwise flash a window. The calls block,
-so the backend runs them in a worker thread. The run line follows
-refdocs/research/docker-browser.md section 3. The relay token reaches the container
+so the backend runs them in a worker thread. The relay token reaches the container
 through docker's own environment (`-e NAME` with no value), never a command line.
 """
 
@@ -12,6 +11,7 @@ import http.client
 import logging
 import os
 import subprocess
+import sys
 import time
 import urllib.request
 from dataclasses import dataclass
@@ -37,8 +37,14 @@ READY_POLL_S = 0.5
 READY_REQUEST_TIMEOUT_S = 3.0
 HTTP_OK = 200
 DID_NOT_START = "the browser container didn't start"
-DOCKER_NOT_RUNNING = "Docker Desktop isn't running. Start it and try again."
-DOCKER_NO_ANSWER = "docker didn't answer; check that Docker Desktop is running"
+if sys.platform == "win32":
+    DOCKER_NOT_RUNNING = "Docker Desktop isn't running. Start it and try again."
+    DOCKER_NO_ANSWER = "docker didn't answer; check that Docker Desktop is running"
+else:
+    DOCKER_NOT_RUNNING = DOCKER_NO_ANSWER = (
+        "Docker isn't running, or this user may not use it. Start it (sudo systemctl start "
+        "docker), check the docker group, and try again."
+    )
 # Never send relay traffic through a system proxy.
 _DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 # `docker rm -f` processes still running, kept so they aren't collected mid-run.

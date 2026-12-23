@@ -1,21 +1,18 @@
 # tailor-resume.ps1: makes a tailored copy of the base resume from a JSON edit
 # list, through Word (COM), and exports it to PDF (tools/jobhunt, used by
 # life/areas/job-search/runbook.md section 4, "Tailored resume").
-# Windows only: it needs Microsoft Word. Without Word it fails, and the run
-# uploads the base resume instead.
 #
 # The text edits are chosen by the run's tailoring subagent; this script only
-# applies them, so the base .docx's layout and fonts stay as they are.
+# applies them, so the base resume's layout and fonts stay as they are. The base
+# is -Base, else config.toml's [applicant] base_resume.
 # It refuses (exit 1, no output left behind) if an edit's text isn't found
 # exactly once or the result is longer than one page.
 #
-#   tailor-resume.ps1 -Base resume.docx -List                                 # base paragraphs, exact text
-#   tailor-resume.ps1 -Base resume.docx -Spec edits.json -Name 2026-11-13-acme-swe
+#   tailor-resume.ps1 -List                                   # base paragraphs, exact text
+#   tailor-resume.ps1 -Spec edits.json -Name 2026-11-13-acme-swe
 #
-# -Base is the Word file the owner's resume PDF was made from (profile.md,
-# "Resume Word file"). edits.json: {"edits": [ ... ]}, applied in order. Each
-# edit has "find", a unique snippet (at most 255 characters) of the current
-# text, and one of:
+# edits.json: {"edits": [ ... ]}, applied in order. Each edit has "find", a
+# unique snippet (at most 255 characters) of the current text, and one of:
 #   "replace": "t"       replace just the snippet; keeps its formatting (use this
 #                        on lines with mixed bold/plain text or links)
 #   "paragraph": "t"     replace the whole paragraph holding the snippet
@@ -24,11 +21,10 @@
 # Writes resume/tailored/<Name>.docx and .pdf and prints the PDF path.
 
 param(
-    # Not Mandatory: a missing one would prompt and hang an unattended run.
-    [string]$Base,
     [switch]$List,
     [string]$Spec,
     [string]$Name,
+    [string]$Base,
     [string]$OutDir = (Join-Path $PSScriptRoot '..\..\life\areas\job-search\resume\tailored')
 )
 
@@ -131,7 +127,14 @@ function Show-Paragraphs($Word, [string]$Path) {
     }
 }
 
-if (-not $Base -or $Base -notmatch '\.docx$') { throw 'give -Base <the resume .docx>' }
+if (-not $Base) {
+    # config.toml's base resume, through the jobhunt CLI. It prints why when unset.
+    $uv = (Get-Command uv -ErrorAction SilentlyContinue).Source
+    if (-not $uv) { $uv = Join-Path $env:USERPROFILE '.local\bin\uv.exe' }
+    $line = & $uv run --project $PSScriptRoot --frozen jobhunt applicant
+    if ($LASTEXITCODE -ne 0) { throw "couldn't read [applicant] from tools/jobhunt/config.toml" }
+    $Base = ($line | ConvertFrom-Json).base_resume
+}
 if (-not $List -and (-not $Spec -or -not $Name)) { throw 'use -List, or -Spec <edits.json> -Name <file name>' }
 # The name becomes a file name: keep it to a safe slug.
 if ($Name -and $Name -notmatch '^[a-z0-9][a-z0-9-]{0,120}$') { throw "bad -Name '$Name' (lowercase letters, digits, hyphens)" }

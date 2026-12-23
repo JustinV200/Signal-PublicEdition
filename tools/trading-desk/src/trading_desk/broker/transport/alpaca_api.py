@@ -44,6 +44,12 @@ class TradingApi(Protocol):
         """GET /v2/orders/{order_id} (e.g. one bracket leg by its Alpaca id)."""
         ...
 
+    def get_calendar(self, start: str, end: str) -> list[Json]:
+        """GET /v2/calendar?start=&end= (ISO dates): one row per NYSE trading day in the
+        range, {"date", "open", "close", ...} with "HH:MM" New York times; holidays are
+        absent and early closes show an earlier "close"."""
+        ...
+
     def cancel_order(self, order_id: str) -> None:
         """DELETE /v2/orders/{order_id}: ask Alpaca to cancel an open order (it may still
         fill before the cancel lands). Unknown ids are a 404; an already-canceled order
@@ -96,3 +102,7 @@ class AlpacaTradingApi:
 
     def cancel_order(self, order_id: str) -> None:
         call_sdk(lambda: self._client.delete(f"/orders/{order_id}"))
+
+    def get_calendar(self, start: str, end: str) -> list[Json]:
+        query = {"start": start, "end": end}
+        return call_sdk(lambda: self._client.get("/calendar", query))

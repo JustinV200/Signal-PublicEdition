@@ -1,21 +1,21 @@
 """How the runner starts child processes: a clean environment, no window.
 
-Used by claude/launcher.py (claude itself, and kill_tree for its every kill), through
-run_hidden by announce/notify.py (the audiohub CLI), steps/todo_board.py (the
-whiteboard CLI), digest_email/send.py (the mail CLI) and assignment_check/visit.py
-(browser-tool-visit, Edge included in the tree kill), and through run_hidden_output by
-kb/review.py (git).
+Used by claude/launcher.py (claude itself), through run_hidden by announce/notify.py
+(the audiohub CLI), steps/todo_board.py (the whiteboard CLI), digest_email/send.py
+(the mail CLI) and assignment_check/visit.py (browser-tool-visit, Edge included in
+the tree kill), and through run_hidden_output by kb/review.py (git).
 """
 
-import contextlib
 import logging
 import os
 import subprocess
+import sys
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import IO
 
+from mail_digest.process_tree import CREATE_NO_WINDOW, NEW_GROUP, kill_tree
 from mail_digest.settings import REPO_ROOT
 
 log = logging.getLogger(__name__)
@@ -27,31 +27,33 @@ log = logging.getLogger(__name__)
 INHERITED_SESSION_VARS = ("CLAUDECODE", "CLAUDE_PID", "MCP_CONNECTION_NONBLOCKING")
 INHERITED_SESSION_PREFIXES = ("CLAUDE_CODE_", "CLAUDE_AGENT_SDK_")
 
-# Keeps a child (and anything it starts) from opening a console window when the
-# runner itself has none (the scheduled task runs pythonw).
-CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-
 # How much of a helper CLI's error output to keep in the log.
 ERROR_TAIL_CHARS = 300
-# How long to wait for taskkill, and for a helper CLI to exit after the kill.
-KILL_WAIT_S = 5
-# taskkill's exit code when the process is already gone (nothing left to kill).
-TASKKILL_NOT_FOUND = 128
 # A Python CLI writing to a file uses the locale's code page (cp1252) unless told
 # otherwise, and _text decodes its output as UTF-8, so email text with accents,
 # dashes or emoji would come back garbled.
 UTF8_OUTPUT_ENV = {"PYTHONIOENCODING": "utf-8"}
-# By full path, so a taskkill.exe in the cwd or on PATH can't stand in for it.
-TASKKILL = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "taskkill.exe"
+# Where uv and claude install themselves on Linux. It's on neither a systemd user
+# unit's PATH nor a plain SSH one, so it's added for every child (claude's MCP
+# server included).
+USER_BIN: Path | None = None if sys.platform == "win32" else Path.home() / ".local" / "bin"
 
 
-def clean_env(environ: Mapping[str, str]) -> dict[str, str]:
-    """A copy of environ without a parent Claude session's variables."""
-    return {
+def clean_env(environ: Mapping[str, str], user_bin: Path | None = USER_BIN) -> dict[str, str]:
+    """A copy of environ without a parent Claude session's variables.
+
+    user_bin, if given, is added to the end of PATH unless it's already on it.
+    """
+    env = {
         name: value
         for name, value in environ.items()
         if name not in INHERITED_SESSION_VARS and not name.startswith(INHERITED_SESSION_PREFIXES)
     }
+    if user_bin:
+        path = env.get("PATH", "")
+        if str(user_bin) not in path.split(os.pathsep):
+            env["PATH"] = os.pathsep.join(filter(None, (path, str(user_bin))))
+    return env
 
 
 def run_hidden(name: str, argv: list[str], timeout_s: int) -> bool:
@@ -84,6 +86,7 @@ def run_hidden_output(name: str, argv: list[str], timeout_s: int) -> str | None:
                 cwd=REPO_ROOT,
                 env={**clean_env(os.environ), **UTF8_OUTPUT_ENV},
                 creationflags=CREATE_NO_WINDOW,
+                **NEW_GROUP,
             )
             try:
                 exit_code = process.wait(timeout_s)
@@ -91,6 +94,10 @@ def run_hidden_output(name: str, argv: list[str], timeout_s: int) -> str | None:
                 log.warning("%s ran past %d s and was killed", name, timeout_s)
                 kill_tree(name, process)
                 return None
+            except KeyboardInterrupt:
+                # In its own group on Linux, the child doesn't get the Ctrl+C itself.
+                kill_tree(name, process)
+                raise
             if exit_code != 0:
                 log.warning("%s exited %d: %s", name, exit_code, _tail(stderr))
                 return None
@@ -98,36 +105,6 @@ def run_hidden_output(name: str, argv: list[str], timeout_s: int) -> str | None:
     except OSError as error:
         log.warning("%s didn't run, or its output couldn't be read: %s", name, error)
         return None
-
-
-def kill_tree(name: str, process: subprocess.Popen) -> None:
-    """Kill process and every process under it, then reap it without blocking on it.
-
-    name labels it in the log. Never raises: a taskkill that fails is logged, and
-    the process itself is still killed.
-    """
-    # taskkill /T finds the children by their parent's pid, so it runs first, while
-    # that pid is still alive.
-    taskkill = [str(TASKKILL), "/T", "/F", "/PID", str(process.pid)]
-    try:
-        subprocess.run(
-            taskkill,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=CREATE_NO_WINDOW,
-            timeout=KILL_WAIT_S,
-            check=True,
-        )
-    except subprocess.CalledProcessError as error:
-        # Not found means it exited by itself just before the kill: not a problem.
-        level = logging.DEBUG if error.returncode == TASKKILL_NOT_FOUND else logging.WARNING
-        log.log(level, "taskkill couldn't end %s's process tree: %s", name, error)
-    except (OSError, subprocess.SubprocessError) as error:
-        log.warning("taskkill couldn't end %s's process tree: %s", name, error)
-    process.kill()  # in case taskkill didn't (a no-op if it's gone)
-    with contextlib.suppress(subprocess.TimeoutExpired):
-        process.wait(KILL_WAIT_S)
 
 
 def _text(output: IO[bytes]) -> str:

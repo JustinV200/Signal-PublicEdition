@@ -1,8 +1,8 @@
 """build_pack's price facts: news age and moves from code-held prices, "unknown" when missing
-(including when the day-stats fetch fails)."""
+(including when the day-stats fetch fails); the premarket idle-cash note."""
 
 import asyncio
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal as D
 
 import pytest
@@ -84,3 +84,73 @@ def test_failed_day_stats_still_run_the_decision(make_desk) -> None:
     asyncio.run(triage_batch(desk, (flag,)))
     (pack,) = packs
     assert pack.prices == (PriceSummary("XYZ", None, None, None, None, None),)
+
+
+# Thursday 12-10, 08:00 ET. The $10k aggressive book has no core, so its sleeve is the book.
+PREMARKET_NOW = datetime(2026, 12, 10, 13, 0, tzinfo=UTC)
+# (trigger, first day-open mark, held now, agent trade held 12-08..12-09, idle days or None)
+IDLE_CASES = [
+    # Idle Mon-Wed with nothing held: nudged, all $10k idle.
+    ("premarket", "2026-12-07", "0", None, 3),
+    # The desk has read the book for only two trading days: no nudge yet.
+    ("premarket", "2026-12-08", "0", None, None),
+    # Holding $3,000 now (30% of the sleeve): not idle.
+    ("premarket", "2026-12-07", "300", None, None),
+    # A $3,000 trade held until yesterday: the idle run starts today.
+    ("premarket", "2026-12-07", "0", "30", None),
+    # Only premarket packs carry the note.
+    ("escalation", "2026-12-07", "0", None, None),
+]
+
+
+@pytest.mark.parametrize(("trigger", "first_mark", "held", "traded", "days"), IDLE_CASES)
+def test_premarket_pack_nudges_an_idle_sleeve(
+    make_desk, make_position, trigger, first_mark, held, traded, days
+) -> None:
+    desk = make_desk()
+    packs = _capture_packs(desk)
+    desk.clock = lambda: PREMARKET_NOW
+    broker = desk.brokers["aggressive"]
+    db, book_id = broker.db, broker.book_id()
+    db.execute(
+        "INSERT INTO equity_marks (book_id, ts, equity_cents, kind) VALUES (?, ?, 1000000, ?)",
+        (book_id, first_mark, "day_open"),
+    )
+    if traded:
+        db.execute(
+            "INSERT INTO trades (book_id, symbol, instrument, side, qty, client_order_id, "
+            "opened, closed, entry, adopted) VALUES (?, 'ABC', 'us_equity', 'buy', ?, 'a1', "
+            "'2026-12-08T15:00:00+00:00', '2026-12-09T15:00:00+00:00', '100', 1)",
+            (book_id, traded),
+        )
+    db.commit()
+    if held != "0":
+        broker.api.positions = [make_position("XYZ", held)]
+    asyncio.run(run_decision(desk, "aggressive", CycleRequest(trigger)))
+
+    (pack,) = packs
+    if days is None:
+        assert pack.idle_cash is None
+        return
+    assert (pack.idle_cash.trading_days, pack.idle_cash.cash) == (days, D(10000))
+    assert pack.idle_cash.invested_pct == 0
+    assert '"trading_days": 3' in render_pack(pack)
+
+
+def test_unreadable_trade_row_drops_only_the_idle_note(make_desk) -> None:
+    # Regression: a bad close time (closed before today, so only the idle history reads it)
+    # must not fail the book read.
+    desk = make_desk()
+    packs = _capture_packs(desk)
+    desk.clock = lambda: PREMARKET_NOW
+    broker = desk.brokers["aggressive"]
+    broker.db.execute(
+        "INSERT INTO trades (book_id, symbol, instrument, side, qty, client_order_id, opened, "
+        "closed, entry, adopted) VALUES (?, 'ABC', 'us_equity', 'buy', '1', 'a1', "
+        "'2026-12-07T15:00:00+00:00', '2026-12-08Tbad', '1', 1)",
+        (broker.book_id(),),
+    )
+    broker.db.commit()
+    asyncio.run(run_decision(desk, "aggressive", CycleRequest("premarket")))
+    (pack,) = packs
+    assert pack.idle_cash is None

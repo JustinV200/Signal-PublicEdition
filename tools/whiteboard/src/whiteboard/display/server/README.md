@@ -15,6 +15,7 @@ The daemon's aiohttp app and the object that owns the live board.
   - The camera package calls `set_mode("blank")` / `set_mode("pattern", markers)` in-process.
 - `create_app(board, *, look=None, calibrate=None, status=None, page_token=None) -> web.Application`. The hooks are async callables (`LookHook`, `CalibrateHook`, `StatusHook`). A missing hook makes its endpoint answer 503. `page_token` turns on the page cookie guard (see Security); the daemon always passes it.
 - `DISPLAY_MODES`, `Marker`, `Highlight`, `STATIC_DIR`, and `read_json_object(request)` (a request body as a JSON object, for the daemon's own routes).
+- `static_files.py`: `STATIC_DIR` and `static_version(directory)`, a stamp of the static files (paths, sizes, mtimes). Every scene message carries it, and the board page reloads itself when it changes, so a kiosk left open for days, or one that reconnects to a restarted daemon, never keeps running old page code (such as an old night sky).
 
 ## Routes
 
@@ -23,7 +24,7 @@ The daemon's aiohttp app and the object that owns the live board.
 | `GET /board?token=` | checks the daemon token, sets the page cookie, redirects to `/board` |
 | `GET /board` | the board page; `/static/...` serves its assets |
 | `GET /files?path=` | a PNG/JPEG under `tools/whiteboard/.state/` (snapshots, `image` items); 404 otherwise |
-| `GET /ws` | server → page: `{type: scene, items, board_quad, view, night, stage}`, `{type: mode, mode, markers}`, `{type: todo, todo, newly_done}`, `{type: highlight, x, y, w, h, seconds}`. A page that connects gets scene, mode and todo (with nothing newly done). Page → server: `{type: render_error, id, error}` (logged) |
+| `GET /ws` | server → page: `{type: scene, items, board_quad, view, night, stage, static_version}`, `{type: mode, mode, markers}`, `{type: todo, todo, newly_done}`, `{type: highlight, x, y, w, h, seconds}`. A page that connects gets scene, mode and todo (with nothing newly done). Page → server: `{type: render_error, id, error}` (logged) |
 | `GET /api/scene` | `{ok, items, board_quad, view, night, stage}` (`night` is `{seed, previous_view}` or null) |
 | `POST /api/items` | an item → `{ok, id, item}` (creates, or replaces the same id) |
 | `PATCH /api/items/{id}` | any of `x, y, w, h, content, style` → `{ok, id, item}` |

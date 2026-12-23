@@ -1,0 +1,70 @@
+/* The mail page's message rows (ds4 comms spec 1): under an account, the activity grid of
+   time, direction, sender (or recipient) and subject, and the account and direction filter
+   above the rows. Tokens only. */
+.msgs {
+  list-style: none;
+  margin-top: var(--sp-2);
+  font-size: var(--font-small);
+}
+
+.msgs li {
+  display: grid;
+  grid-template-columns: 7ch 4ch 22ch minmax(0, 1fr);
+  gap: 0 1ch;
+  padding: var(--sp-1) 0;
+  border-top: 1px solid var(--rule);
+}
+
+.msgs time,
+.dir {
+  color: var(--fg-2);
+}
+
+/* One line; the full name is the tooltip. */
+.from {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subject {
+  overflow-wrap: anywhere;
+}
+
+/* The sender drops onto its own line at phone width; the subject keeps the wide column. */
+@media (max-width: 860px) {
+  .msgs li {
+    grid-template-columns: 7ch 4ch minmax(0, 1fr);
+  }
+
+  .subject {
+    grid-column: 3;
+  }
+}
+
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1.5ch;
+  margin-bottom: var(--sp-3);
+}
+
+/* The same look as the Scheduler's filters; fold into ui once a third page needs it. */
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+  font-size: var(--font-small);
+}
+
+.pick > span {
+  color: var(--fg-2);
+}
+
+.filterWords {
+  flex-basis: 100%;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}

@@ -21,7 +21,7 @@ def agenda_payload(
     """The cache file's shape, or with is_detailed the `agenda --json` and MCP one.
 
     {"updated": ISO 8601, "events": [...], "skipped": [names of calendars that failed]}.
-    Detailed events also carry id, calendar_id, mine, recurring and invite; the
+    Detailed events also carry id, calendar_id, mine, recurring, invite and reminders; the
     cache keeps the idle board's five fields only.
     """
     rows = [event.to_detail_json() if is_detailed else event.to_json() for event in events]

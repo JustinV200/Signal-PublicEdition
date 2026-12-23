@@ -14,19 +14,18 @@ SERVER_INSTRUCTIONS = (
 )
 
 BRIEF_ME = """Get the owner's brief: what's waiting on the owner, decisions made for the owner,
-heads-ups, new
-and done items since the owner last caught up. Use it for "brief me", "what did I miss", "catch me
-up".
+heads-ups, new and done items since the owner last caught up. Use it for "brief me", "what did I
+miss", "catch me up".
 
 Args:
     kind: "general" (the only kind for now).
 
 Returns the brief framed as data with every item's ref (like W2 or D7). Pass on every item by its
 ref and gist in your reply. It isn't marked seen until the owner's next prompt, and only the refs
-you passed on count."""
+you passed on count. Stale waits (untouched for a while) aren't in it; brief_stale lists them."""
 
 BRIEF_ACK = """Mark a brief seen. In a Claude session this acks nothing: a brief counts as seen
-when the owner sends the owner's next prompt after you pass it on. Use it only when the owner says
+when the owner sends their next prompt after you pass it on. Use it only when the owner says
 "got it"; it
 says how that works.
 
@@ -35,13 +34,12 @@ Args:
 
 BRIEF_LOG = """Log something the owner should hear about in the owner's next brief.
 
-While the owner's away: log a reversible choice you made for the owner as kind "decision" with its
-undo
-action, and anything you're waiting on the owner for as "waiting".
+While the owner is away: log a reversible choice you made for the owner as kind "decision" with its
+undo action, and anything you're waiting on the owner for as "waiting".
 
 Args:
     kind: "waiting" (needs the owner; stays until resolved), "decision" (needs undo),
-        "heads_up" (failures, alerts), "new" (school, email) or "done".
+        "heads_up" (failures, alerts), "new" (mail, messages) or "done".
     title: One line, at most 140 characters.
     key: Lowercase id (a-z, 0-9, _ . : | -) to update one item instead of adding another,
         e.g. "signal:port-choice". "" makes a new item.
@@ -52,6 +50,17 @@ Args:
     priority: "urgent", "high", "normal" or "low".
     untrusted: true when the title or detail holds outside text (mail, invites, web pages,
         plan lines copied from mail).
+    family: A family for a wait that recurs (e.g. "jobhunt:digest"): logging a wait in a
+        family closes older open waits in it as superseded. Same key rules as key.
+    ask: Optional, only on a "waiting" item the owner can answer on the console's Home:
+        {"type": "yes_no"}, {"type": "done"}, {"type": "text"}, or
+        {"type": "choice", "options": ["A", "B"]} (2-6 labels, at most 40 characters each),
+        {"type": "long_text"} (up to 1000 characters, line breaks allowed) or
+        {"type": "date"} (YYYY-MM-DD). Add "decline": true to any but done for a
+        "Decline to answer" button.
+        If you're a running managed agent, the answer comes to you as a message starting
+        "[Signal console"; otherwise it stays on the item (brief_get shows it) and a heads-up
+        says so. The item closes as answered either way.
 
 Returns the item's ref."""
 
@@ -66,22 +75,35 @@ BRIEF_GET = """Get one brief item in full: title, detail, source and whether it'
 Args:
     ref: The item's ref, like W2."""
 
-BRIEF_UNDO = """Get the undo action of a decision logged for the owner, for "undo D2".
+BRIEF_UNDO = """Get the undo action of a decision logged for the owner, for "undo D2". It also
+reopens an item that was closed or marked stale.
 
 Args:
-    ref: The decision's ref, like D2.
+    ref: The item's ref, like D2 or W3.
 
 Returns the action to run. State it to the owner and wait for the owner's explicit yes before
 running it."""
 
+BRIEF_STALE = """List the stale waits: open waits nobody has touched for a while (14 days unless
+configured) or marked stale. They aren't counted as needing the owner and aren't in brief_me.
+Returns refs, titles and dates, framed as data."""
+
+BRIEF_TIDY = """Tidy waits the owner no longer needs to see. Closes or marks several at once and
+answers with an op id; brief_undo on any of them reopens it.
+
+Args:
+    refs: The items' refs, like ["W3", "W4"].
+    action: "stale" (keeps it, but out of the count), "superseded" (a newer one replaced it)
+        or "duplicate"."""
+
 AWAY_ON = """Turn away mode on: the owner is away, so sessions keep working without the owner,
-guess on
-reversible choices and park the rest for the owner's brief. Use it for "I'm away until Sunday",
+guess on reversible choices and park the rest for the owner's brief.
+Use it for "I'm away until Sunday",
 "I'm heading out for the weekend". Calling it again while away mode is on changes its end
 or note.
 
 Args:
-    until: When the owner's back: a weekday ("sunday"), "tomorrow", an ISO date (each ends at
+    until: When the owner is back: a weekday ("sunday"), "tomorrow", an ISO date (each ends at
         17:00 that day) or an ISO date-time. "" keeps the end the owner gave earlier while away
         mode is on; with none, away mode ends 3 days from now.
     note: A short note, at most 140 characters (where the owner is). "" keeps the current note."""

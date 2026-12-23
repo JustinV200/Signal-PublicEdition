@@ -2,22 +2,25 @@
 // (signal_console.actions): what each button echoes into chat, which board
 // step it runs, and what it says when done. Pure; mock-server.mjs owns the state.
 
-// The real server's words for a message with no Claude session to go to.
-export const NOT_LINKED = "No Claude session yet. Run `console claim` in Claude Code to link one.";
+// Words for a message the daemon refused (the mock's `fail` sends).
+export const NOT_LINKED = "The sessions daemon refused the message.";
 
 // The real server's 409 words for a second action on a busy lock (server/action_runner.py).
 export const BUSY_WORDS = {
   voice: "Voice is still starting or stopping; wait for that to finish.",
   board: "The whiteboard is still busy with the last button; wait for that to finish.",
+  sleep: "Sleep mode is still turning on or off; wait for that to finish.",
 };
 
 /**
  * The chat row a button's action echoes, like the real server's labels.
  * @param {string} action e.g. "board.load".
  * @param {string | undefined} name The saved board's name, for load and update.
+ * @param {string | undefined} wakeAt The wake time, for sleep.on.
  * @returns {string | undefined} The echo, or undefined for an unknown action.
  */
-export function actionEcho(action, name) {
+export function actionEcho(action, name, wakeAt) {
+  const until = wakeAt?.trim();
   const echoes = {
     "voice.start": "Start voice",
     "voice.stop": "Stop voice",
@@ -26,7 +29,12 @@ export function actionEcho(action, name) {
     "board.idle": "Send to projector: idle board",
     "board.realign": "Realign whiteboard",
     "board.calibrate": "Full calibrate",
+    "board.outline": "Show board outline",
+    "board.fit": "Find board edges",
     "board.update": name ? `Show live version: "${name}"` : "Update the to-do list",
+    "board.stop": "Stop whiteboard",
+    "sleep.on": until ? `Sleep now until ${until}` : "Sleep now",
+    "sleep.off": "Wake",
   };
   return echoes[action];
 }
@@ -65,6 +73,8 @@ export function boardResult(step, name) {
     "board.idle": "The idle board is on the projector.",
     "board.realign": "Realign finished. calibrated: reprojection error 0.38 px",
     "board.calibrate": "Calibration finished. calibrated: reprojection error 0.41 px",
+    "board.outline": "The board outline is on the projector for 10 seconds.",
+    "board.fit": "Found the board's edges and fitted the projection to them.",
   };
   // The only refresher save in the mock's saves is the task grid.
   return results[step] ?? "Redrew the task grid.";

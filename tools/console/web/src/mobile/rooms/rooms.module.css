@@ -1,0 +1,112 @@
+/* The phone's Rooms tab. An open room fills <main>: what stands above the box scrolls if it
+   must, and the box stays at the bottom. */
+.list {
+  display: grid;
+  gap: var(--sp-4);
+  padding-block: var(--sp-4);
+}
+
+/* The log's height comes from the screen alone, never from the box under it, or following would
+   break. 420px is the status lines, the tab bar, the room's head and tabs, and the box. */
+.room {
+  --room-log-height: max(140px, calc(100dvh - 420px));
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* .frame's auto margins would shrink a flex child to its content. */
+.middle {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  gap: var(--sp-3);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.middle > * {
+  flex: none;
+}
+
+.head {
+  display: grid;
+  gap: var(--sp-2);
+  padding-top: var(--sp-3);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+}
+
+.title h2 {
+  min-width: 0;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+
+.quiet {
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.tab {
+  min-height: 44px;
+  color: var(--fg-2);
+  border-bottom: 3px solid transparent;
+}
+
+/* The open one: filled, bold, a bar. Colour only repeats those. */
+.on {
+  color: var(--fg);
+  font-weight: 600;
+  background: var(--bg-3);
+  border-bottom-color: var(--accent);
+}
+
+.dock {
+  display: grid;
+  flex: none;
+  gap: var(--sp-3);
+  padding-block: var(--sp-3);
+  border-top: 1px solid var(--rule);
+}
+
+.problem {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.typed {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+/* 16px, so the phone doesn't zoom in on focus. */
+.typed textarea {
+  font-size: 16px;
+  color: var(--fg);
+  background: var(--bg-2);
+  border: 1px solid var(--fg-3);
+}
+
+/* Typing with the keyboard up leaves a short screen: the log and the box get it. */
+@media (max-height: 520px) {
+  .room:has(.dock:focus-within) .head,
+  .room:has(.dock:focus-within) .tabs {
+    display: none;
+  }
+}

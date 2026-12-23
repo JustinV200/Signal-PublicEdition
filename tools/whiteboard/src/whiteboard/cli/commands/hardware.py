@@ -4,8 +4,9 @@
 """
 
 import argparse
+import sys
 
-from whiteboard.cli.command import EXIT_OK, Command, no_arguments
+from whiteboard.cli.command import EXIT_OK, EXIT_USER_ERROR, Command, no_arguments
 from whiteboard.config import Settings
 
 
@@ -14,7 +15,11 @@ def run_displays(args: argparse.Namespace, settings: Settings) -> int:
     # Imported here so other commands don't load the display package.
     from whiteboard.display.screen import ProjectorNotFoundError, list_monitors, pick_projector
 
-    monitors = list_monitors()
+    try:
+        monitors = list_monitors()
+    except OSError as error:
+        print(f"whiteboard: error: {error}", file=sys.stderr)
+        return EXIT_USER_ERROR
     try:
         projector = pick_projector(monitors, settings.display.name_match)
     except ProjectorNotFoundError as error:

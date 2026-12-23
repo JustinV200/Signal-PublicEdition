@@ -1,0 +1,15 @@
+/* A number between its minus and plus buttons. The value keeps three digits' room, so the
+   buttons don't move as it changes. */
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+}
+
+.value {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}

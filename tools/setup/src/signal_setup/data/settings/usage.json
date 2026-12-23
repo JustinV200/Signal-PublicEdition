@@ -1,0 +1,56 @@
+{
+  "files": [
+    {
+      "path": "tools/usage/usage.toml",
+      "example": "tools/usage/usage.example.toml"
+    }
+  ],
+  "settings": [
+    {
+      "key": "guard.pause_when_unknown",
+      "file": "tools/usage/usage.toml",
+      "type": "bool",
+      "level": "basic",
+      "description": "Pause new agents when there's no fresh usage reading",
+      "hint": "yes (safe, default) or no (go by today's cost instead)"
+    },
+    {
+      "key": "guard.daily_cost_usd",
+      "file": "tools/usage/usage.toml",
+      "type": "float",
+      "level": "basic",
+      "min": 0,
+      "max": 10000,
+      "description": "Daily agent cost budget (USD) when usage is unknown",
+      "hint": "0 means no cost limit (default 150)"
+    },
+    {
+      "key": "guard.fresh_minutes",
+      "file": "tools/usage/usage.toml",
+      "type": "int",
+      "level": "advanced",
+      "min": 5,
+      "max": 240,
+      "description": "Minutes before a usage reading counts as stale",
+      "hint": "default 30"
+    },
+    {
+      "key": "poll.poll_minutes",
+      "file": "tools/usage/usage.toml",
+      "type": "int",
+      "level": "advanced",
+      "min": 1,
+      "max": 60,
+      "description": "Minutes between reads of the Claude Code /usage screen",
+      "hint": "default 5"
+    },
+    {
+      "key": "poll.claude_path",
+      "file": "tools/usage/usage.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "The Claude Code CLI used to read /usage",
+      "hint": "\"claude\" (default) means the one on PATH"
+    }
+  ]
+}

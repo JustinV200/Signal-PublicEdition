@@ -1,7 +1,7 @@
 /* The setup wizard's head and frame (SetupView, WizardStrip, ToolList): the
    header's running note, the strip of sections under it, and the page with
    the short list of picked tools beside it. Split out of setup.module.css,
-   which the wizard's pages and System's health list share. */
+   which the wizard's pages and Settings' health list share. */
 
 /* "a step is running: …" in the view header. The span is always there (empty
    when idle). On a narrow screen the words don't fit beside the page count, so
@@ -18,8 +18,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 1ch;
-  padding-bottom: 10px;
+  gap: var(--sp-2) 1ch;
+  padding-bottom: var(--sp-4);
   font-size: var(--font-small);
 }
 
@@ -36,10 +36,10 @@
 
 .stripItem,
 .toolItem {
-  padding: 2px 0.8ch;
+  padding: var(--sp-1) 0.8ch;
   color: var(--fg-2);
   border: 1px solid var(--rule);
-  border-radius: 3px;
+  border-radius: var(--radius);
   transition:
     background-color 80ms linear,
     border-color 80ms linear;
@@ -76,8 +76,8 @@
 .tools {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding-top: 8px;
+  gap: var(--sp-2);
+  padding-top: var(--sp-4);
   font-size: var(--font-small);
   list-style: none;
 }

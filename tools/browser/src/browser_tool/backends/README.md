@@ -1,6 +1,6 @@
 # browser_tool.backends
 
-Where Edge runs. A backend opens the Playwright `BrowserContext` that every safety control in the tool works on (routing, redaction, gates, the Duo watch), so those controls are the same for each backend. The design is `refdocs/research/docker-browser.md`.
+Where Edge runs. A backend opens the Playwright `BrowserContext` that every safety control in the tool works on (routing, redaction, gates, the Duo watch), so those controls are the same for each backend.
 
 ## Public API (`from browser_tool.backends import ...`)
 
@@ -21,7 +21,9 @@ Where Edge runs. A backend opens the Playwright `BrowserContext` that every safe
   - The host polls the relay with an authenticated `GET /json/version` for up to 30 s ("the browser container didn't start"), then connects over CDP with the token in `headers`, sends `Browser.setDownloadBehavior deny` and repeats Playwright's service-worker blocker before returning the context.
   - A job ends when the server exits, after `[browser] idle_close_min` without a tool call, when the host gets a new IPv4 address, or when its browser goes away. Ending it starts `docker rm -f`. If the server is killed, the relay's own idle exit removes the container within about a minute.
   - Its guest block (Layer 1) refuses `docker.internal`, `localhost`, non-global IP literals and the host's addresses. The guest's iptables (Layer 2) rejects `BLOCKED_GUEST_CIDRS` plus each host address as a `/32` (`block_cidrs`).
-- `HostAddresses`: every IPv4 address the host has had since the server started (`getaddrinfo(gethostname())`), refreshed on each tool call.
+- `HostAddresses`: every IPv4 address the host has had since the server started (`getaddrinfo(gethostname())`; on Linux `ip -4 -json addr show`), refreshed on each tool call.
+- `is_profile_locked(profile_dir)`: whether a browser has the profile open (`lockfile` on Windows, a live `SingletonLock` on Linux).
+- On Linux, `launch_context` first makes the profile 0700 and refuses one in use, and `linux_browser.py` picks the browser in place of the `msedge` channel.
 - `JobSpec`, `run_arguments`, `run_docker`: the docker CLI pieces, also used by the `docker`-marked test.
 
 ## Files
@@ -29,6 +31,8 @@ Where Edge runs. A backend opens the Playwright `BrowserContext` that every safe
 - `types.py`: `Backend` and `BackendError`.
 - `local.py`: `LocalBackend`, the launch options and the persistent launch.
 - `profile_prefs.py`: the Preferences merge for the desktop profile.
+- `profile_lock.py`: the profile's lock, and preparing a Linux profile.
+- `linux_browser.py`: which browser and flags a Linux launch gets.
 - `docker_backend.py`: `DockerBackend`, the job lifecycle.
 - `docker_box.py`: the docker CLI calls, all with `CREATE_NO_WINDOW`: `docker info`, the run line, the port read-back, the readiness poll and `docker rm -f`.
 - `remote_cdp.py`: `connect_over_cdp` and the hardening before any page action.

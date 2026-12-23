@@ -1,4 +1,5 @@
-"""The CLI commands that talk to the daemon: list, start, send, status, resume, stop, shutdown.
+"""The CLI commands that talk to the daemon: list, start, send, status, resume, stop,
+throttled-mode, shutdown.
 
 Each one makes a single daemon request through ipc.call_running_daemon, which
 starts the daemon in the background first if it isn't running (except
@@ -7,10 +8,11 @@ shutdown, which never starts one just to stop it).
 
 import argparse
 import asyncio
+import os
 from typing import Any
 
 from claude_sessions.cli.command import add_command
-from claude_sessions.cli.output import format_sessions, format_status
+from claude_sessions.cli.output import format_sessions, format_status, format_throttled_mode
 from claude_sessions.config import Settings
 from claude_sessions.ipc import (
     DaemonNotRunningError,
@@ -18,7 +20,9 @@ from claude_sessions.ipc import (
     call_running_daemon,
     daemon_endpoint,
 )
+from claude_sessions.ipc.sender import add_sender
 from claude_sessions.repos import locate_repo
+from claude_sessions.roles import AGENT_ID_ENV
 
 EXIT_OK = 0
 DEFAULT_STATUS_TEXTS = 3
@@ -45,7 +49,7 @@ def run_start(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def run_send(args: argparse.Namespace, settings: Settings) -> int:
-    """`sessions send ID PROMPT`: send a follow-up prompt to an idle session."""
+    """`sessions send ID PROMPT`: send a follow-up prompt (queued while the session is busy)."""
     print(format_status(_call(settings, "send", {"id": args.id, "prompt": args.prompt})))
     return EXIT_OK
 
@@ -67,6 +71,17 @@ def run_resume(args: argparse.Namespace, settings: Settings) -> int:
 def run_stop(args: argparse.Namespace, settings: Settings) -> int:
     """`sessions stop ID`: stop a session's CLI process."""
     print(format_status(_call(settings, "stop", {"id": args.id})))
+    return EXIT_OK
+
+
+def run_throttled_mode(args: argparse.Namespace, settings: Settings) -> int:
+    """`sessions throttled-mode [on|off] [--agents N]`: change it if asked, and show it."""
+    request: dict[str, Any] = {}
+    if args.switch:
+        request["on"] = args.switch == "on"
+    if args.agents is not None:
+        request["agents"] = args.agents
+    print(format_throttled_mode(_call(settings, "throttled_mode", request)))
     return EXIT_OK
 
 
@@ -96,7 +111,7 @@ def add_daemon_commands(subparsers: argparse._SubParsersAction) -> None:
     start.add_argument("prompt", help="the first prompt")
     start.add_argument("--model", default="", help='model or alias, e.g. "sonnet"')
     start.add_argument("--mode", default="default", help="default, acceptEdits or plan")
-    send = add_command(subparsers, "send", "send a prompt to an idle session", run_send)
+    send = add_command(subparsers, "send", "send a prompt (queued while busy)", run_send)
     send.add_argument("id")
     send.add_argument("prompt")
     status = add_command(
@@ -109,9 +124,21 @@ def add_daemon_commands(subparsers: argparse._SubParsersAction) -> None:
     resume.add_argument("prompt")
     stop = add_command(subparsers, "stop", "stop a session", run_stop)
     stop.add_argument("id")
+    throttled = add_command(
+        subparsers,
+        "throttled-mode",
+        "show or switch throttled mode: only a few agents work at once",
+        run_throttled_mode,
+    )
+    throttled.add_argument("switch", nargs="?", choices=("on", "off"))
+    throttled.add_argument("--agents", type=int, help="how many may work at once while it is on")
     add_command(subparsers, "shutdown", "stop all sessions and the daemon", run_shutdown)
 
 
 def _call(settings: Settings, op: str, args: dict[str, Any]) -> Any:
-    """Run one daemon request from synchronous CLI code."""
+    """Run one daemon request from synchronous CLI code, naming the agent in an agent's shell
+    (a person's terminal names nobody)."""
+    sender = os.environ.get(AGENT_ID_ENV, "").strip()
+    if sender:
+        args = add_sender(op, args, sender)
     return asyncio.run(call_running_daemon(settings, op, args))

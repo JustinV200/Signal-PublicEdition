@@ -16,15 +16,12 @@ a descendant too, but it's meant to outlive the command that started it.
 import asyncio
 import contextlib
 import logging
-import os
 import shutil
-import subprocess
 from collections.abc import Sequence
 
 import psutil
 
-from signal_console.launch import CREATE_NO_WINDOW, clean_env
-from signal_console.paths import REPO_ROOT
+from signal_console.actions.cli_process import StepFailed, decode, start_cli
 from signal_console.process_tree import kill_processes, owned_tree
 
 # As in .mcp.json, from the repo root, so a daemon a button starts gets the same .env.
@@ -48,14 +45,8 @@ DAEMON_ARGS = ("whiteboard.cli", "serve")
 TIMEOUT_S = 110.0
 ERROR_PREFIX = "whiteboard: error:"
 MAX_ERROR_CHARS = 400
-# The output carries board text; never let a narrow code page mangle it.
-ENCODING_ENV = {"PYTHONIOENCODING": "utf-8"}
 
 log = logging.getLogger(__name__)
-
-
-class StepFailed(RuntimeError):
-    """A console action's step failed; the message is what the console shows."""
 
 
 async def run_whiteboard(args: Sequence[str], base_command: Sequence[str] | None = None) -> str:
@@ -70,7 +61,7 @@ async def run_whiteboard(args: Sequence[str], base_command: Sequence[str] | None
             non-zero (the CLI's error).
         asyncio.CancelledError: The action was cancelled; the CLI was killed first.
     """
-    process = await _start([*(base_command or _uv_whiteboard()), *args])
+    process = await start_cli([*(base_command or _uv_whiteboard()), *args])
     try:
         stdout, stderr = await asyncio.wait_for(process.communicate(), TIMEOUT_S)
     except TimeoutError as error:
@@ -79,27 +70,11 @@ async def run_whiteboard(args: Sequence[str], base_command: Sequence[str] | None
     except asyncio.CancelledError:
         await _kill(process)
         raise
-    out, err = _text(stdout), _text(stderr)
+    out, err = decode(stdout), decode(stderr)
     if process.returncode != 0:
         log.warning("whiteboard %s exited %s: %s", list(args), process.returncode, err)
         raise StepFailed(_failure_text(out, err, process.returncode))
     return out
-
-
-async def _start(command: list[str]) -> asyncio.subprocess.Process:
-    try:
-        return await asyncio.create_subprocess_exec(
-            *command,
-            cwd=REPO_ROOT,
-            env=clean_env(os.environ) | ENCODING_ENV,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            # The server has no console window; without this each run would open one.
-            creationflags=CREATE_NO_WINDOW,
-        )
-    except OSError as error:
-        raise StepFailed(f"couldn't start the whiteboard command: {error}") from error
 
 
 async def _kill(process: asyncio.subprocess.Process) -> None:
@@ -136,10 +111,6 @@ def _uv_whiteboard() -> list[str]:
     if uv is None:
         raise StepFailed("uv isn't on PATH")
     return [uv, *WHITEBOARD_ARGS]
-
-
-def _text(raw: bytes) -> str:
-    return raw.decode("utf-8", errors="replace").strip()
 
 
 def _failure_text(out: str, err: str, code: int | None) -> str:

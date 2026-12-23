@@ -65,7 +65,7 @@ def test_brief_me_ids_count_only_from_brief_me_results(tmp_path) -> None:
     paths = make_paths(tmp_path)
     log(paths, "new", "Grade posted for statistics", at(20, 13))
     run_hook(paths, tmp_path / "none.jsonl", at(20, 13, 5))  # spend the gap one-liner
-    brief = compose(paths)
+    brief = compose(paths, now=at(21, 0))
     delivery = record_delivery(
         paths, brief, render_model(brief), DeliveryOrigin("session"), at(20, 14)
     )
@@ -89,7 +89,7 @@ def test_a_morning_after_last_nights_brief_then_a_gap(tmp_path) -> None:
     log(paths, "new", "Grade posted for statistics", at(19, 22))  # N1
     transcript = Transcript(tmp_path / "s1.jsonl")
     run_hook(paths, transcript.path, at(19, 23))  # the owner's last prompt of the night
-    brief = compose(paths)
+    brief = compose(paths, now=at(21, 0))
     night = record_delivery(
         paths, brief, render_model(brief), DeliveryOrigin("session"), at(19, 23, 1)
     )
@@ -123,7 +123,7 @@ def test_presence_gating_and_the_5_second_caveat(tmp_path) -> None:
     managed = {"SIGNAL_BRIEF_SURFACE": "managed"}
     assert run_hook(paths, path, at(20, 13, 1), environ=managed)[1] == "skip:managed"
     # Caveat: input within 5 s counts, so a plain (untagged) peer message that lands just
-    # after the owner typed elsewhere is taken for the owner's own prompt and gets the one-liner.
+    # after the owner typed elsewhere is taken for their own prompt and gets the one-liner.
     text, decision = run_hook(paths, path, at(20, 13, 2), idle_ms=4999)
     assert decision == "one_liner,acked=0" and text
     # The VS Code extension's file/selection context ahead of the owner's own prompt isn't a tag.
@@ -155,3 +155,16 @@ def test_away_rules_reach_every_prompt_and_the_log_never_has_prompt_text(
     assert prompt.main() == 0
     assert capsys.readouterr().out == ""
     assert "decision=error:JSONDecodeError" in (paths.state_dir / "hook.log").read_text()
+
+
+def test_the_hook_exits_0_when_idle_is_unavailable(tmp_path, monkeypatch) -> None:
+    """Regression: off Windows idle_ms raises OSError; the hook must still exit 0."""
+
+    def no_idle() -> int:
+        raise OSError("no logind session")
+
+    monkeypatch.setattr(prompt, "BriefPaths", lambda: make_paths(tmp_path))
+    monkeypatch.setattr(prompt, "idle_ms", no_idle)
+    event = {"session_id": "s1", "prompt": "hi"}
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(json.dumps(event).encode())))
+    assert prompt.main() == 0

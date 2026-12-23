@@ -7,6 +7,7 @@ compose these pieces.
 from vault.store.codec import VaultFormatError
 from vault.store.hints import username_hint
 from vault.store.keys import create_vault_data, unlocked_dek
+from vault.store.replace import replace_secrets
 from vault.store.rotation import remove_and_rotate, rotate_records
 from vault.store.schema import (
     CREDENTIAL_ID_PATTERN,
@@ -42,6 +43,7 @@ __all__ = [
     "load_vault",
     "open_credential",
     "remove_and_rotate",
+    "replace_secrets",
     "rotate_records",
     "save_vault",
     "seal_credential",

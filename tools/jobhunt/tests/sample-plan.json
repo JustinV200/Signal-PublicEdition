@@ -1,0 +1,13 @@
+{
+  "include": "engineer|developer|scien|data|machine\\ learning|(?<!\\w)ai(?!\\w)|(?<!\\w)ml(?!\\w)|software|quant|deploy|solutions|research",
+  "refuse": "\\b([2-9]|[1-9]\\d)\\+\\s*years|\\b([2-9]|[1-9]\\d)\\s*(or more\\s+)?years?(\\s+of)?(\\s+\\w+){0,3}\\s+experience|not (a |an )?(new.grad|entry.level)",
+  "refuse_skip": "\\b0\\s*[-\\u2013]\\s*\\d+",
+  "title_level": "new ?grad|university grad|graduate|early.career|{grad_year}|entry|junior|campus|college|engineer,? (i|1)\\b|emerging talent|residency|apprentice|newly.qualified",
+  "text_level": "new grad(uate)?s?\\b|recent grad|entry.level|early.career|class of {grad_year}|(?<!\\d)0\\s*[-\\u2013]\\s*2 years|newly.qualified",
+  "exclude": "\\b(senior|sr\\.?|staff|principal|lead|head of|director|vp|vice president|manager|intern(ship)?s?|summer|co-?op|fellow(ship)?|phds?|ii|iii|iv)\\b|(?<!\\w)(architect|sales|strategist|banker|investor|instructor)(?!\\w)",
+  "searches": [
+    "new grad software engineer",
+    "software engineer {grad_year}",
+    "early career"
+  ]
+}

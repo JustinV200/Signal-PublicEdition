@@ -1,8 +1,8 @@
 """The owner's name in the console's words, from one key in the repo-root .env.
 
-The chat marker (orchestrator/messages.py) and the `console tasks` help name the
-owner. A name is per machine, so it lives in .env (gitignored) as
-SIGNAL_OWNER_NAME, never in source. The console doesn't load .env (only the hub
+The chat marker (agents/messages.py) names the owner.
+A name is per machine, so it lives in .env (gitignored) as SIGNAL_OWNER_NAME,
+never in source. The console doesn't load .env (only the hub
 and the whiteboard CLI get `--env-file`), so this reads that one key itself,
 once per process. Stdlib only.
 """

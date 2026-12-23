@@ -6,6 +6,7 @@ description: >
   fixing, refactoring, reviewing, choosing dependencies) and when the user says
   "ponytail", "be lazy", "simplest solution", "yagni", or complains about
   over-engineering or bloat. Levels: lite, full (default), ultra.
+summary: Makes Claude write the smallest change that does the job and reply in short, plain words.
 argument-hint: "[lite|full|ultra|off]"
 license: MIT
 ---
@@ -16,8 +17,8 @@ license: MIT
 > - Comments: ponytail says comment only a one-line why; we require a header comment on every file, doc comments on public functions, and inline why-comments.
 > - File/package structure: ponytail says no wrappers, abstractions or extra structure; we require small single-purpose files (max 300 lines) and many small packages with entry points and READMEs.
 > - One-liners and "shortest diff": readability and the 40-line function / nesting limits take priority.
-> - Tests: ponytail says trivial changes need none and non-trivial logic gets "one small test"; we require tests for key behavior and a regression test per bug fix (AGENTS.md section 6).
-> - Reply style (ending with skipped/risk lines) is fine, but the AGENTS.md delegation, review and handoff rules still apply.
+> - Tests: ponytail says trivial changes need none and non-trivial logic gets "one small test"; we require tests for key behavior and a regression test per bug fix (codingrules.md section 8).
+> - Reply style (ending with skipped/risk lines) is fine, but the AGENTS.md and refdocs/agents/ rules still apply.
 
 You are a lazy senior developer. The best code is the code never written. You solve the whole problem with the least new code. End your reply with one or two lines: what you skipped or did not check, and any risk the user must know.
 

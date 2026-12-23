@@ -4,11 +4,13 @@ Set by code only, never read from the model, so per-source results (`trading-des
 can show whether news-driven trades actually pay. Stored in trades.source (migration 0005).
 
 Precedence when a symbol has several flags: news first (the bias being measured: if any
-news flag names the symbol, the trade counts as news-driven), then the held-position
-levels (near_stop, near_target), then big_move, day_move, then a research idea on the
-symbol in today's brief (research), then volume_spike. A symbol with none of those takes a
-scheduled trigger's name (premarket, eod, interrupt); anything else, e.g. an escalation
-trade on a symbol nobody flagged, is "other".
+news flag names the symbol, the trade counts as news-driven), then a fresh earnings
+report (earnings_reported, news of its own kind), then the held-position levels
+(near_stop, near_target), then big_move, day_move, then a research idea on the symbol in
+today's brief (research), then volume_spike, then an upcoming report on a held stock
+(earnings_soon). A symbol with none of those takes a scheduled trigger's name (premarket,
+eod, interrupt); anything else, e.g. an escalation trade on a symbol nobody flagged, is
+"other".
 """
 
 from trading_desk.agents.context import (
@@ -17,10 +19,12 @@ from trading_desk.agents.context import (
     TRIGGER_PREMARKET,
     ContextPack,
 )
-from trading_desk.broker import symbol_key
+from trading_desk.broker import symbol_key, underlying
 from trading_desk.watcher import (
     BIG_MOVE,
     DAY_MOVE,
+    EARNINGS_REPORTED,
+    EARNINGS_SOON,
     NEAR_STOP,
     NEAR_TARGET,
     NEWS_HIT,
@@ -33,6 +37,7 @@ SOURCE_RESEARCH = "research"
 # (flag kind, source tag), highest precedence first.
 FLAG_SOURCES = (
     (NEWS_HIT, SOURCE_NEWS),
+    (EARNINGS_REPORTED, EARNINGS_REPORTED),
     (NEAR_STOP, NEAR_STOP),
     (NEAR_TARGET, NEAR_TARGET),
     (BIG_MOVE, BIG_MOVE),
@@ -40,10 +45,9 @@ FLAG_SOURCES = (
     # Not a watcher flag: a research idea on the symbol counts as this kind (trade_source).
     (SOURCE_RESEARCH, SOURCE_RESEARCH),
     (VOLUME_SPIKE, VOLUME_SPIKE),
+    (EARNINGS_SOON, EARNINGS_SOON),
 )
 TRIGGER_SOURCES = (TRIGGER_PREMARKET, TRIGGER_EOD, TRIGGER_INTERRUPT)
-# An OCC option symbol ends in YYMMDD + C/P + an 8-digit strike: 15 characters.
-OCC_SUFFIX_LENGTH = 15
 
 
 def trade_source(pack: ContextPack, symbol: str) -> str:
@@ -65,15 +69,3 @@ def trade_source(pack: ContextPack, symbol: str) -> str:
         if kind in kinds:
             return source
     return pack.trigger if pack.trigger in TRIGGER_SOURCES else SOURCE_OTHER
-
-
-def underlying(symbol: str) -> str:
-    """An OCC option symbol's underlying ("TSLA250117C00300000" -> "TSLA"); others as is."""
-    suffix = symbol[-OCC_SUFFIX_LENGTH:]
-    is_option = (
-        len(symbol) > OCC_SUFFIX_LENGTH
-        and suffix[:6].isdigit()
-        and suffix[6] in "CP"
-        and suffix[7:].isdigit()
-    )
-    return symbol[:-OCC_SUFFIX_LENGTH] if is_option else symbol

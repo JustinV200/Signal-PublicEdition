@@ -22,6 +22,7 @@ RAW_READ_TABLE = [
     ("PowerShell", {"command": r"Get-Content data\raw\signal\mail_read-1.json"}, True),
     ("PowerShell", {"command": r"gc .\data\raw\signal\x.json | Select-Object -First 5"}, True),
     ("Bash", {"command": "cat data/raw/signal/*.json"}, True),
+    ("Bash", {"command": "cat y\r data/raw/signal/x.txt"}, True),  # a lone `\r` isn't a break in bash
     ("Bash", {"command": "type data\\raw\\signal\\x.json"}, True),
     ("Bash", {"command": "python code/count.py data/raw/signal"}, False),  # code may count
     ("Bash", {"command": "cat data/raw/fred.csv"}, False),

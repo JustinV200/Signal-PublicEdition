@@ -20,7 +20,7 @@
       "type": "str",
       "level": "basic",
       "description": "Path to OpenRGB.exe",
-      "hint": "leave as is to find it on PATH"
+      "hint": "leave empty for %LOCALAPPDATA%\\Programs\\OpenRGB\\OpenRGB.exe"
     },
     {
       "key": "input.mouse_move_px",
@@ -28,7 +28,10 @@
       "type": "int",
       "level": "advanced",
       "description": "How far the mouse must move to wake the screens",
-      "hint": "pixels"
+      "hint": "pixels",
+      "min": 1,
+      "max": 500,
+      "unit": "pixels"
     }
   ]
 }

@@ -1,0 +1,12 @@
+# Sample settings equal to the board scan's old built-in filters. sample-plan.json is their plan.
+[run]
+locations = ["Springfield"]
+roles = ["software engineer"]
+field = "software and AI"
+level = "new_grad"
+sources = ["runbook"]
+
+[scan]
+title_words = ["engineer", "developer", "scien", "data", "machine learning", "ai", "ml", "software", "quant", "deploy", "solutions", "research"]
+exclude_words = ["architect", "sales", "strategist", "banker", "investor", "instructor"]
+searches = ["new grad software engineer", "software engineer {grad_year}", "early career"]

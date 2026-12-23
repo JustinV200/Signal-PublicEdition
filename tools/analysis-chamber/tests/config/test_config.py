@@ -22,7 +22,7 @@ def test_toml_overrides_and_relative_paths(tmp_path: Path) -> None:
     config = load_config(path)
     assert config.max_parallel_runs == 5
     assert config.private_root == REPO_ROOT / "elsewhere" / "private"
-    assert config.lead_model == "claude-opus-5-5"
+    assert config.lead_model == "opus"
 
 
 @pytest.mark.parametrize(
@@ -43,3 +43,17 @@ def test_bad_config_is_refused(tmp_path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
     with pytest.raises(ConfigError):
         load_config(path)
+
+
+def test_windows_style_defaults_resolve_on_posix(monkeypatch, tmp_path: Path) -> None:
+    from analysis_chamber.config import settings
+
+    monkeypatch.setattr(settings.sys, "platform", "linux")
+    monkeypatch.delenv("USERPROFILE", raising=False)
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setattr(settings.Path, "home", lambda: tmp_path / "home")
+    monkeypatch.setattr(settings.os.path, "expanduser", lambda value: value)
+    config = load_config(tmp_path / "missing.toml")
+    assert config.kit_venv == Path(str(tmp_path / "xdg") + "/analysis-chamber/kit")
+    assert config.private_root == Path(str(tmp_path / "home") + "/analysis-chamber-private")

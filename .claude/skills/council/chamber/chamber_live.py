@@ -1,7 +1,7 @@
 """chamber_live.py: the local server behind `show.py --live`.
 
 Serves three things on 127.0.0.1 while a council runs: the chamber page, the
-transcript the page polls, and the floor where the user's typed remarks land
+transcript the page polls, and the floor where the owner's typed remarks land
 (appended to floor.jsonl for the council session to pick up).
 """
 

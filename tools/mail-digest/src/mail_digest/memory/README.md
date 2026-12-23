@@ -8,7 +8,7 @@ What the runner remembers between runs, and the lock that keeps runs from overla
 - `search_windows(state, aliases, now, Lookback(first_run_s, max_s, overlap_s))` returns a `Window(after, before, skipped_since)` per alias. A known account starts `overlap_s` before its `searched_until`, and no window reaches back past `max_s`. `skipped_since` is set when that cap cut mail out.
 - `advance_windows(state, windows, completed)`: completed accounts move to their window's end and `failures` resets. `record_failure(state)`: one more consecutive failure, windows untouched.
 - `remember_announced(state, keys, now, KeyRetention(keep_s, max_keys))`: stores keys first spoken at `now`, forgets ones older than `keep_s` and keeps the newest `max_keys`. `is_valid_key(key)` is the strict key check.
-- `run_lock(path)`: a context manager holding a Windows byte-range lock (`msvcrt.locking`). Raises `LockHeldError` at once if another run holds it. The OS releases it if the process dies. `is_locked(path)` checks without holding it.
+- `run_lock(path)`: a context manager holding a lock on the file (`msvcrt.locking` on Windows, `fcntl.flock` on Linux). Raises `LockHeldError` at once if another run holds it. The OS releases it if the process dies. `is_locked(path)` checks without holding it.
 
 ## Files
 
@@ -16,4 +16,4 @@ What the runner remembers between runs, and the lock that keeps runs from overla
 
 ## Dependencies
 
-Standard library only (`msvcrt` makes `lock.py` Windows-only, like the rest of the job).
+Standard library only.

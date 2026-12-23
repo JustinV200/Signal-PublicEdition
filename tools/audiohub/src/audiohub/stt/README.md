@@ -23,11 +23,12 @@ frame (512 x float32) -> VoiceActivityDetector -> UtteranceSegmenter -> utteranc
 - `vad.py`, `segmenter.py`, `transcriber.py`: the public classes.
 - `model_loader.py`: tries each model choice and warms it up with a silent decode. A CUDA model builds fine without cuBLAS and only fails on its first decode, so the warm-up is what makes the CPU fallback reliable.
 - `cuda_dlls.py`: on Windows, registers `site-packages/nvidia/*/bin` with `os.add_dll_directory` **and** prepends it to `PATH`. Tested with CTranslate2 4.8.3: `add_dll_directory` alone still fails with "cublas64_12.dll is not found", because CTranslate2 loads cuBLAS with a plain `LoadLibrary`, which searches PATH.
+- `cuda_linux.py`: the Linux counterpart, called by `register_nvidia_dll_dirs`. It loads the wheels' `libcublasLt`, `libcublas` and `libcudnn` by full path with `RTLD_GLOBAL`, so CTranslate2's later load by bare name finds them.
 - `hallucinations.py`: removes YouTube-outro sentences ("Thanks for watching!") anywhere in a transcript. It empties transcripts made only of fillers ("Thank you.", "you") and strips sound tags like `[Music]`.
 
 ## Dependencies
 
-`audiohub.config` (`SttSettings`, `VadSettings`), `numpy`, `pysilero-vad`, `faster-whisper` (imported lazily on first model load), `nvidia-cublas-cu12` and `nvidia-cudnn-cu12` (Windows CUDA). It never imports `audiohub.audio`.
+`audiohub.config` (`SttSettings`, `VadSettings`), `numpy`, `pysilero-vad`, `faster-whisper` (imported lazily on first model load), `nvidia-cublas-cu12` and `nvidia-cudnn-cu12` (CUDA on Windows and Linux). It never imports `audiohub.audio`.
 
 Measured on a high-end desktop GPU, with a 3.5 s utterance: `large-v3-turbo` on CUDA float16 loads and warms up in 2.2 s and transcribes in about 70 ms. The CPU fallback (`small.en` int8) takes about 0.9 s.
 

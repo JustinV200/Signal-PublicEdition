@@ -1,0 +1,10 @@
+/* The phone page's signed-out state: the app name, then what is happening
+   (in the app) or the way back in (in a browser). It fills every row. */
+.signIn {
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-4);
+  color: var(--fg-2);
+}

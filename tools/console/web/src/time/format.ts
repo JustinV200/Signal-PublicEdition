@@ -19,6 +19,14 @@ export function toMs(at: TimeLike): number {
   return Number.isFinite(ms) ? ms : 0;
 }
 
+/** `checked 20s ago` under a minute, else `checked <relative>`; `now` is epoch ms. */
+export function checkedAgo(checkedAt: string, now: number): string {
+  const seconds = Math.max(0, Math.round((now - Date.parse(checkedAt)) / MS_PER_SECOND));
+  return seconds < SECONDS_PER_MINUTE
+    ? `checked ${seconds}s ago`
+    : `checked ${formatRelative(checkedAt, now)}`;
+}
+
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 /** Local `HH:MM`. */
@@ -70,6 +78,11 @@ export function formatRelative(at: TimeLike, now: number): string {
   return days === 1 ? "yesterday" : `${days}d ago`;
 }
 
+/** Day and clock: `today 14:02`, `yesterday 14:02` or `Thu 10 Dec 14:02`. */
+export function formatDayClock(at: TimeLike, now: number): string {
+  return `${formatDayLabel(at, now)} ${formatClock(at)}`;
+}
+
 /** Day divider text: `today`, `yesterday`, or a short date like `Mon 13 Oct`. */
 export function formatDayLabel(at: TimeLike, now: number): string {
   if (isSameDay(at, now)) return "today";
@@ -79,4 +92,19 @@ export function formatDayLabel(at: TimeLike, now: number): string {
     day: "numeric",
     month: "short",
   });
+}
+
+/** Under this age a time on another day still reads by its weekday. */
+const WEEKDAY_MAX_AGE_MS = 6 * MS_PER_DAY;
+
+/** `14:02` today, `Mon 14:02` under 6 days old, else `15 Dec`; "" when it can't be parsed. */
+export function formatWhen(at: TimeLike, now: number): string {
+  const ms = toMs(at);
+  if (ms === 0) return "";
+  if (isSameDay(ms, now)) return formatClock(ms);
+  const date = new Date(ms);
+  if (now - ms < WEEKDAY_MAX_AGE_MS) {
+    return `${date.toLocaleDateString("en-GB", { weekday: "short" })} ${formatClock(ms)}`;
+  }
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }

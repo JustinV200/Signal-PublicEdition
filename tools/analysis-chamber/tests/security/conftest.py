@@ -1,6 +1,7 @@
 """Shared fixtures for the security tests: a run context with a fixed repo root."""
 
 import json
+import os
 from dataclasses import replace
 from pathlib import Path
 
@@ -10,8 +11,11 @@ from analysis_chamber.agents.context import RunContext
 from analysis_chamber.config import load_config
 from analysis_chamber.runs import Manifest
 
-# The tables use real-looking Windows paths, so the repo root is pinned to a sample root.
-REPO_ROOT = Path(r"C:\work\Signal")
+# The tables use real-looking paths, so the repo root is pinned to a sample root per OS;
+# support.security_hooks.for_this_os skips the rows written for the other OS.
+REPO_ROOT = Path(r"C:\work\Signal") if os.name == "nt" else Path("/home/sam/work/Signal")
+# ~ and $HOME rows (`~/work/Signal/...`) reach the repo on both OSes.
+HOME = REPO_ROOT.parent.parent
 
 # Scripts already in the run folder, so the tables can check an Edit against the whole
 # file after it (each edit's new text alone would pass).
@@ -30,11 +34,13 @@ EXISTING_FILES = {
 
 
 @pytest.fixture
-def make_ctx(tmp_path: Path):
+def make_ctx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Build a RunContext whose run folder is outside the repo, with a given personal flag.
 
-    The run folder holds EXISTING_FILES.
+    The run folder holds EXISTING_FILES, and the home folder is HOME.
     """
+    monkeypatch.setenv("HOME", str(HOME))  # Path.home() on POSIX
+    monkeypatch.setenv("USERPROFILE", str(HOME))  # and on Windows
 
     def build(personal: bool | None = True) -> RunContext:
         config = replace(

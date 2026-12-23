@@ -8,7 +8,7 @@ import pytest
 from trading_desk.agents.runtime import AgentError
 from trading_desk.broker import BrokerApiError
 from trading_desk.daemon.cycles import CycleRequest, run_cycle_safely, run_decision
-from trading_desk.daemon.loops import _summary_safely
+from trading_desk.daemon.scheduled import summary_safely
 
 PREMARKET = CycleRequest("premarket")
 
@@ -21,12 +21,12 @@ def _run_cycles(desk, count: int) -> None:
     asyncio.run(run())
 
 
-def test_cycle_places_approved_trade_and_texts_it(make_desk):
+def test_cycle_places_approved_trade(make_desk):
+    # Its text: tests/daemon/test_activity.py.
     desk = make_desk([["XYZ"]])
     _run_cycles(desk, 1)
     (order,) = desk.brokers["aggressive"].api.orders.values()
     assert (order["symbol"], order["side"], order["qty"]) == ("XYZ", "buy", "10")
-    assert desk.notifier.texts == ["[aggressive] Trade placed: BUY 10 XYZ at market."]
     assert desk.state.books["aggressive"].last_trigger == "premarket"
 
 
@@ -85,6 +85,9 @@ def test_cycle_trips_halt_and_pause(make_desk, setup, decider_calls, trip_texts,
     assert scripted.calls == decider_calls
     assert not desk.brokers["aggressive"].api.orders
     assert sum("Limit tripped" in text for text in desk.notifier.texts) == trip_texts
+    # The decision text names the guard that blocked the trade.
+    blocked = any("XYZ at market blocked by" in text for text in desk.notifier.texts)
+    assert blocked == bool(trip_texts)
     stored = db.execute("SELECT halted FROM books WHERE id = ?", (book_id,)).fetchone()[0]
     assert (bool(stored), desk.state.books["aggressive"].is_halted) == (is_halted, is_halted)
 
@@ -123,7 +126,7 @@ def test_eod_daily_summary_goes_once_per_day_whatever_the_cycle_did(
         await run_cycle_safely(desk, "aggressive", CycleRequest("eod"))
         for _ in range(2):
             # The schedule timer's path: a summary error is logged and kept, not raised.
-            await _summary_safely(desk, "aggressive", desk.clock())
+            await summary_safely(desk, "aggressive", desk.clock())
 
     asyncio.run(run())
     (summary,) = [text for text in desk.notifier.texts if "daily summary" in text.lower()]

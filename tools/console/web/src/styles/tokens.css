@@ -1,103 +1,296 @@
-/* Design tokens from DESIGN.md section 4: a dark radar scope with one
-   phosphor hue (cyan) for the accent, glow and running state, amber for
-   warnings and violet for failures. Only amber stays safely apart under
-   red-green colourblindness, so colour never carries meaning alone: every
-   state also has a word or a shape. Every text token reaches 4.5:1 on all
-   three surfaces in both themes. Dark is the default whatever the OS says;
-   light is opted into with data-theme="light" on <html> and drops the glow.
-   This is the only file with literal colours; everything else uses these. */
-:root {
-  /* Pins the UA scrollbar and form controls to the page theme, not the OS one. */
-  color-scheme: dark;
-  --bg: #070b0d;
-  /* Surface steps of 1.08 and 1.26 against --bg, wide enough that a
-     borderless .panel reads as raised (light's are 1.08 and 1.21). */
-  --bg-2: #0d1619;
-  --bg-3: #14262a;
-  --fg: #d3e6e4;
-  --fg-2: #8ea8a5;
-  --fg-3: #6f918d;
-  /* Decorative 1px lines; anything you click is outlined in --border (3:1). */
-  --rule: #173230;
-  --border: #3a7d78;
-  --accent: #62e4da;
-  --ok: #62e4da;
-  --warn: #e5b04a;
-  --error: #e58cff;
-  --selection: #15433f;
-  /* Phosphor glow behind titles, the active tab and the hovered primary button. */
-  --glow: color-mix(in srgb, var(--accent) 45%, transparent);
-  --glow-md: 0 0 8px var(--glow);
-  /* The faint HUD grid behind the views, one cell every two text rows. */
-  --grid: color-mix(in srgb, var(--accent) 8%, transparent);
-  --grid-size: calc(var(--row) * 2);
-  /* A primary button's resting fill, and the accent share of its hover fill
-     (its label is --fg, which passes 4.5:1 on both in both themes). */
-  --accent-fill: color-mix(in srgb, var(--accent) 10%, var(--bg-2));
-  --primary-hover-mix: 14%;
-  /* Accent share of the scope's rim and of its rings and crosshair. */
-  --scope-rim: 45%;
-  --scope-line: 22%;
+/* The theme token contract (plan D14): every CSS custom property a theme
+   defines, as one list. Components use only these names (plus the derived
+   ones at the end), never a literal colour, font or spacing value; each theme
+   file in themes/ sets all but the optional effects (defaulted at the end),
+   and tests/styles/tokens.test.ts checks that, plus text contrast, for every
+   theme with High contrast off and on. styles/README.md explains each group.
 
-  --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  /* The frame: the status line, input line and dashboard views share one
-     centred box this wide (gutters included). */
-  --frame: 132ch;
-  /* Reading width: Chat and Help lines stop here, left-aligned in the frame. */
-  --col: 96ch;
-  --gutter: 24px;
-  /* The gutter column of Chat, Voice, Tasks and Help (time and role). */
-  --label-col: 15ch;
-  /* The status line's title row; the tab row below it sizes to its tabs. */
-  --status-height: 36px;
-  /* Buttons and tabs: one row of small type inside a 1px border. */
-  --control-height: 26px;
-  --radius: 3px;
-  /* Type: one face, two weights (400, 600). */
-  --font-body: 14px;
-  --font-small: 13px;
-  --tracking-label: 0.1em;
-  /* Markdown h2s: uppercase at body size, tracked a little less than labels. */
-  --tracking-heading: 0.06em;
-  /* One text row: the body line height, the stream and the input. */
-  --row: 22px;
-  --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
-  /* Spacing: vertical steps in px (horizontal spacing uses whole ch). */
-  --sp-1: 2px;
-  --sp-2: 4px;
-  --sp-3: 6px;
-  --sp-4: 8px;
-  --sp-5: 12px;
-  --sp-6: 16px;
-  --sp-7: 24px;
+   The layer order: a theme's tokens, then the High contrast layer
+   (contrast/high-contrast.css), then a theme's own High contrast refinements,
+   so each wins over the one before whatever order the files load in.
+   Component styles are unlayered and set no contract token.
+
+   Each name is registered with the universal syntax, which changes nothing at
+   run time: the @property rules are the list itself. `HC` marks the tokens
+   the High contrast layer overrides (text, background, border, focus ring,
+   states). Text, state and selection colours are hex, so they can be measured. */
+@layer theme, contrast, theme-contrast;
+
+/* Colour: surfaces (HC). */
+@property --bg {
+  syntax: "*";
+  inherits: true;
+}
+@property --bg-2 {
+  syntax: "*";
+  inherits: true;
+}
+@property --bg-3 {
+  syntax: "*";
+  inherits: true;
+}
+/* Colour: text (HC). */
+@property --fg {
+  syntax: "*";
+  inherits: true;
+}
+@property --fg-2 {
+  syntax: "*";
+  inherits: true;
+}
+@property --fg-3 {
+  syntax: "*";
+  inherits: true;
+}
+/* Colour: lines and the focus ring (HC). */
+@property --rule {
+  syntax: "*";
+  inherits: true;
+}
+@property --border {
+  syntax: "*";
+  inherits: true;
+}
+@property --focus {
+  syntax: "*";
+  inherits: true;
+}
+/* Colour: states (HC). ok/working, warn, error, and the accent. */
+@property --accent {
+  syntax: "*";
+  inherits: true;
+}
+@property --ok {
+  syntax: "*";
+  inherits: true;
+}
+@property --warn {
+  syntax: "*";
+  inherits: true;
+}
+@property --error {
+  syntax: "*";
+  inherits: true;
+}
+/* Colour: the approval card and FULL AUTO badge (HC). */
+@property --attn-fill {
+  syntax: "*";
+  inherits: true;
+}
+@property --attn-ink {
+  syntax: "*";
+  inherits: true;
+}
+@property --attn-border {
+  syntax: "*";
+  inherits: true;
+}
+/* Colour: the label on a solid --accent fill (the primary button). */
+@property --accent-ink {
+  syntax: "*";
+  inherits: true;
+}
+/* Colour: fills and effects. */
+@property --accent-soft {
+  syntax: "*";
+  inherits: true;
+}
+@property --primary-hover-mix {
+  syntax: "*";
+  inherits: true;
+}
+@property --selection {
+  syntax: "*";
+  inherits: true;
+}
+@property --glow {
+  syntax: "*";
+  inherits: true;
+}
+@property --grid {
+  syntax: "*";
+  inherits: true;
+}
+@property --meter-bg {
+  syntax: "*";
+  inherits: true;
+}
+@property --meter-fg {
+  syntax: "*";
+  inherits: true;
+}
+@property --scope-line {
+  syntax: "*";
+  inherits: true;
+}
+@property --shadow-sheet {
+  syntax: "*";
+  inherits: true;
+}
+/* Colour: optional effects (HC: the frost), defaulted at the end of this
+   file: the frost (a big sheet's opaque %, its backdrop-filter), hard-shadow
+   offsets (a panel's, a control's) and the FULL AUTO badge's tilt. */
+@property --frost-fill {
+  syntax: "*";
+  inherits: true;
+}
+@property --frost-blur {
+  syntax: "*";
+  inherits: true;
+}
+@property --shadow-offset {
+  syntax: "*";
+  inherits: true;
+}
+@property --shadow-control {
+  syntax: "*";
+  inherits: true;
+}
+@property --badge-tilt {
+  syntax: "*";
+  inherits: true;
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f4f7f6;
-  --bg-2: #e9efee;
-  --bg-3: #d9e4e2;
-  --fg: #15201f;
-  --fg-2: #40534f;
-  --fg-3: #566865;
-  --rule: #c9d8d5;
-  --border: #628881;
-  --accent: #08716a;
-  --ok: #08716a;
-  --warn: #855800;
-  --error: #8b3dbf;
-  --selection: #9fd6d0;
-  --glow: transparent;
-  /* The scope washes out on a light face at the dark alphas. */
-  --scope-rim: 80%;
-  --scope-line: 40%;
+/* Type: families, sizes, line height, tracking. */
+@property --font-text {
+  syntax: "*";
+  inherits: true;
+}
+@property --font-display {
+  syntax: "*";
+  inherits: true;
+}
+@property --font-mono {
+  syntax: "*";
+  inherits: true;
+}
+@property --font-body {
+  syntax: "*";
+  inherits: true;
+}
+@property --font-small {
+  syntax: "*";
+  inherits: true;
+}
+@property --row {
+  syntax: "*";
+  inherits: true;
+}
+@property --tracking-label {
+  syntax: "*";
+  inherits: true;
+}
+@property --tracking-heading {
+  syntax: "*";
+  inherits: true;
 }
 
-/* 4K: larger type, same 132ch frame and 96ch reading width (about 920px). */
-@media (min-width: 2200px) {
+/* Spacing: vertical steps, the gutter and the layout widths. */
+@property --sp-1 {
+  syntax: "*";
+  inherits: true;
+}
+@property --sp-2 {
+  syntax: "*";
+  inherits: true;
+}
+@property --sp-3 {
+  syntax: "*";
+  inherits: true;
+}
+@property --sp-4 {
+  syntax: "*";
+  inherits: true;
+}
+@property --sp-5 {
+  syntax: "*";
+  inherits: true;
+}
+@property --sp-6 {
+  syntax: "*";
+  inherits: true;
+}
+@property --sp-7 {
+  syntax: "*";
+  inherits: true;
+}
+@property --gutter {
+  syntax: "*";
+  inherits: true;
+}
+@property --frame {
+  syntax: "*";
+  inherits: true;
+}
+@property --col {
+  syntax: "*";
+  inherits: true;
+}
+@property --label-col {
+  syntax: "*";
+  inherits: true;
+}
+@property --side-width {
+  syntax: "*";
+  inherits: true;
+}
+
+/* Density: control and bar heights, corners, line and focus-ring widths (HC: the widths). */
+@property --control-height {
+  syntax: "*";
+  inherits: true;
+}
+@property --status-height {
+  syntax: "*";
+  inherits: true;
+}
+@property --radius {
+  syntax: "*";
+  inherits: true;
+}
+@property --radius-control {
+  syntax: "*";
+  inherits: true;
+}
+@property --radius-panel {
+  syntax: "*";
+  inherits: true;
+}
+@property --border-width {
+  syntax: "*";
+  inherits: true;
+}
+@property --focus-width {
+  syntax: "*";
+  inherits: true;
+}
+
+/* Motion: the easing and the length of a short transition. */
+@property --ease-out {
+  syntax: "*";
+  inherits: true;
+}
+@property --duration {
+  syntax: "*";
+  inherits: true;
+}
+
+/* The optional effects' neutral defaults (solid, no shadow, no tilt), in the
+   theme layer so a theme's :root[data-theme] rule wins on specificity. */
+@layer theme {
   :root {
-    --font-body: 16px;
-    --font-small: 14px;
-    --row: 25px;
+    --frost-fill: 100%;
+    --frost-blur: none;
+    --shadow-offset: 0px;
+    --shadow-control: 0px;
+    --badge-tilt: 0deg;
   }
+}
+
+/* Derived, resolved at :root (re-scoping doesn't change them); a 0 hard shadow draws nothing. */
+:root {
+  --glow-md: 0 0 8px var(--glow);
+  --grid-size: calc(var(--row) * 2);
+  --shadow-panel-hard: var(--shadow-offset) var(--shadow-offset) 0 var(--border);
+  --shadow-control-hard: var(--shadow-control) var(--shadow-control) 0 var(--border);
 }

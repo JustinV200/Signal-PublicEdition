@@ -11,9 +11,9 @@ The only code that talks to Alpaca's trading API: one handle per book, a fresh a
 - `refresh_order_statuses(broker, book_id) -> int`: reads every desk-sent `orders_log` row of the book not yet settled (not in `FINAL_ORDER_STATUSES` or failed; adopted rows skipped) back from Alpaca by `client_order_id` and stores its status and ids; a 404 marks the row failed. A filled bracket entry of an open trade is read again while either exit leg is still live, so the leg's fill is seen. A final order (filled, canceled, expired) with no `order_fills` row of its own, e.g. settled before migration 0006, is read back once (backfill; the first refresh after deploying 0006 does the whole history in one pass). A fill row with non-numeric figures is skipped with a warning; the status still lands. Every answer stored (`record_answer`, also on submit and resume) upserts the order's and its legs' fill figures into `order_fills` (`orders/status/fills.py`) for `books.settle_trades`. `place()` stores only the status Alpaca answered at submit, so call this before building a ledger, or filled entries keep counting as pending cost. Another read error propagates (unread rows overcount, the safe way). It shares `read_back` (`orders/status/refresh.py`) with resume.
 - `FAILED`: the desk's own status for an order Alpaca never had (404 or refused). `FINAL_ORDER_STATUSES`: Alpaca statuses after which an order never changes (filled, canceled, expired, rejected, replaced).
 - `reconcile(broker) -> ReconcileReport`: matches positions to open trades (by symbol, compared without the crypto `/`) and open orders to `orders_log` (by `client_order_id`); adopts orphans (`adopted = 1`, no thesis, stored as Alpaca sent them; an order with no valid side is an error); returns `watches` (positions with no broker-side stop, thesis stop/target or `None` for adopted ones) and `stale_trade_ids` (open in the DB, gone at Alpaca).
-- `Proposal` (direction and size, stop/target, `close_only`; no cost), `LegOutcome`, `NOTHING_TO_CLOSE` (the error of a close-only proposal with nothing held), `Watch`, `Quote`, `QuoteSource`, `BrokerError`, `BrokerApiError` (`status`, `code`, `message`), `BrokerNetworkError` (no answer: the request may have landed), `TradingApi` (the protocol tests fake; `get_order(order_id)` reads one order, e.g. a bracket leg, by Alpaca id; `cancel_order(order_id)` asks Alpaca to cancel, 422 if it no longer can, 404 if unknown).
+- `Proposal` (direction and size, stop/target, `close_only`; no cost), `LegOutcome`, `NOTHING_TO_CLOSE` (the error of a close-only proposal with nothing held), `Watch`, `Quote`, `QuoteSource`, `BrokerError`, `BrokerApiError` (`status`, `code`, `message`), `BrokerNetworkError` (no answer: the request may have landed), `TradingApi` (the protocol tests fake; `get_order(order_id)` reads one order, e.g. a bracket leg, by Alpaca id; `get_calendar(start, end)` reads the NYSE trading days (holidays absent, early closes with an earlier close; the daemon's `market_calendar.py` uses it); `cancel_order(order_id)` asks Alpaca to cancel, 422 if it no longer can, 404 if unknown).
 - `client_order_id(book, proposal_id, role)`: a leg's fixed id (e.g. to find the trades row an opening leg wrote). `decimal_field`, `signed_qty`: read Alpaca order/position JSON exactly (missing or non-finite raises `BrokerError`).
-- For other packages that use alpaca-py (the watcher's news and bars): `call_sdk` (swaps SDK errors for keyless `BrokerApiError` / `BrokerNetworkError`), `harden_client` (no SDK retries, socket timeout), `symbol_key` (compare symbols without the crypto `/`).
+- For other packages that use alpaca-py (the watcher's news and bars): `call_sdk` (swaps SDK errors for keyless `BrokerApiError` / `BrokerNetworkError`), `harden_client` (no SDK retries, socket timeout), `symbol_key` (compare symbols without the crypto `/`), `underlying` (an OCC option symbol's underlying ticker; others unchanged).
 
 ## Placing an order
 
@@ -25,7 +25,7 @@ Callers handle `decision.trips` (text the owner once each) and `decision.halt_bo
 
 Revealed only in `AlpacaTradingApi.__init__` and `AlpacaQuotes.__init__`, straight into alpaca-py. alpaca-py's `APIError` holds the request (with key headers), as does a `requests` exception, so both are swapped for `BrokerApiError` / `BrokerNetworkError` with no `__context__` (`transport/sdk.py`). The SDK's own retries are off and its HTTP session has a socket timeout. `repr` of the API object names the book only.
 
-## Verified on paper (2026-12-08)
+## Verified on paper
 
 - Duplicate `client_order_id`: 422, code 40010001, "client_order_id must be unique" (matches `DUPLICATE_STATUSES` and the marker).
 - Fractional brackets are refused: 422, code 42210000, "fractional orders must have order_class=simple" (a fractional limit gtc: "fractional orders must be DAY orders"). So simple order + code watch is right.
@@ -39,12 +39,12 @@ Revealed only in `AlpacaTradingApi.__init__` and `AlpacaQuotes.__init__`, straig
 - `pending_cancel` in `GET /orders?status=open` (a cancel on paper landed instantly while the market was closed, so none was caught), and a 422 for an order in pending_cancel.
 - Whether a filled bracket's stop leg shows in `GET /orders?status=open&nested=true` (only an unfilled bracket was tried; reconcile treats any open stop order or nested stop leg on the symbol as protection).
 - `DELETE` on a filled order (422 assumed).
-- Crypto positions' symbol format as Alpaca reports them (no crypto position has been held yet).
+- Crypto positions' symbol format as Alpaca reports them.
 - Market-data quotes with each book's keys (paper keys on the data API), and options quotes on the free indicative feed. Quote calls don't take trading-API tokens (separate budget; `data.rest_rpm` is not built yet).
 
 ## Files
 
-`session.py` (`BookBroker`, `connect_book`), `snapshot.py`, `reconcile.py`, `fields.py` (Alpaca JSON to Decimal); `transport/` (`alpaca_api.py`, `sdk.py`, `quotes.py`, `errors.py`, `rate_limit.py`, `retry.py`); `orders/` (`proposal.py`, `pricing.py`, `legs.py`, `order_body.py`, `outcome.py`, `place.py`, `resume.py`, and `status/`: `records.py`, `fills.py`, `refresh.py`, `leg_reads.py`; see [orders/status/README.md](orders/status/README.md)).
+`session.py` (`BookBroker`, `connect_book`), `snapshot.py`, `reconcile.py`, `fields.py` (Alpaca JSON to Decimal); `transport/` (`alpaca_api.py`, `sdk.py`, `quotes.py`, `errors.py`, `rate_limit.py`, `retry.py`); `orders/` (`proposal.py`, `limit_size.py`, `pricing.py`, `legs.py`, `order_body.py`, `outcome.py`, `place.py`, `resume.py`, and `status/`: `records.py`, `fills.py`, `refresh.py`, `leg_reads.py`; see [orders/status/README.md](orders/status/README.md)).
 
 ## Depends on
 

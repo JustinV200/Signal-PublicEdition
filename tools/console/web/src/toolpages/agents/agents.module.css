@@ -1,0 +1,107 @@
+/* Shared row and block styles for the agents group's pages (ds3 agents spec). Tokens
+   only; every state is a word and a Mark, the colours only repeat them. */
+.quiet {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* Usage: two window blocks side by side where 26ch columns fit, stacked below. */
+.usage {
+  display: grid;
+  gap: var(--sp-5);
+}
+
+.guard {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.windows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(26ch, 1fr));
+  gap: var(--sp-6) 3ch;
+}
+
+.windowBlock {
+  display: grid;
+  gap: var(--sp-2);
+  align-content: start;
+  min-width: 0;
+}
+
+.windowHead {
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+
+.bigNumber {
+  font-family: var(--font-display);
+  font-size: calc(var(--font-body) + 12px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.noReading {
+  font-weight: 600;
+}
+
+/* Usage's Advanced block. */
+.advanced {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr);
+  gap: var(--sp-1) 2ch;
+  font-size: var(--font-small);
+}
+
+.facts dt {
+  color: var(--fg-2);
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1.5ch;
+  overflow-wrap: anywhere;
+}
+
+.errorsTail {
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.subhead {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.seen {
+  list-style: none;
+  font-size: var(--font-small);
+}
+
+.seen li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2ch;
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+@media (max-width: 859.98px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A run's Details facts, inside the sheet. */
+.detail {
+  padding: var(--sp-3);
+}

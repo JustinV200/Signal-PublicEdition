@@ -2,7 +2,7 @@
 // tools/setup's defaults (each tool's Pick tools group and cost tag too), and
 // the two other starts: a fresh checkout (--setup-fresh: nothing picked, only
 // the console built) and --setup-done (every step of every pick done, so no
-// pick is unfinished and the status line shows no Setup tab until Setup is
+// pick is unfinished and the tab row shows no Setup tab until Setup is
 // opened; untouched and skipped tools stay as they are), and --setup-all
 // (every tool picked, so the wizard's strip and tools list are at their
 // longest). Used by

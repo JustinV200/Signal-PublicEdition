@@ -1,0 +1,231 @@
+/* Shared row and block styles for the desk group's pages (ds5 spec). Tokens only; every state
+   is a word and a Mark, the colours only repeat them. Numbers are tabular text. */
+.view,
+.advanced {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.quiet {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.toneError,
+.errorWords {
+  color: var(--error);
+}
+
+.errorWords {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+/* The summary line: facts left, the page's one big action right. */
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) 2ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* A list of rows: a hairline under each. */
+.rows,
+.fileRows,
+.positions {
+  list-style: none;
+}
+
+.row {
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.line1 {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr) auto;
+  gap: 0 1.5ch;
+  align-items: baseline;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.mode {
+  font-size: var(--font-small);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.figure {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rowBody {
+  grid-column: 2 / -1;
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+
+.line2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.positions li {
+  display: grid;
+  grid-template-columns: 8ch minmax(0, 1fr);
+  gap: 0 1.5ch;
+  padding: var(--sp-1) 0;
+  border-top: 1px solid var(--rule);
+  font-size: var(--font-small);
+}
+
+.symbol {
+  font-weight: 600;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1ch;
+}
+
+/* A block under a 600 sub-head. */
+.block {
+  display: grid;
+  gap: var(--sp-2);
+  align-content: start;
+}
+
+.subhead {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+/* Named things with a figure and a time: name, figure, when. */
+.fileRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0 2ch;
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--font-small);
+}
+
+.fileName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fileWhen {
+  color: var(--fg-2);
+}
+
+/* Advanced: facts as label and value, paths with Copy. */
+.facts {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr);
+  gap: var(--sp-1) 2ch;
+  font-size: var(--font-small);
+}
+
+.facts dt {
+  color: var(--fg-2);
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1.5ch;
+  overflow-wrap: anywhere;
+}
+
+.stats {
+  border-collapse: collapse;
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats th,
+.stats td {
+  padding: var(--sp-1) 1.5ch var(--sp-1) 0;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+}
+
+.stats thead th {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+
+.stats tbody th {
+  font-weight: 600;
+}
+
+/* Allowed sites: hosts as code chips that wrap. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  list-style: none;
+}
+
+.chips code {
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  font-size: var(--font-small);
+}
+
+@media (max-width: 720px) {
+  .line1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rowBody {
+    grid-column: 1;
+  }
+
+  .positions li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Two columns: the time drops to its own line under the name and figure. */
+  .fileRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .fileWhen {
+    grid-column: 1 / -1;
+  }
+
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stats {
+    display: block;
+    overflow-x: auto;
+  }
+}

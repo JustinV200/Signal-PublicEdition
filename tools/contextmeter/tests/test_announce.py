@@ -13,4 +13,4 @@ def test_speaks_once_per_band_and_firmly_at_threshold():
     # 30 after 81 is a compaction: it resets, so 42 speaks again.
     assert spoken == [41, 52, 74, 76, 81, 42]
     assert "(handoff at 75%)" in dict(said)[74]
-    assert "hand off now, per AGENTS.md section 4" in dict(said)[76]
+    assert "hand off now, per refdocs/agents/handoff.md" in dict(said)[76]

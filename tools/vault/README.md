@@ -21,6 +21,7 @@ list_credentials() -> list[CredentialInfo]   # id, name, origins, username_hint 
 async fill_login(page, credential_id, *, submit=False) -> FillResult   # FillResult(ok, reason)
 async has_filled_fields(page) -> bool        # browser must block snapshot/screenshot while True
 scrub(page, text) -> str                     # removes filled usernames/passwords from outbound text
+async request_login_add(credential_id, name, origin) -> AddResult   # opens the vault's own window; AddResult(ok, reason, credential_id)
 ```
 
 There is no API that returns a secret. `FillResult.reason` is one of `filled`,
@@ -68,6 +69,11 @@ uv run --project tools/vault vault policy github --confirm never   # or: always
 - `init` with Hello prompts three times (create the key, then sign twice to
   check signatures are deterministic). If Hello isn't available it fails; it
   never switches to the passphrase by itself.
+- `import` is the one command that reads a pipe: `fleet migrate` feeds it jobhunt's
+  job-site logins (`{"v":1,"logins":[{"site","username","password"}]}`) on a new PC.
+  It refuses a terminal, unlocks once, adds each as `job-<site>` asking before every
+  fill, skips what's already there, and prints only counts. With a Linux passphrase
+  vault that's already unlocked for this login, it asks for nothing.
 - `add`, `init`, `remove` and `policy` refuse unless stdin is an interactive terminal.
   `add` reads the username and password twice each with `getpass`, warns about
   excluded account kinds (email, SSO, financial, password managers,
@@ -95,11 +101,92 @@ uv run --project tools/vault vault policy github --confirm never   # or: always
 - Internationalised hosts must be given in punycode (`xn--...`).
 - There is no show/export command.
 
+## Console and agent requests (`vault dialog`)
+
+```
+vault dialog add ID --name=NAME --origin=ORIGIN [--origin=...] [--confirm=always|never] [--via=page|agent]
+vault dialog password ID [--via=page|agent]
+vault dialog edit ID --name=NAME --origin=ORIGIN [--origin=...] --confirm=always|never [--via=page|agent]
+vault dialog remove ID [--via=page|agent]
+```
+
+The console's Vault page and `request_login_add` (agents) run these. Always pass
+each option as one `--opt=value` item (the password-flag guard refuses any argv
+item starting with `-p`).
+
+- `add` and `password` open the vault's **own tkinter window** (this process,
+  topmost, centred, closes itself after 3 minutes). The owner types the username
+  and password there; **Save** then asks Windows Hello (or the passphrase) and
+  seals the login. Nothing secret is ever on argv, stdin, stdout, the console or
+  an agent. `password` re-seals that one record without re-keying (an old copy of
+  the record still decrypts, but only to the old, replaced password).
+- `edit` (name, sites, fill policy; the id never changes) and `remove` show the
+  Allow/Deny dialog (Deny is the default) spelling out the change, then Hello,
+  then re-key the vault like `policy` and `remove`.
+- Prints exactly one JSON line, `{"id", "name", "ok", "reason"}`, never a secret.
+  Reasons: `added`, `password_changed`, `edited`, `removed` (ok), or `cancelled`,
+  `timed_out`, `denied`, `locked`, `exists`, `not_found`, `unchanged`, `busy`,
+  `no_vault`, `malformed`, `tampered`, `invalid`, `error`. Exit 0 when ok, else 1.
+- **They skip the interactive-terminal check on purpose:** the secret never comes
+  from argv or stdin, only from the vault's window, so nothing can be piped in.
+  The owner's typing plus Hello (or the passphrase) is the gate.
+- One vault window at a time (`dialog.lock`); a second request replies `busy`.
+- `--via` is a label the caller states and is not verified; it appears in the
+  window or dialog words and in the audit line. An agent (`--via=agent`) can't
+  choose `--confirm=never`.
+- `vault init` stays terminal-only: with no vault the reply is `no_vault`.
+
+### Owner first-use checklist
+
+From the Vault page: add a throwaway login (the window shows; Show password and
+Generate work; Save, then Hello, then "Added"); try Cancel; change its password;
+edit its sites (the Allow text shows old -> new); remove it (Allow, then Hello).
+Then check `audit.jsonl` holds no username or password.
+
 ## Files
 
-`%LOCALAPPDATA%\signal-vault\store.json` (ciphertext + metadata) and
-`audit.jsonl` (timestamp, event, credential id, origins, result; never secrets).
-Both are outside the repo.
+`%LOCALAPPDATA%\signal-vault\store.json` (ciphertext + metadata),
+`audit.jsonl` (timestamp, event, credential id, origins, result, and `via` for
+dialog changes; never secrets; events include `edit` and `password`) and
+`dialog.lock` (empty; held while a vault window is open). All are outside the repo.
+
+## Linux
+
+Install `gnome-keyring` and `libsecret` (for `secret-tool`). Files live in
+`$XDG_DATA_HOME/signal-vault` if that is set and absolute, else
+`~/.local/share/signal-vault`; the folder is 0700 and every file 0600.
+
+- `vault init` makes a passphrase vault (at least 12 characters). Run the other
+  commands in any terminal of your own.
+- **When it asks:** once per desktop login, at the first fill, add or change.
+  The derived key (never the passphrase) is then kept in the keyring's in-memory
+  session collection, so it is asked again after a logout, a reboot or a keyring
+  restart. With no keyring, a hung one, or no desktop session, it asks every time.
+  KWallet and KeePassXC have no such collection, so they ask every time too.
+- The passphrase window runs in its own child process. With no desktop, or a
+  stuck XWayland, it is killed and the fill answers `locked`. Fills from the
+  browser need `DISPLAY` in its environment.
+- A **wrong** passphrase is asked for again, three tries in all and 240 seconds
+  for all of them; then the command or fill answers `locked`. Cancel ends it at
+  once. A **forgotten** one can't be recovered: delete `store.json` and add the
+  logins again.
+- The `vault` command and the passphrase window leave no core dump, so a crash
+  writes no secret to disk. The browser tool's process, which fills, isn't covered.
+- A vault made on Windows can't be opened on Linux (and `store.json` can't be copied across).
+- `vault policy ID --confirm never` shows the Allow/Deny dialog first.
+
+Limits:
+
+- While you are logged in, any program of yours can ask the keyring for the key.
+  It is useless without `store.json`.
+- After the first unlock, a `confirm=never` login fills with no owner step, and
+  `vault policy` or `remove` in a terminal needs no new passphrase.
+- With lingering on, the old entry stays in memory after logout (never matched
+  again) until the keyring stops.
+- There is no DPAPI counterpart: a copied store rests on the passphrase and scrypt.
+- `XDG_DATA_HOME` must be the same for your terminal and for services.
+- Hibernation writes the keyring's memory to disk unless the disk is encrypted.
+- Someone must type the passphrase once after each boot.
 
 ## Layout
 
@@ -109,24 +196,27 @@ Both are outside the repo.
 | `vault/origin.py` | Origin parsing and exact matching |
 | `vault/crypto/` | AES-GCM, HKDF, scrypt (explicit `maxmem`), DPAPI (ctypes), canonical AAD, wiping |
 | `vault/store/` | store.json schema, codec, key hierarchy (KEK wraps DEK), record sealing |
-| `vault/unlock/` | `Unlocker` interface; Windows Hello (`KeyCredentialManager`) and passphrase + DPAPI |
+| `vault/unlock/` | `Unlocker` interface; Windows Hello (`KeyCredentialManager`), passphrase + DPAPI, and on Linux a passphrase once per login |
 | `vault/confirm/` | `Confirmer` interface; Allow/Deny dialog confirmer via `signal_confirm` (audiohub voice can be added here) |
 | `vault/fill/` | Field finding, origin checks, the leak-proof fill step, snapshot gate, scrubber |
 | `vault/cli/` | Owner-only `vault` command |
-| `vault/audit.py`, `secret.py`, `paths.py` | Audit log, redacting `Secret` wrapper, data paths |
+| `vault/cli/commands/dialog/` | `vault dialog add / password / edit / remove` |
+| `vault/dialogs/` | The login window (tkinter), the reply line and the agent child process |
+| `vault/audit.py`, `secret.py`, `paths.py`, `private_files.py`, `core_dumps.py` | Audit log, redacting `Secret` wrapper, data paths, private file modes, no core dumps |
 
 Dependencies: `cryptography` (AES-GCM, HKDF; the stdlib has neither) and
-pywinrt `winrt-*` 3.2.1 (Windows Hello). DPAPI and the passphrase dialog use
+pywinrt `winrt-*` 3.2.1 (Windows Hello, installed on Windows only). DPAPI and the passphrase dialog use
 the stdlib (ctypes, tkinter). The fill confirmation comes from `signal_confirm`
 (`packages/confirm`, stdlib only). Playwright is a dev dependency only; the
 vault never imports it.
 
 ## Known limits
 
-- **Windows Hello is untested end to end.** The owner wasn't available, so
-  `unlock/hello_winrt.py` has only had `is_supported_async()` run on this
-  machine. Before real use, the owner should run `vault init`, `vault add` and
-  one fill, and confirm the prompt appears and a second fill unlocks.
+- **Windows Hello is untested end to end**; only `is_supported_async()` has been run.
+  Before real use, the owner should run `vault init`, `vault add` and one fill, and confirm the prompt appears and a second fill unlocks.
+- The login window (`vault/dialogs/login_window.py`) is checked by the owner on
+  first use; no automated test opens it (tests use a fake window). The same-user
+  limit below applies to it too.
 - Same-user code (the agent's own shell) can still click the confirmation box,
   read process memory during a fill, or read the browser's DOM. The human
   factor (Hello or passphrase) is the gate. See the threat model in the design doc.
@@ -138,5 +228,6 @@ vault never imports it.
 ## Tests
 
 ```
-uv run pytest                 # headless Edge (channel msedge), no browser download
+uv run pytest                 # Windows: headless Edge (channel msedge), no browser download
+uv run playwright install chromium   # Linux: once, then `uv run pytest`
 ```

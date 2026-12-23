@@ -15,6 +15,7 @@ from typing import Any
 
 from signal_tasks import (
     STATUS_NUMBERS,
+    LastReading,
     StateFileError,
     Task,
     UsageSummary,
@@ -113,6 +114,18 @@ def _usage(usage: UsageSummary | None) -> dict[str, Any] | None:
         "sevenDay": _window(usage.seven_day),
         "agents": usage.agents,
         "updatedAt": usage.updated_at.isoformat() if usage.updated_at else None,
+        "lastReading": _last_reading(usage.last_reading),
+    }
+
+
+def _last_reading(last: LastReading | None) -> dict[str, Any] | None:
+    if last is None:
+        return None
+    return {
+        "window": last.window,
+        "usedPct": last.used_pct,
+        "at": last.changed_at.isoformat() if last.changed_at else None,
+        "source": last.source,
     }
 
 

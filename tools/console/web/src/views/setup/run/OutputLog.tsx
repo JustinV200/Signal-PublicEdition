@@ -12,7 +12,7 @@ import { NEEDS_YOU, needsYouWords, readableLines } from "./readableLog";
 import type { SetupRun } from "./useSetupRun";
 import styles from "../setup.module.css";
 
-/** A run's result: words led by a ui `Mark` shape (none for `!`, which Plex has). */
+/** A run's result: words led by a ui `Mark` shape (none for `!`, which every font has). */
 interface ExitLook {
   mark: MarkShape | null;
   words: string;
@@ -23,7 +23,7 @@ const EXIT_LOOKS: Record<number, ExitLook> = {
   0: { mark: "check", words: "done" },
   1: { mark: "cross", words: "failed" },
   2: { mark: "cross", words: "refused (unknown tool or step)" },
-  3: { mark: null, words: NEEDS_YOU }, // bare: ClaimLink shows no log; OutputLog words its own
+  3: { mark: null, words: NEEDS_YOU }, // bare: OutputLog words its own
   127: { mark: "cross", words: "uv isn't installed or isn't on PATH" },
 };
 const CUT_SHORT: ExitLook = { mark: "cross", words: "stopped before it finished" };

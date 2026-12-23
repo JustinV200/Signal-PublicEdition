@@ -8,8 +8,8 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\jobhunt\status.ps1 [-LogDir <dir>]
 #
 # -LogDir reads another folder (the tests use fixture logs); the default is .logs/.
-# Exit codes: 0 no run yet, a run going, or the last run ended with code 0;
-# 1 the last run failed.
+# Exit codes: 0 no run yet, a run going, the last run ended with code 0, or it was
+# stopped by the owner (stop.ps1: "last run stopped by you"); 1 the last run failed.
 
 param([string]$LogDir = (Join-Path $PSScriptRoot '.logs'))
 
@@ -17,10 +17,13 @@ $ErrorActionPreference = 'Stop'
 
 # run.ps1's log lines this reads (keep in step with run.ps1; status.Tests.ps1 checks
 # that run.ps1 still writes each of them).
-$SkipPatterns = @('dry run: not starting claude', 'lock held by another run')
-$StartFailPatterns = @('claude executable not found', "couldn't open the lock file")
+$SkipPatterns = @('dry run: not starting claude', 'lock held by another run', 'paused: not starting claude')
+$StartFailPatterns = @('claude executable not found', "couldn't open the lock file", "couldn't read jobhunt's settings")
 $EndPattern = 'run ended with code (-?\d+)'
-# Past the scheduled task's 3 h 50 min limit, a log with no end line is a run that was killed.
+# stop.ps1 writes this before it kills the run; the run's own end line follows.
+# Anchored to its own line: claude's output is copied into the log too.
+$StopPattern = '(?m)^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2} stopped by the owner from the console\r?$'
+# Past the scheduled task's 3 h limit, a log with no end line is a run that was killed.
 $MaxRunHours = 4
 
 function Write-Summary([string]$Words, [string]$Fix) {
@@ -62,6 +65,7 @@ foreach ($log in $logs) {
     }
     if ($text -match $EndPattern) {
         $code = [int]$Matches[1]
+        if ($text -match $StopPattern) { Write-Summary "last run stopped by you ($when)" $null; exit 0 }
         if ($code -eq 0) { Write-Summary "last run finished ($when)" $null; exit 0 }
         Write-Summary "the last run ($when) ended with code $code" $fix
         exit 1

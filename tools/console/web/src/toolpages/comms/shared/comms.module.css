@@ -1,0 +1,142 @@
+/* Shared styles for the comms pages (mail, calendar, Texts; ds4 comms spec 6): rows on the
+   frame's label column, the state tag, summary, warning and fix lines, and the Advanced
+   facts. Tokens only. A state is a word and a Mark; the colours only repeat them. */
+.view {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.summary {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.quiet {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+.rows {
+  list-style: none;
+}
+
+.row {
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Tag, name and count on the first line; everything else under the name (column 2 on). */
+.line1 {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr) auto auto;
+  gap: 0 1.5ch;
+  align-items: baseline;
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  font-size: var(--font-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.none {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+
+.under {
+  grid-column: 2 / -1;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.caption {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.warnline {
+  color: var(--warn);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.acts {
+  display: flex;
+  gap: 1ch;
+  justify-self: end;
+}
+
+/* A fact list (Advanced): label column, then the words; paths wrap rather than push wide. */
+.facts {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr);
+  gap: var(--sp-1) 2ch;
+  font-size: var(--font-small);
+}
+
+.fact {
+  display: contents;
+}
+
+.facts dt {
+  color: var(--fg-2);
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1.5ch;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 860px) {
+  .line1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .under {
+    grid-column: 1;
+  }
+
+  /* The button goes under every line of its row (spec: "its button moves under them"),
+     whatever the row's source order; calendar.module.css does the same. */
+  .acts {
+    order: 9;
+    justify-self: start;
+    margin-top: var(--sp-2);
+  }
+
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The Advanced log tail (digest and brief): mono lines that wrap rather than push wide. */
+.logTail {
+  margin-top: var(--sp-1);
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}

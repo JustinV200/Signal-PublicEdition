@@ -1,7 +1,7 @@
 // One tool on Pick tools: its checkbox, name, platform, status and cost tag
 // (from the registry, in a bordered tag so it reads as one), its description,
 // and what it builds on. A tool setup has no record of that it found already
-// set up reads `done · found already set up`, as in System's Tools list.
+// set up reads `done · found already set up`, as in Settings' Tools list.
 // When a picked tool builds on one that isn't picked,
 // the "! not picked" warning comes with a button that adds it ("Add Gmail too").
 // Tools this OS can't run are shown but can't be picked.

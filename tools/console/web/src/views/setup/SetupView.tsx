@@ -1,5 +1,5 @@
-// The setup wizard (the Setup tab, and where `setup` / `/setup` open the
-// console): one page at a time (Welcome, Pick tools, each picked tool's page,
+// The setup wizard (Settings > Tools in the `setup` view, and where `setup` /
+// `/setup` open the console; Settings gives it its frame): one page at a time (Welcome, Pick tools, each picked tool's page,
 // Permissions, Summary and the optional Tour) under a strip of five sections
 // (head/: `Welcome › Pick › Tools 3 of 7 ✓ › Connect › Summary`), with the
 // picked tools listed beside a tool page. Every action runs the setup CLI
@@ -16,15 +16,16 @@
 // its place when empty so the page never shifts. When the tool list can't be
 // read, the header says so beside the error, never "loading…". The Pick
 // page's batch runner lives here too, so its log and where it stopped survive
-// moving between pages mid-install.
+// moving between pages mid-install. Under every page, the Autostart section
+// (autostart/) turns each tool's scheduled task on or off.
 import { useEffect } from "react";
 import { firstJson, parseTools } from "../../api";
 import type { SetupTool } from "../../api";
 import { Button, Mark } from "../../ui";
+import { AutostartSection } from "./autostart";
 import { headStyles, stripSections, ToolList, WizardStrip } from "./head";
 import { RUNNING_NOTE, RunningProvider, useAddToClaude, useRunningState, useSetupRun } from "./run";
 import type { AddToClaude, SetupRun } from "./run";
-import { usePicksToStore } from "./usePicksToStore";
 import { useStartScreen } from "./useStartScreen";
 import { screenName } from "./wizardScreens";
 import type { Screen } from "./wizardScreens";
@@ -67,7 +68,6 @@ function Wizard() {
     window.addEventListener("focus", reloadList);
     return () => window.removeEventListener("focus", reloadList);
   }, [reloadList]);
-  usePicksToStore(tools);
   const { screens, index, setIndex, pickError } = useStartScreen(tools, list.reload);
   // One wire runner for every page, so Summary repeats the restart line after an add elsewhere.
   const wiring = useAddToClaude();
@@ -78,7 +78,7 @@ function Wizard() {
   const screen = screens[at];
 
   return (
-    <div className="frame view">
+    <div>
       <div className="view-header">
         <span className="hud-label">Setup</span>
         <span className={styles.note}>
@@ -128,6 +128,7 @@ function Wizard() {
           </div>
         </>
       )}
+      <AutostartSection />
     </div>
   );
 }
@@ -154,7 +155,7 @@ function ScreenBody({ screen, tools, wiring, batch, reload, next }: ScreenBodyPr
       return <ToolScreen key={tool.id} tool={tool} tools={tools} wiring={wiring} reload={reload} />;
     }
     case "permissions":
-      return <PermissionsScreen tools={tools} wiring={wiring} reload={reload} next={next} />;
+      return <PermissionsScreen wiring={wiring} reload={reload} next={next} />;
     case "summary":
       return <SummaryScreen tools={tools} wiring={wiring} next={next} />;
     case "tour":

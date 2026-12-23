@@ -1,6 +1,6 @@
 """The checker's courses and the fixed pages it visits for each.
 
-The courses, site addresses and Classroom account come from the owner's gitignored
+The courses, site addresses and Classroom account come from the owner's
 assignment-check.toml (check_config.py loads it; setup writes it). Each course gets a
 few index pages (design section 4), which become one visit plan per site: Classroom
 first, then Moodle. The page's course tag and list kind come from here, never from a
@@ -35,6 +35,8 @@ CLASSROOM_LISTS = {
     "missing": "/a/missing/{course}",
     "turned-in": "/a/turned-in/{course}",
 }
+# The most pages one browser-tool-visit plan may hold (tools/browser, visit/plan.py).
+MAX_PAGES_PER_VISIT = 12
 
 
 @dataclass(frozen=True)
@@ -57,13 +59,15 @@ class CheckConfig:
 
     moodle_base and classroom_base are https origins (plus Classroom's /u/N account
     slot), with no trailing slash. classroom_account is the school Google account a
-    Classroom page must show.
+    Classroom page must show. mail_domain is the school's mail domain ("" if unset),
+    used by the mail digest's routine.
     """
 
     moodle_base: str
     classroom_base: str
     classroom_account: str
     courses: tuple[Course, ...]
+    mail_domain: str = ""
 
 
 @dataclass(frozen=True)

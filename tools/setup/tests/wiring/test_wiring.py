@@ -193,9 +193,9 @@ def test_consent_words_show_only_once_the_granting_step_is_done(tool_id, grantin
     tool = registry.by_id(tool_id)
     data = progress.load(Path("nowhere"))
     _finish(data, tool_id)
-    assert wiring.build_plan(registry.load(), data, "windows").consent == (
-        f"{tool.name}: {tool.consent}",
-    )
+    (full,) = wiring.build_plan(registry.load(), data, "windows").consent
+    # A tool that ships a skill gets its "It also adds the <name> skill" sentence after the words.
+    assert full.startswith(f"{tool.name}: {tool.consent}")
     progress.set_step(data, tool_id, granting_step, progress.SKIPPED)
     (line,) = wiring.build_plan(registry.load(), data, "windows").consent
     assert line.startswith(f"{tool.name}: ") and tool.consent not in line

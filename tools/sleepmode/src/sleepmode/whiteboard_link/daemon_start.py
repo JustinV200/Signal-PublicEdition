@@ -8,7 +8,6 @@ MCP server starts) through uv, never its code, and returns without waiting for i
 """
 
 import logging
-import subprocess
 from pathlib import Path
 
 from sleepmode.shared import popen_detached
@@ -20,7 +19,8 @@ log = logging.getLogger(__name__)
 DAEMON_LOG_FILE = "daemon.log"
 # Past this a log moves to daemon.log.1 before a start, like the whiteboard's own starts.
 LOG_ROTATE_BYTES = 5 * 1024 * 1024
-DAEMON_FLAGS = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+# CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP, as numbers so this imports on Linux too.
+DAEMON_FLAGS = 0x08000000 | 0x00000200
 
 
 def whiteboard_serve_command(whiteboard_root: Path) -> list[str]:

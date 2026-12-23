@@ -14,6 +14,7 @@ import subprocess
 import sys
 from collections.abc import Sequence
 
+from signal_confirm.display import child_environment
 from signal_confirm.protocol import ALLOW_TOKEN, DENY_TOKEN, DialogRequest
 
 logger = logging.getLogger(__name__)
@@ -88,6 +89,7 @@ def run_child(command: Sequence[str], payload: bytes, deadline_s: float) -> bool
             capture_output=True,
             timeout=deadline_s,
             creationflags=CREATION_FLAGS,
+            env=child_environment(),
             check=False,
         )
     except subprocess.TimeoutExpired:
@@ -101,6 +103,25 @@ def run_child(command: Sequence[str], payload: bytes, deadline_s: float) -> bool
 
 async def run_child_async(command: Sequence[str], payload: bytes, deadline_s: float) -> bool:
     """Async run_child(): same arguments and result; cancelling the caller kills the child."""
+    output = await run_child_output_async(command, payload, deadline_s)
+    return output is not None and read_answer(*output)
+
+
+async def run_child_output_async(
+    command: Sequence[str], payload: bytes, deadline_s: float
+) -> tuple[int | None, bytes, bytes] | None:
+    """Run a dialog child to completion without blocking the event loop.
+
+    Args:
+        command: The child's command line.
+        payload: The encoded request, written to the child's stdin.
+        deadline_s: Seconds before the child is killed.
+
+    Returns:
+        The child's exit code, stdout and stderr, or None when it couldn't start
+        or was killed at the deadline (both logged). Cancelling the caller kills
+        the child, so no dialog is left behind.
+    """
     try:
         process = await asyncio.create_subprocess_exec(
             *command,
@@ -108,23 +129,24 @@ async def run_child_async(command: Sequence[str], payload: bytes, deadline_s: fl
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             creationflags=CREATION_FLAGS,
+            env=await asyncio.to_thread(child_environment),
         )
     except (OSError, NotImplementedError):
         # NotImplementedError: this event loop can't run subprocesses (a Windows selector loop).
-        logger.exception("Couldn't start the confirm dialog; denying")
-        return False
+        logger.exception("Couldn't start the dialog child")
+        return None
     try:
         stdout, stderr = await asyncio.wait_for(process.communicate(payload), deadline_s)
     except TimeoutError:
-        logger.error("Confirm dialog didn't answer within %.1f s; denying", deadline_s)
+        logger.error("Dialog child didn't answer within %.1f s; killing it", deadline_s)
         _kill(process)
         await process.wait()
-        return False
+        return None
     except asyncio.CancelledError:
         # Nobody is waiting for the answer any more, so don't leave a live dialog behind.
         _kill(process)
         raise
-    return read_answer(process.returncode, stdout, stderr)
+    return process.returncode, stdout, stderr
 
 
 def _kill(process: asyncio.subprocess.Process) -> None:

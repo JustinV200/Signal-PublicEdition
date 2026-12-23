@@ -1,0 +1,52 @@
+{
+  "files": [
+    {
+      "path": "tools/sessions/models.toml",
+      "example": "tools/sessions/models.example.toml",
+      "group": "models"
+    },
+    {
+      "path": "tools/sessions/sessions.toml",
+      "example": "tools/sessions/sessions.example.toml"
+    }
+  ],
+  "settings": [
+    {
+      "key": "models.manager",
+      "file": "tools/sessions/models.toml",
+      "type": "str",
+      "level": "basic",
+      "description": "Model for managers started without one",
+      "hint": "Opus recommended: managers plan and judge reviews, and Sonnet implementers need an Opus plan. Applies to the next manager.",
+      "is_model": true,
+      "recommended": "opus"
+    },
+    {
+      "key": "models.implementer",
+      "file": "tools/sessions/models.toml",
+      "type": "str",
+      "level": "basic",
+      "description": "Model managers give their implementer subagents",
+      "hint": "Sonnet recommended: Signal's rules have Sonnet implementers work from a detailed Opus plan. Applies to the next manager.",
+      "is_model": true,
+      "recommended": "sonnet",
+      "choices": [
+        "haiku",
+        "sonnet",
+        "opus",
+        "fable"
+      ]
+    },
+    {
+      "key": "auto_close.inactive_hours",
+      "file": "tools/sessions/sessions.toml",
+      "type": "float",
+      "level": "basic",
+      "min": 0,
+      "max": 168,
+      "unit": "h",
+      "description": "Close a finished manager after this many inactive hours",
+      "hint": "0 turns it off (default 2). Pinned managers, unlanded work and anything waiting on you are never closed; the brief logs each close with an undo."
+    }
+  ]
+}

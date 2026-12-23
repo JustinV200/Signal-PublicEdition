@@ -1,0 +1,39 @@
+/* What Settings' sections and the phone's Home share: the space between sections, each
+   header's words and buttons, and a labelled switch row (Full auto).
+   Every header is the shared .view-header; the bodies keep their own packages' styles. */
+
+.section {
+  margin-top: var(--sp-7);
+}
+
+.meta {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.actions {
+  display: inline-flex;
+  gap: 1ch;
+  margin-left: auto;
+}
+
+.buttons {
+  display: flex;
+  gap: 1ch;
+}
+
+/* A switch with its label before it and its hint on the next line. */
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 2ch;
+}
+
+.fieldLabel {
+  font-weight: 600;
+}
+
+.field .meta {
+  flex-basis: 100%;
+}

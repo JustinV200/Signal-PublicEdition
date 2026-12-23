@@ -5,10 +5,12 @@ import time
 from pathlib import Path
 
 import pytest
+from conftest import fake_post_tools
 
 from signal_console.updates.poststeps import (
     EXIT_TIMED_OUT,
     PostPlan,
+    PostSteps,
     plan_post_steps,
     run_command,
 )
@@ -23,6 +25,14 @@ from signal_console.updates.poststeps import (
             PostPlan(sync_tools=["mail"], other_tools=["mail"]),
         ),
         (
+            [
+                "packages/confirm/uv.lock",
+                "packages/mcpshim/pyproject.toml",
+                "packages/other/uv.lock",
+            ],
+            PostPlan(sync_tools=["confirm", "mcpshim"]),
+        ),
+        (
             ["tools/console/pyproject.toml", "tools/console/web/src/App.tsx"],
             PostPlan(sync_console=True, build_web=True),
         ),
@@ -34,6 +44,14 @@ from signal_console.updates.poststeps import (
 )
 def test_plan_follows_the_changed_paths(changed: list[str], plan: PostPlan) -> None:
     assert plan_post_steps(changed) == plan
+
+
+def test_a_tool_that_no_longer_exists_is_not_synced(tmp_path: Path) -> None:
+    calls: list[tuple[str, ...]] = []
+    steps = PostSteps(tmp_path, fake_post_tools(calls))
+
+    assert steps.run(["tools/gone/pyproject.toml"], lambda line: None)
+    assert [call for call in calls if "sync" in call] == []
 
 
 def test_a_hung_step_is_killed_with_its_children_at_the_timeout(tmp_path: Path) -> None:

@@ -9,6 +9,16 @@ repeat them and clients dedupe by id.
 
 The folder must exist (serve() makes and locks it at start); a write that
 fails is logged, and only the replay after a restart loses that event.
+
+Agent replies from the stream bridge (signal_console.agents.bridge) are kept as
+`message` events too. `on_listeners_changed` hears every change in how many
+SSE streams are open (the bridge reports viewer presence from it, plan D8).
+`add_observer` registers a callback that sees every published event (kept or not)
+without counting as a listener, so presence is unchanged (the tool pages' activity
+recorder uses it).
+
+A private agent's events (private_events.py) are replayed from memory only, never written
+to the file, and observers aren't given them.
 """
 
 import asyncio
@@ -17,9 +27,12 @@ import logging
 import os
 import uuid
 from collections import deque
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from signal_console.server.private_events import PrivateAgents, without_private
 
 HISTORY_LIMIT = 200
 HISTORY_EVENTS = frozenset({"message", "delivery", "voice", "note"})
@@ -48,11 +61,21 @@ def now_iso() -> str:
 class EventHub:
     """Publishes events to every listener and keeps the replayable history."""
 
-    def __init__(self, history_path: Path) -> None:
-        """Load the history saved by earlier runs from `history_path` (may not exist)."""
+    def __init__(
+        self, history_path: Path, on_listeners_changed: Callable[[int], None] | None = None
+    ) -> None:
+        """Load the history saved by earlier runs from `history_path` (may not exist).
+
+        Args:
+            history_path: The history file (.state/history.jsonl).
+            on_listeners_changed: Called with the open stream count whenever it changes.
+        """
         self._path = history_path
+        self._on_listeners_changed = on_listeners_changed
         self._history: deque[Event] = deque(maxlen=HISTORY_LIMIT)
         self._listeners: set[asyncio.Queue[Event]] = set()
+        self._observers: list[Callable[[str, dict[str, Any]], None]] = []
+        self._private = PrivateAgents()
         self._lines_in_file = self._load()
 
     @property
@@ -68,14 +91,27 @@ class EventHub:
         """Start receiving events; END_OF_STREAM on the queue means stop."""
         queue: asyncio.Queue[Event] = asyncio.Queue(LISTENER_QUEUE_SIZE)
         self._listeners.add(queue)
+        self._listeners_changed()
         return queue
 
     def unsubscribe(self, queue: asyncio.Queue[Event]) -> None:
         """Stop sending to a listener."""
-        self._listeners.discard(queue)
+        if queue in self._listeners:
+            self._listeners.discard(queue)
+            self._listeners_changed()
+
+    def add_observer(self, observer: Callable[[str, dict[str, Any]], None]) -> None:
+        """Call `observer(name, data)` for every event published from now on.
+
+        Observers aren't listeners (no stream, no presence). It runs synchronously inside
+        `publish`, so it must be quick; an error it raises is logged and never stops the
+        publish or the other observers.
+        """
+        self._observers.append(observer)
 
     def publish(self, name: str, data: dict[str, Any]) -> None:
         """Send an event to all listeners, keeping it if it's one of HISTORY_EVENTS."""
+        data = self._private.flag(name, data)
         if name in HISTORY_EVENTS:
             self._keep((name, data))
         for queue in list(self._listeners):
@@ -84,6 +120,23 @@ class EventHub:
             except asyncio.QueueFull:
                 log.warning("dropping an SSE listener that stopped reading")
                 self._end(queue)
+        if data.get("private"):
+            return
+        if name == "tree":
+            data = {**data, "tree": without_private(data.get("tree"))}
+        for observer in self._observers:
+            try:
+                observer(name, data)
+            except Exception:
+                log.exception("an event observer failed on %r", name)
+
+    def is_private(self, agent: str | None) -> bool:
+        """Whether this is a private agent, as far as the events so far have told."""
+        return bool(self._private.flag("", {"agent": agent}).get("private"))
+
+    def note(self, text: str) -> None:
+        """Put `text` in the console's feed as a note (kept in the history)."""
+        self.publish("note", {"id": new_event_id(), "text": text, "at": now_iso()})
 
     def close(self) -> None:
         """End every listener's stream (server shutdown)."""
@@ -91,13 +144,19 @@ class EventHub:
             self._end(queue)
 
     def _end(self, queue: asyncio.Queue[Event]) -> None:
-        self._listeners.discard(queue)
+        self.unsubscribe(queue)
         while not queue.empty():
             queue.get_nowait()
         queue.put_nowait(END_OF_STREAM)
 
+    def _listeners_changed(self) -> None:
+        if self._on_listeners_changed is not None:
+            self._on_listeners_changed(len(self._listeners))
+
     def _keep(self, event: Event) -> None:
         self._history.append(event)
+        if event[1].get("private"):
+            return  # Kept for this run's new pages only.
         try:
             if self._lines_in_file + 1 >= COMPACT_AT_LINES:
                 self._rewrite()
@@ -111,9 +170,10 @@ class EventHub:
 
     def _rewrite(self) -> None:
         temp_path = self._path.with_suffix(".tmp")
-        temp_path.write_text("".join(_encode(event) for event in self._history), encoding="utf-8")
+        saved = [event for event in self._history if not event[1].get("private")]
+        temp_path.write_text("".join(_encode(event) for event in saved), encoding="utf-8")
         os.replace(temp_path, self._path)
-        self._lines_in_file = len(self._history)
+        self._lines_in_file = len(saved)
 
     def _load(self) -> int:
         try:

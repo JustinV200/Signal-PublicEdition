@@ -6,7 +6,12 @@ screenshot work normally because nothing can have been filled.
 
 from typing import Any
 
-from browser_tool.credentials.types import CredentialInfo, FillResult, VaultUnavailableError
+from browser_tool.credentials.types import (
+    AddResult,
+    CredentialInfo,
+    FillResult,
+    VaultUnavailableError,
+)
 
 VAULT_NOT_INSTALLED = "vault not installed"
 
@@ -25,6 +30,10 @@ class MissingVaultFiller:
     async def fill_login(
         self, page: Any, credential_id: str, *, submit: bool = False
     ) -> FillResult:
+        """Raises VaultUnavailableError(reason)."""
+        raise VaultUnavailableError(self.reason)
+
+    async def request_login_add(self, credential_id: str, name: str, origin: str) -> AddResult:
         """Raises VaultUnavailableError(reason)."""
         raise VaultUnavailableError(self.reason)
 

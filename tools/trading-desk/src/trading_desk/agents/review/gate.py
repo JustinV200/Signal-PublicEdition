@@ -6,21 +6,26 @@ rejection drops the trade. The revise round (decider and reviewer) also sees the
 the first review approved, so a revision that duplicates one can be caught. Usage running
 out at any step raises UsageExhausted, so nothing from the batch is placed (spec 7.11: no
 new trades). Each approved trade leaves tagged with its code-set source (source.py).
+Each approved trade also carries the reviewer's verdict reason (review_note).
 Every call gets the book's stance (decider.stance_for on the pack's preset).
+
+On-demand research: with a `lookup` wired, the decider may ask for research before it
+decides, round after round (research_rounds.py). The findings stay in the pack text the
+reviewer and the revise round see, so they judge the trades on the same evidence.
 """
 
 import logging
 from dataclasses import dataclass, replace
 
-from trading_desk.agents.context import ContextPack, render_pack
+from trading_desk.agents.context import ContextPack
 from trading_desk.agents.decider import (
     CallConfig,
     DeciderConfig,
     ProposedTrade,
-    decide,
     revise,
     stance_for,
 )
+from trading_desk.agents.review.research_rounds import ResearchLookup, first_decision
 from trading_desk.agents.review.review import Verdict, review_trades, with_approved
 from trading_desk.agents.review.source import trade_source
 from trading_desk.agents.runtime import AgentError, UsageExhausted
@@ -35,14 +40,21 @@ class ReviewSetup:
     Attributes:
         decider: The decider's settings (Settings.models.decider, leveraged ETFs).
         reviewer: The reviewer's call settings (Settings.models.reviewer).
+        lookup: Runs the decider's research requests; None when on-demand research is off
+            (the decider is then never offered it).
     """
 
     decider: DeciderConfig
     reviewer: CallConfig
+    lookup: ResearchLookup | None = None
 
     def for_book(self, preset: str) -> "ReviewSetup":
-        """This setup with the decider's stance set for a book's preset."""
-        return replace(self, decider=replace(self.decider, stance=stance_for(preset)))
+        """This setup with the decider's stance set for a book's preset, and the research
+        offer on exactly when a lookup is wired."""
+        decider = replace(
+            self.decider, stance=stance_for(preset), can_research=self.lookup is not None
+        )
+        return replace(self, decider=decider)
 
 
 @dataclass(frozen=True)
@@ -54,11 +66,15 @@ class ReviewedBatch:
         dropped: One line per trade that won't be placed (malformed, rejected twice,
             withdrawn, or its revise round failed), for the caller to journal.
         daily_summary: The decider's EOD summary ("" otherwise).
+        reason: The decider's one-line why for its final answer, given whether it traded
+            or passed (model-written, untrusted; "" when it gave none). Also in that
+            decider call's decision-log record (output.reason).
     """
 
     approved: tuple[ProposedTrade, ...]
     dropped: tuple[str, ...]
     daily_summary: str
+    reason: str = ""
 
 
 async def decide_and_review(pack: ContextPack, packet_id: str, setup: ReviewSetup) -> ReviewedBatch:
@@ -74,16 +90,18 @@ async def decide_and_review(pack: ContextPack, packet_id: str, setup: ReviewSetu
 
     Raises:
         UsageExhausted: At any call; the caller runs usage-out and places nothing.
-        AgentError: The decider's or the first review's call failed; nothing is approved.
+        AgentError: A decider call (any research round's) or the first review's call
+            failed; nothing is approved.
     """
-    pack_text = render_pack(pack)
     setup = setup.for_book(pack.preset)
-    first = await decide(pack_text, packet_id, setup.decider)
-    dropped = list(first.dropped)
+    first, pack_text, ignored = await first_decision(pack, packet_id, setup.decider, setup.lookup)
+    dropped = ignored + list(first.dropped)
     if not first.trades:
-        return ReviewedBatch((), tuple(dropped), first.daily_summary)
+        return ReviewedBatch((), tuple(dropped), first.daily_summary, first.reason)
     verdicts = await _review(pack_text, first.trades, packet_id, setup)
-    approved = [t for t in first.trades if verdicts[t.proposal.proposal_id].approve]
+    approved = [
+        _noted(t, verdicts) for t in first.trades if verdicts[t.proposal.proposal_id].approve
+    ]
     rejected = [
         (t, verdicts[t.proposal.proposal_id].reason)
         for t in first.trades
@@ -97,7 +115,7 @@ async def decide_and_review(pack: ContextPack, packet_id: str, setup: ReviewSetu
     for line in dropped:
         logger.warning("packet %s: %s", packet_id, line)
     tagged = tuple(replace(t, source=trade_source(pack, t.proposal.symbol)) for t in approved)
-    return ReviewedBatch(tagged, tuple(dropped), first.daily_summary)
+    return ReviewedBatch(tagged, tuple(dropped), first.daily_summary, first.reason)
 
 
 async def _revise_round(
@@ -115,7 +133,9 @@ async def _revise_round(
         raise
     except AgentError as error:
         return [], [_first_rejections(rejected, f"revise round failed ({error})")]
-    approved = [t for t in second.trades if verdicts[t.proposal.proposal_id].approve]
+    approved = [
+        _noted(t, verdicts) for t in second.trades if verdicts[t.proposal.proposal_id].approve
+    ]
     dropped = [*second.dropped] + [
         f"{t.proposal.proposal_id} ({t.proposal.symbol}) rejected twice: "
         f"{verdicts[t.proposal.proposal_id].reason}"
@@ -135,6 +155,11 @@ async def _review(
     """One reviewer call, held to the same stance the decider was given."""
     stance = setup.decider.stance
     return await review_trades(pack_text, trades, packet_id, setup.reviewer, stance=stance)
+
+
+def _noted(trade: ProposedTrade, verdicts: dict[str, Verdict]) -> ProposedTrade:
+    """trade with the reviewer's reason for approving it (stored with its thesis)."""
+    return replace(trade, review_note=verdicts[trade.proposal.proposal_id].reason)
 
 
 def _first_rejections(rejected: list[tuple[ProposedTrade, str]], why: str) -> str:

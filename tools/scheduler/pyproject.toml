@@ -1,0 +1,42 @@
+[project]
+name = "signal-scheduler"
+version = "0.1.0"
+description = "Signal's scheduler: items that fire an action at a time or on an event, their store and CLI."
+authors = [
+    { email = "owner@example.com" }
+]
+requires-python = "==3.12.*"
+license = "PolyForm-Noncommercial-1.0.0"
+# Cron parsing, locking and the CLI are stdlib. It imports no other Signal tool or package
+# (phase 2 plan, D14), so the MCP server's one dependency is the SDK, at the pin every
+# other tool uses.
+dependencies = ["mcp==2.3.0"]
+
+[project.scripts]
+scheduler = "signal_scheduler.cli:main"
+
+[build-system]
+requires = ["uv_build==0.12.15"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest==9.1.1",
+    "ruff==0.17.1",
+    # The DST tests use a fixed IANA zone, and Windows ships no zone database.
+    "tzdata==2026.6; sys_platform == 'win32'",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# importlib mode lets test files share basenames across the mirrored folders.
+addopts = ["--import-mode=importlib"]
+# So tests can import the shared helpers in tests/support.
+pythonpath = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]

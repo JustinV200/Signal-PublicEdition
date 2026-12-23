@@ -11,11 +11,19 @@ import type {
   ServerState,
   TasksPayload,
   ToolHealth,
+  ToolSwitchRow,
+  UiPrefs,
   UpdatesPayload,
   VoiceEvent,
 } from "../api";
+import type { AgentsState } from "./agents";
+import type { QuestionAction, QuestionsState } from "./questions";
 
-export type View = "scope" | "chat" | "voice" | "boards" | "tasks" | "system" | "setup";
+/**
+ * The open view: Home, a tool's page for `tool` (`toolPage` names it), and Settings for
+ * `system` and `setup` (the setup wizard, a Settings page of its own).
+ */
+export type View = "home" | "tool" | "system" | "setup";
 export type Auth = "checking" | "in" | "out";
 
 /** `since`: epoch ms the server stopped answering (kept across retries until it answers). */
@@ -24,14 +32,13 @@ export type Connection =
   | { status: "online" }
   | { status: "offline"; retryAt: number; since: number };
 
-export type InputMode =
-  | { kind: "text" }
-  | { kind: "confirm"; prompt: string; action: ActionName; args?: ActionArgs }
-  | { kind: "command" };
-
-/** What a local message asked the server to do; `[retry]` re-sends it. */
+/**
+ * What a local message asked the server to do; `[retry]` re-sends it. A text names its
+ * agent (null: main) and whether it was a Stop & send.
+ */
 export type Origin =
-  { kind: "text"; text: string } | { kind: "action"; action: ActionName; args?: ActionArgs };
+  | { kind: "text"; text: string; agent: string | null; stop: boolean }
+  | { kind: "action"; action: ActionName; args?: ActionArgs };
 
 /** `sending` is local (the POST is out); the rest come from `delivery` events. */
 export type LocalDelivery = "sending" | DeliveryStatus;
@@ -57,9 +64,6 @@ export interface ConsoleHealth {
   loading: boolean;
 }
 
-/** What a Commands entry asks the System Updates card to do once it opens. */
-export type UpdateIntent = "check" | "update" | "undo";
-
 export interface AppState {
   auth: Auth;
   /** Why the page is signed out, in the server's words; null when it never said (or signed in). */
@@ -70,7 +74,7 @@ export interface AppState {
   server: ServerState | null;
   /** The orchestrator's task list from the `tasks` event; null until the first one. */
   tasks: TasksPayload | null;
-  /** Epoch ms the orchestrator's open turn started (its start hook); null unless `working`. */
+  /** Epoch ms the page first saw main working (the daemon's tree); null unless `working`. */
   busySince: number | null;
   messages: LocalMessage[];
   /**
@@ -83,26 +87,23 @@ export interface AppState {
   openedAt: number | null;
   voiceFeed: VoiceEvent[];
   view: View;
-  inputMode: InputMode;
-  /** Key (`boardRowKey`) of the `▸` row in the boards view; the idle row when that board is gone. */
+  /** Key (`boardRowKey`) of the `▸` row in the Whiteboard page's saves list; the idle row when that board is gone. */
   boardKey: string;
   /** The help panel is open above the view. */
   helpOpen: boolean;
   /** Epoch ms the server last sent anything (an event or a keepalive); null before the first. */
   syncedAt: number | null;
-  /** Bumped by the Refresh button; the stream and System's devices poll re-read when it moves. */
+  /** Bumped by the Refresh button; the stream and Settings' devices poll re-read when it moves. */
   refreshTick: number;
-  /** The console's health checks: read at sign-in, on opening System and on Refresh. */
+  /** The console's health checks: read at sign-in, on opening Settings and on Refresh. */
   health: ConsoleHealth;
-  /** Bumped by System's Check again; useConsoleHealth re-reads when it moves. */
+  /** Bumped by Settings' Check again; useConsoleHealth re-reads when it moves. */
   healthTick: number;
-  /** The last GET /api/updates; null before the first read and in the private edition (no update surface shows). */
+  /** The last GET /api/updates; null before the first read and in a copy without the update route (no update surface shows). */
   updates: UpdatesPayload | null;
   /** Bumped after a check, update or undo; useUpdates re-reads when it moves. */
   updatesTick: number;
-  /** A Commands entry's request for the Updates card (it takes it on mounting); null when none. */
-  updateIntent: UpdateIntent | null;
-  /** The tool the setup wizard should open at (a System tools row's button or `#t=`); null: resume. */
+  /** The tool the setup wizard should open at (a Settings tools row's button or `#t=`); null: resume. */
   setupTool: string | null;
   /** The failing check a Fix button opened Setup for; its tool page leads with it. Cleared on leaving Setup. */
   setupCheck: ToolHealth | null;
@@ -110,10 +111,22 @@ export interface AppState {
   setupPage: string | null;
   /** What the owner typed in the wizard's fields, by field key, kept across view switches. */
   setupDrafts: Readonly<Record<string, string>>;
-  /** The picked tool ids from the last `setup list`; null until one was read. */
-  setupPicks: readonly string[] | null;
   /** The console tour's stop while it runs (its last stop while an off-tour tab is open), else null. */
   tourStop: View | null;
+  /** The agent tree, full auto, streamed replies, approvals and the composer's target. */
+  agents: AgentsState;
+  /** The questions agents asked the owner that still wait, and whether the dialog is hidden. */
+  questions: QuestionsState;
+  /** The tool whose page the `tool` view shows (kept after leaving it); null before one opened. */
+  toolPage: string | null;
+  /** The last GET /api/tools/switches rows (the new shell's tabs and usage); null before the first read. */
+  toolSwitches: readonly ToolSwitchRow[] | null;
+  /** The saved UI choices (the header's usage windows); null until read. */
+  uiPrefs: UiPrefs | null;
+  /** The last `schedules` event: which tool, and a count so a repeat still reads as new; null before one. */
+  schedulesChanged: { tool: string; seq: number } | null;
+  /** Counts the shell's `show` events, so Home closes an open subagent transcript for each. */
+  showTick: number;
 }
 
 export type StoreAction =
@@ -126,7 +139,6 @@ export type StoreAction =
   | { type: "view"; view: View }
   /** Chat is open and scrolled to the bottom: every row so far is seen. */
   | { type: "chatSeen" }
-  | { type: "inputMode"; mode: InputMode }
   | { type: "boardSelect"; key: string }
   | { type: "boardCursorMove"; delta: number }
   | { type: "help"; open: boolean }
@@ -136,11 +148,16 @@ export type StoreAction =
   | { type: "recheckHealth" }
   | { type: "updates"; updates: UpdatesPayload | null }
   | { type: "recheckUpdates" }
-  /** Opens System and leaves `intent` for its Updates card. */
-  | { type: "updateIntent"; intent: UpdateIntent | null }
+  /** Opens the setup wizard at `tool` (null: resume), with the failing `check` a Fix button came from. */
   | { type: "openSetup"; tool: string | null; check?: ToolHealth }
   | { type: "setupPage"; page: string }
   /** `text` null forgets the draft (the saved value shows again). */
   | { type: "setupDraft"; key: string; text: string | null }
-  | { type: "setupPicks"; picks: readonly string[] }
-  | { type: "tour"; stop: View | null };
+  | { type: "tour"; stop: View | null }
+  /** The composer sends to, and the chat shows, this agent (null: main). */
+  | { type: "target"; agent: string | null }
+  /** Opens `tool`'s page (the new shell's `tool` view). */
+  | { type: "openTool"; tool: string }
+  | { type: "toolSwitches"; rows: readonly ToolSwitchRow[] }
+  | { type: "uiPrefs"; prefs: UiPrefs }
+  | QuestionAction;

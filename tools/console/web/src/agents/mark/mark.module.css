@@ -1,0 +1,54 @@
+/* The room mark. Each state says so in words that start with `!`; the colour and rule only
+   repeat them. Tokens only. */
+.line {
+  display: block;
+  grid-column: 1 / -1;
+  color: var(--warn);
+  font-size: var(--font-small);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* A full line of the conversation head, which wraps. */
+.block {
+  flex-basis: 100%;
+  padding-left: var(--sp-4);
+  border-left: var(--border-width) solid var(--warn);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.block p {
+  margin: 0;
+}
+
+.first {
+  font-weight: 600;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--sp-4);
+  margin: var(--sp-2) 0;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* Stacked, the whole block would push the conversation and its waiting cards off Home: the
+   warning's first line stays and the rest scrolls, a half line showing there is more. */
+@media (max-width: 860px) {
+  .block {
+    max-height: 2.5lh;
+    overflow-y: auto;
+  }
+}
+
+/* A whole line of the card's button row, above the buttons. */
+.note {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 600;
+}

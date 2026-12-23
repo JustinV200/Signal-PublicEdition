@@ -17,6 +17,11 @@
       "path": "tools/browser/browser-checker-classroom.toml",
       "example": "tools/browser/browser-checker-classroom.example.toml",
       "group": "checker"
+    },
+    {
+      "path": "tools/mail-digest/mail-digest.toml",
+      "example": "tools/mail-digest/mail-digest.example.toml",
+      "group": "models"
     }
   ],
   "settings": [
@@ -43,7 +48,7 @@
       "type": "list",
       "level": "basic",
       "description": "Your Moodle courses, one tag:id each",
-      "hint": "the course's tag in life/ and the number after ?id= on its page, e.g. chem-120:12345, math-200:23456"
+      "hint": "the course's tag in life/ and the number after ?id= on its page, e.g. course-101:12345, math-200:23456"
     },
     {
       "key": "classroom.base",
@@ -102,8 +107,9 @@
       "type": "str",
       "level": "advanced",
       "description": "The vault credential for the SSO login",
-      "hint": "the credential's name in the vault (its origin is your SSO host)",
-      "id": "moodle.login_credential"
+      "hint": "the vault login for your SSO host (its id)",
+      "id": "moodle.login_credential",
+      "choices_from": "vault/logins"
     },
     {
       "key": "duo.code_relay_sites",
@@ -131,6 +137,42 @@
       "description": "Your school's cookie domain, cleared before each Classroom launch",
       "hint": "e.g. yourschool.edu",
       "id": "classroom.school_domain"
+    },
+    {
+      "key": "models.digest",
+      "file": "tools/mail-digest/mail-digest.toml",
+      "type": "str",
+      "level": "basic",
+      "description": "Model for the mail digest",
+      "hint": "Sonnet recommended: careful enough with dates and todos; Opus costs more for little gain. Applies from the next run.",
+      "is_model": true,
+      "recommended": "sonnet"
+    },
+    {
+      "key": "models.checker",
+      "file": "tools/mail-digest/mail-digest.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "Model for the deadline checker",
+      "hint": "Sonnet recommended: it turns web pages into dated items. Applies from the next run.",
+      "is_model": true,
+      "recommended": "sonnet"
+    },
+    {
+      "key": "triage.skip_senders",
+      "file": "tools/mail-digest/mail-digest.toml",
+      "type": "list",
+      "level": "advanced",
+      "description": "Senders the digest leaves out",
+      "hint": "full addresses or @domain (covers subdomains), comma-separated; none for no rules"
+    },
+    {
+      "key": "triage.always_senders",
+      "file": "tools/mail-digest/mail-digest.toml",
+      "type": "list",
+      "level": "advanced",
+      "description": "Senders the digest always keeps",
+      "hint": "full addresses or @domain (covers subdomains), comma-separated; none for no rules"
     }
   ]
 }

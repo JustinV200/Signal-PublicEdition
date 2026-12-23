@@ -1,0 +1,97 @@
+/* The room list (mockup .rrow, .rlist). The open row is filled, raised and its name
+   underlined, so it never reads by colour alone. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
+  gap: 0 1ch;
+  width: 100%;
+  /* A short row (a join request's) is still a full control to touch. */
+  min-height: var(--control-height);
+  padding: var(--sp-3) 1ch;
+  border-bottom: 1px solid var(--rule);
+  border-radius: var(--radius);
+  text-align: left;
+  /* Scrolled into view, a row stops above the sticky ask strip (two rows of it on a phone). */
+  scroll-margin-bottom: calc(2 * var(--control-height) + var(--sp-6));
+}
+
+button.row:hover {
+  background: var(--bg-3);
+}
+
+.row[aria-current="true"] {
+  background: var(--bg-3);
+  box-shadow: var(--shadow-sheet);
+  /* Room for a theme's outline and hard shadow. */
+  margin: var(--border-width) 0 calc(var(--shadow-offset) + var(--border-width));
+}
+
+/* On the name itself: an underline does not carry into an inline-block. */
+.row[aria-current="true"] .name bdi {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* Never under about 12 characters: the unread words wrap below it instead. */
+.name {
+  flex: 1 1 12ch;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* A DM's name has its key before it: room for both, or the unread words wrap below. */
+.person {
+  flex-basis: 24ch;
+}
+
+.unread {
+  font-size: var(--font-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sub {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* A flex child is otherwise as wide as its longest word, and a long name runs out. */
+.sub > *,
+.flags > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* A sentence that leads its card (an invite). Regular weight, so a crafted name (bold) never
+   reads as part of the sentence. */
+.lead {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+/* The `?` words say it; the weight only helps them stand out. */
+.unchecked {
+  font-weight: 600;
+}
+
+/* A flag is a state: in body colour, not the sub line's grey. */
+.flags {
+  display: contents;
+  color: var(--fg);
+}
+
+.flags > * {
+  color: var(--fg);
+}

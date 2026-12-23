@@ -1,0 +1,72 @@
+/* The new shell's Help band: the shared .panel, its blocks scrolling inside
+   their own box past 60vh so a long panel never pushes the view off. The
+   terms sit in the label column; under 720px they stack over their words. */
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-block: var(--sp-4);
+}
+
+.help {
+  min-height: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2ch;
+  padding-bottom: var(--sp-3);
+}
+
+.headButtons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 1ch;
+}
+
+.title {
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.title:not(:first-child) {
+  padding: var(--sp-2) 0 var(--sp-3);
+}
+
+.list {
+  display: grid;
+  grid-template-columns: calc(var(--label-col) - 2ch) minmax(0, 1fr);
+  gap: var(--sp-1) 2ch;
+  padding-bottom: var(--sp-3);
+}
+
+.item {
+  display: contents;
+}
+
+.item dt {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.item dd {
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--fg-2);
+  padding-bottom: var(--sp-4);
+}
+
+@media (max-width: 720px) {
+  .list {
+    grid-template-columns: 1fr;
+  }
+}

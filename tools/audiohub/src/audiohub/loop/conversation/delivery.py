@@ -8,7 +8,7 @@ reached go back to the kernel and are spoken next: the cut was aimed at
 Claude. Each batch counts as speech until
 `audio.echo_tail_s` after it ends, because Bluetooth output lags. With
 barge-in off, hearing is paused for all that time (half-duplex) so the
-glasses mic doesn't hear Claude. With barge-in on, the mic stays live and the
+mic doesn't hear Claude. With barge-in on, the mic stays live and the
 state is told which sentence starts when, and when the audio ended (or was
 cut), so it can route what the mic hears meanwhile (talk-over rules, echo
 check).
@@ -18,6 +18,7 @@ import asyncio
 import logging
 import time
 
+from audiohub.catalog import sample_text
 from audiohub.kernel import OutboundMessage
 
 from ..status import format_duration, quote
@@ -72,6 +73,10 @@ class Delivery:
         # Progress of the batch being spoken, to tell what a cut never reached.
         self._sentences_started = 0
         self._was_cut = False
+        # One speaker at a time: kernel batches and previews take turns, so the voice
+        # output never sees two speak_many calls at once.
+        self._turn = asyncio.Lock()
+        self._preview_tasks: set[asyncio.Task[None]] = set()
 
     def stop(self) -> None:
         """Cut off whatever is being spoken, and drop the rest of its batch."""
@@ -92,6 +97,13 @@ class Delivery:
 
     async def run(self) -> None:
         """Speak kernel batches forever (until cancelled)."""
+        try:
+            await self._run_batches()
+        finally:
+            for task in self._preview_tasks:
+                task.cancel()
+
+    async def _run_batches(self) -> None:
         should_wait = True
         while True:
             if should_wait:
@@ -105,6 +117,22 @@ class Delivery:
             # After speaking, messages still pending (held or put back after a
             # cut) are re-decided straight away: the output has just gone idle.
             should_wait = not (batch and self._kernel.pending_count)
+
+    def request_preview(self, voice: str) -> None:
+        """Speak the voice sample in `voice` once the output is free (the console's Preview)."""
+        task = asyncio.get_running_loop().create_task(self._preview(voice))
+        self._preview_tasks.add(task)
+        task.add_done_callback(self._preview_tasks.discard)
+
+    async def _preview(self, voice: str) -> None:
+        async with self._turn:
+            text = sample_text(voice)
+            self._status.show("speaking", f"voice preview, {voice}: {quote(text, MAX_SAID_CHARS)}")
+            self._sentences_started, self._was_cut = 0, False
+            # Same echo and mic-pause handling as speech, so the mic never takes the
+            # sample for the owner talking. No requeue after a cut.
+            await self._speak_and_wait_out_echo([text], voice)
+            self._status.show(self._state.phase.value)
 
     async def _wait_for_work(self) -> None:
         """Wait for kernel work."""
@@ -133,6 +161,10 @@ class Delivery:
         return None
 
     async def _speak(self, batch: Batch, decide_s: float) -> None:
+        async with self._turn:
+            await self._speak_locked(batch, decide_s)
+
+    async def _speak_locked(self, batch: Batch, decide_s: float) -> None:
         # One "speaking" line per message, full text, so the console feed
         # shows everything said; the first carries the kernel's decision time.
         timing = f" (kernel {format_duration(decide_s)})"
@@ -140,18 +172,17 @@ class Delivery:
             self._status.show("speaking", f"{quote(text, MAX_SAID_CHARS)}{timing}")
             timing = ""
         self._sentences_started, self._was_cut = 0, False
-        await self._speak_and_wait_out_echo(batch)
+        await self._speak_and_wait_out_echo([text for _, text in batch])
         if self._was_cut:
             self._requeue_unreached(batch)
         self._status.show(self._state.phase.value)
 
-    async def _speak_and_wait_out_echo(self, batch: Batch) -> None:
-        texts = [text for _, text in batch]
+    async def _speak_and_wait_out_echo(self, texts: list[str], voice: str | None = None) -> None:
         self._state.speech_started()
         if self._is_muting_mic:
             self._hearing.pause()
         try:
-            await self._speak_logging_errors(texts)
+            await self._speak_logging_errors(texts, voice)
             self._state.speech_audio_ended(time.monotonic(), is_cut=self._was_cut)
             if self._hearing is not None:
                 # Bluetooth output trails the stream by ~1.7 s; wait it out
@@ -184,10 +215,10 @@ class Delivery:
         if requeued:
             self._kernel.requeue(requeued)
 
-    async def _speak_logging_errors(self, texts: list[str]) -> None:
-        """Speak the batch, logging (not raising) a failure."""
+    async def _speak_logging_errors(self, texts: list[str], voice: str | None) -> None:
+        """Speak the texts (in `voice`, or the default), logging (not raising) a failure."""
         try:
-            await self._voice.speak_many(texts, on_chunk=self._sentence_started)
+            await self._voice.speak_many(texts, voice, on_chunk=self._sentence_started)
         except Exception:
             # Broad on purpose: a lost output device or TTS failure costs this
             # batch only; the hub keeps listening and later messages still try.

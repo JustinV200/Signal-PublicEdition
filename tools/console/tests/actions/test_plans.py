@@ -19,6 +19,10 @@ SAVES = {"lecture": None, 'lab "2"': None, "agent-task-grid": "tasks", "week": "
         ("board.update", {"name": "lecture"}, ActionError),  # a save with no refresher
         ("board.idle", {}, ("idle", "show")),
         ("board.calibrate", {}, ("calibrate",)),
+        ("board.outline", {}, ("fit", "show")),
+        ("board.fit", {}, ("fit", "auto")),
+        ("board.stop", {}, ("stop",)),
+        ("sleep.off", {}, ("wake",)),
         ("shell.run", {}, ActionError),
         (["board.load"], {}, ActionError),
     ],
@@ -30,6 +34,37 @@ def test_plan_action(action, args, expected):
         return
     step = plan_action(action, args, SAVES).step
     assert step == expected if isinstance(expected, HubStep) else step.args == expected
+
+
+@pytest.mark.parametrize(
+    ("wake_at", "args"),
+    [
+        ({}, ("sleep",)),
+        ({"wakeAt": ""}, ("sleep",)),
+        ({"wakeAt": "  "}, ("sleep",)),
+        ({"wakeAt": "07:00"}, ("sleep", "--wake=07:00")),
+        ({"wakeAt": "7am"}, ("sleep", "--wake=7am")),
+        ({"wakeAt": "6:30 pm"}, ("sleep", "--wake=6:30 pm")),
+        ({"wakeAt": "7"}, ("sleep", "--wake=7")),
+        ({"wakeAt": "2026-12-16T07:00"}, ("sleep", "--wake=2026-12-16T07:00")),
+        ({"wakeAt": " 07:00 "}, ("sleep", "--wake=07:00")),
+        *[
+            ({"wakeAt": bad}, ActionError)
+            for bad in ("-x", "--help", "tomorrow", "07:00; del", "7 am please", 123, ["07:00"])
+        ],
+        ({"wakeAt": "0" * 41}, ActionError),
+    ],
+)
+def test_sleep_on_passes_only_a_time_sleepmode_reads(wake_at, args):
+    if args is ActionError:
+        with pytest.raises(ActionError):
+            plan_action("sleep.on", wake_at, SAVES)
+        return
+    plan = plan_action("sleep.on", wake_at, SAVES)
+    assert plan.step.args == args
+    assert plan.tool == "sleepmode"
+    until = f" until {args[1].removeprefix('--wake=')}" if len(args) > 1 else ""
+    assert plan.display_text == f"Sleep now{until}"
 
 
 # The same rows as the page's quoting test (web tests/state/actions/actionLabels.test.ts),

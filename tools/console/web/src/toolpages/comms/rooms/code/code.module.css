@@ -1,0 +1,18 @@
+/* The folder path's field: as wide as a path, never wider than its column. A fixed `size` on
+   the input widened the column, and the lines under it ran off a narrow pane. */
+.path {
+  justify-self: stretch;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.path input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 48ch;
+}
+
+/* Work in progress: a member's key and name stand in the narrow label column, where the name
+   had room for a letter or two. It drops under the key and is cut only past the whole column. */
+.work > li > span:first-child {
+  flex-wrap: wrap;
+}

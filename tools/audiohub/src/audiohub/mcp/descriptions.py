@@ -6,13 +6,15 @@ Kept apart from the registration code so wording can be tuned in one place.
 """
 
 SERVER_INSTRUCTIONS = (
-    "audiohub is the user's voice hub on this Windows PC. The user wears Bluetooth audio "
-    "glasses; anything sent with `notify` is spoken into their ears in a British voice, after "
-    "the hub's kernel orders it against other agents' messages. The music_* tools control "
-    "the music playing on this PC (Spotify, falling back to Windows media controls)."
+    "audiohub is the user's voice hub on this PC (Windows or Linux). The user listens "
+    "through an audio "
+    "device (a headset, earbuds or speakers); anything sent with `notify` is spoken to them, "
+    "after the hub's kernel orders it against other agents' messages. "
+    "The music_* tools control the music playing on this PC (Spotify, falling back to "
+    "the system's media controls)."
 )
 
-NOTIFY = """Say something out loud to the user through their glasses, via the audiohub voice hub.
+NOTIFY = """Say something out loud to the user through their audio device, via the audiohub hub.
 
 Use it when the user should hear something without looking at the screen: a long task
 finished or failed, you need their input or a decision, or something urgent came up.
@@ -61,7 +63,7 @@ Use it when the user asks for the last song again or to go back a track."""
 MUSIC_SET_VOLUME = """Set Spotify's playback volume.
 
 Use it when the user asks to turn the music up or down or to a specific level. This is
-Spotify's own volume, separate from the Windows volume. Needs Spotify Premium and a login.
+Spotify's own volume, separate from the system volume. Needs Spotify Premium and a login.
 
 Args:
     percent: Whole number from 0 (silent) to 100 (full volume)."""

@@ -1,10 +1,12 @@
 """Real Edge launches: password saving is off, and the session relaunches after close."""
 
 import json
+import sys
 
 import pytest
 
-PREFS_PAGE = "edge://prefs-internals"
+IS_WINDOWS = sys.platform == "win32"
+PREFS_PAGE = "edge://prefs-internals" if IS_WINDOWS else "chrome://prefs-internals"
 
 
 def pref_value(prefs: dict, dotted_name: str):
@@ -18,11 +20,12 @@ def pref_value(prefs: dict, dotted_name: str):
 async def test_edge_password_manager_is_disabled_in_the_profile(make_ctx):
     ctx = await make_ctx()
     page = await ctx.session.current_page()
-    # edge:// pages bypass routing; this reads Edge's effective prefs.
+    # The browser's own pages bypass routing; this reads its effective prefs.
     await page.goto(PREFS_PAGE)
     prefs = json.loads(await page.locator("body").inner_text())
     assert pref_value(prefs, "credentials_enable_service") is False
-    assert pref_value(prefs, "credentials_enable_autofill_passwords") is False
+    if IS_WINDOWS:  # an Edge-only pref
+        assert pref_value(prefs, "credentials_enable_autofill_passwords") is False
     assert pref_value(prefs, "autofill.profile_enabled") is False
 
 

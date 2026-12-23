@@ -43,6 +43,12 @@ async def _post(console, action, args=None):
             ("whiteboard", "realign"),
             "Realign finished. calibrated: reprojection error 0.4 px",
         ),
+        (
+            "sleep.on",
+            {"wakeAt": " 07:00 "},
+            ("sleepmode", "sleep", "--wake=07:00"),
+            "Sleep mode is on.",
+        ),
     ],
 )
 async def test_action_runs_directly(console, action, args, call, result):
@@ -53,10 +59,12 @@ async def test_action_runs_directly(console, action, args, call, result):
 
     seen = await _events_until_settled(queue, message_id)
     assert seen[0][1]["id"] == message_id and seen[0][1]["kind"] == "action"
+    tools = {"hub": "audiohub", "whiteboard": "whiteboard", "sleepmode": "sleepmode"}
+    assert seen[0][1]["tool"] == tools[call[0]]
     assert [data["status"] for name, data in seen if name == "delivery"] == ["running", "done"]
     assert seen[-1][1]["result"] == result
     assert console.tools.calls == [call]
-    assert console.inbox.sent == []  # the orchestrator is never asked
+    assert console.daemon.requests == []  # main is never asked
     # A board action forces a fresh whiteboard read (the throttled refresh may skip it).
     assert (console.status.board_reads > 0) == (call[0] == "whiteboard")
 

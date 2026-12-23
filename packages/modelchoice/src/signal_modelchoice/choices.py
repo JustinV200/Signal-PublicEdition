@@ -1,8 +1,6 @@
 """The fixed lists a model or effort pick is chosen from.
 
-The console's pickers send an index into these lists, never a free string, and
-the voice brain checks brain-choice.json against them on read, so both sides
-share this one copy.
+The console's pickers send an index into these lists, never a free string.
 """
 
 # Claude Code's documented model aliases (code.claude.com/docs model-config).

@@ -100,7 +100,7 @@ def _record_from_json(raw: Any) -> CredentialRecord:
     _require(isinstance(raw, dict), "each credential must be an object")
     credential_id, name, hint = raw.get("id"), raw.get("name"), raw.get("username_hint")
     _require(
-        isinstance(credential_id, str) and bool(CREDENTIAL_ID_PATTERN.match(credential_id)),
+        isinstance(credential_id, str) and bool(CREDENTIAL_ID_PATTERN.fullmatch(credential_id)),
         "bad id",
     )
     _require(isinstance(name, str) and 0 < len(name) <= MAX_NAME_CHARS, "bad name")

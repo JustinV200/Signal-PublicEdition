@@ -1,5 +1,5 @@
 // Which actions ask before they run, and what they ask. One rule for every
-// path (the Boards and Voice buttons and the palette): only a full calibrate
+// path (the phone's Retry): only a full calibrate
 // (it flashes markers across the room), and loading a save or showing its live
 // version over a drawing (the load, and a `tasks` redraw, clear the board
 // first, so anything unsaved is lost). A `todo` redraw, the to-do list and the

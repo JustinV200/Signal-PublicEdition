@@ -1,0 +1,5 @@
+/* The fields, greyed together while a room is being made: a fieldset without its box. */
+.fields {
+  min-width: 0;
+  border: 0;
+}

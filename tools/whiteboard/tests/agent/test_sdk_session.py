@@ -4,6 +4,7 @@ import pytest
 
 from whiteboard.agent import PermissionRouter
 from whiteboard.agent.sdk_session import build_options
+from whiteboard.agent.triage import one_shot_options
 
 pytestmark = pytest.mark.asyncio
 
@@ -33,3 +34,16 @@ async def test_the_hook_routes_every_call_through_the_dialog_whatever_settings_a
     assert bash["hookSpecificOutput"]["permissionDecision"] == "deny"
     assert draw["hookSpecificOutput"]["permissionDecision"] == "allow"
     assert len(questions) == 1 and "Bash" in questions[0]
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda path: build_options("haiku", path, PermissionRouter(lambda question: False)),
+        lambda path: one_shot_options("haiku", "prompt"),
+    ],
+    ids=["board", "one_shot"],
+)
+async def test_prompts_are_sent_verbatim(tmp_path, build) -> None:
+    # Board text and plan lines can come from mail: no `@path` in them may attach a file.
+    assert build(tmp_path).verbatim_prompts is True

@@ -8,6 +8,7 @@ use to stop a tampered file from demanding huge memory.
 
 import hashlib
 from dataclasses import dataclass
+from typing import Any
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -48,6 +49,19 @@ class ScryptParams:
         if not 1 <= self.p <= MAX_SCRYPT_P:
             raise ValueError("scrypt p must be between 1 and 4")
         return self
+
+    def to_json(self) -> dict[str, int]:
+        """The parameters as the vault file stores them."""
+        return {"n": self.n, "r": self.r, "p": self.p}
+
+    @classmethod
+    def from_json(cls, value: Any) -> "ScryptParams":
+        """Parse and bounds-check parameters read from disk.
+
+        Raises:
+            KeyError, TypeError or ValueError: Missing, mistyped or out of bounds.
+        """
+        return cls(n=int(value["n"]), r=int(value["r"]), p=int(value["p"])).validated()
 
 
 def hkdf_sha256(input_key: bytes | bytearray, *, salt: bytes, info: bytes) -> bytearray:

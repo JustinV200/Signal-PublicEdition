@@ -1,9 +1,14 @@
 """Tests for `audiohub say` and `audiohub voices` exit codes and what they speak (no audio)."""
 
+import json
+import zipfile
+
 import pytest
 
 import audiohub.loop as loop_api
+from audiohub.catalog import list_voices
 from audiohub.cli import main
+from audiohub.cli.commands import voices as voices_cmd
 from audiohub.config import loader
 from audiohub.tts import BRITISH_MALE_VOICES
 
@@ -59,3 +64,21 @@ def test_voices_announces_each_british_voice_by_name(monkeypatch):
     assert main(["voices"]) == 0
     assert [name for _, name in voice.calls] == list(BRITISH_MALE_VOICES)
     assert voice.calls[0][0].startswith("This is George.")
+
+
+def test_voices_json_lists_without_playing(monkeypatch, tmp_path, capsys):
+    voices_file = tmp_path / "voices.bin"
+    with zipfile.ZipFile(voices_file, "w") as archive:
+        archive.writestr("bm_george.npy", b"")
+    monkeypatch.setattr(voices_cmd, "list_voices", lambda: list_voices(voices_file))
+
+    def fail(settings):
+        raise AssertionError("--json must not build the voice output")
+
+    monkeypatch.setattr(loop_api, "create_voice_output", fail)
+    assert main(["voices", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["voices_file_found"] is True
+    assert data["voices"] == [
+        {"id": "bm_george", "name": "George", "accent": "British English", "gender": "male"}
+    ]

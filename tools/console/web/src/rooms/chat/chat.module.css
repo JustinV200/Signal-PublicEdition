@@ -1,0 +1,41 @@
+/* The typing line. Tokens only. Its height is fixed, so it never moves what is around it. */
+.typing {
+  flex: none;
+  height: 2em;
+  overflow: hidden;
+  font-size: var(--font-small);
+  line-height: 2em;
+  color: var(--fg-2);
+}
+
+.line,
+.names {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* The name is what gets cut (rooms/said), never the key or the count. */
+.person {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.dots {
+  flex: none;
+  display: inline-flex;
+}
+
+.dots > :nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.dots > :nth-child(3) {
+  animation-delay: 300ms;
+}
+
+@media (max-width: 859.98px) {
+  .pair {
+    display: none;
+  }
+}

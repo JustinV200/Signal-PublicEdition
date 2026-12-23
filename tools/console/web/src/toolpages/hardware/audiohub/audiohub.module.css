@@ -1,0 +1,98 @@
+/* The Audio hub's state row and feed (ds6 spec 1). Tokens only; a state is a word and a
+   Mark, the colours only repeat them. */
+.view {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.stateRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--rule);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.detail {
+  color: var(--fg-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+  margin-left: auto;
+}
+
+.quiet {
+  color: var(--fg-2);
+}
+
+/* Past 14 rows the box scrolls on its own. */
+.feedBox {
+  max-height: calc(var(--row) * 14);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* Time, then the kind (`heard` is the longest, 5ch), then the text: fixed columns, so
+   Flight Deck's mono never runs a kind into the text. */
+.feed {
+  display: grid;
+  grid-template-columns: 9ch 6ch minmax(0, 1fr);
+  gap: var(--sp-1) 1ch;
+}
+
+.row {
+  display: contents;
+}
+
+.meta {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  line-height: var(--row);
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--fg-3);
+}
+
+.errorText {
+  color: var(--error);
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .feed {
+    grid-template-columns: 9ch minmax(0, 1fr);
+  }
+
+  .text {
+    grid-column: 1 / -1;
+    padding-bottom: var(--sp-2);
+  }
+
+  .actions {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}

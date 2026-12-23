@@ -1,8 +1,14 @@
 """Tests for mail_digest.claude.command: the lockdown flags are the job's security boundary."""
 
+import re
 from pathlib import Path
 
+import pytest
+
 from mail_digest.claude import build_command
+
+# The mail server's tool list, read as text: the tools are standalone, so no import.
+MAIL_SERVER_APP = Path(__file__).parents[3] / "mail" / "src" / "mail_tool" / "mcp_server" / "app.py"
 
 EDITABLE = (
     "inbox.md",
@@ -37,8 +43,26 @@ def test_command_locks_the_job_down():
     assert not [t for t in allowed if "draft" in t or "audiohub" in t or "sessions" in t]
     denied = _flag_values(argv, "--disallowedTools")
     # The runner lists and searches the mail itself, so the model can't.
-    mail_denied = {"draft", "send_draft", "accounts", "search"}
+    mail_denied = {"attachment", "draft", "send_draft", "accounts", "search"}
     assert {"Bash", "PowerShell", *(f"mcp__mail__mail_{t}" for t in mail_denied)} <= set(denied)
+
+
+def test_every_mail_server_tool_is_allowed_or_denied():
+    # A tool in neither list shows up in claude's init, and the init check refuses every run.
+    if not MAIL_SERVER_APP.is_file():
+        pytest.skip(f"the mail tool's source isn't here: {MAIL_SERVER_APP}")
+    source = MAIL_SERVER_APP.read_text(encoding="utf-8")
+    names = re.findall(r'_ToolSpec\(\s*"(\w+)"', source)
+    assert names and len(names) == source.count("_ToolSpec(")
+    served = {f"mcp__mail__{n}" for n in names}
+
+    argv = build_command(Path("claude.exe"), "{}", EDITABLE)
+    allowed, denied = (
+        {t for t in _flag_values(argv, flag) if t.startswith("mcp__mail__")}
+        for flag in ("--allowedTools", "--disallowedTools")
+    )
+    assert allowed | denied == served
+    assert not allowed & denied
 
 
 def test_edit_is_allowed_only_on_the_exact_anchored_files():

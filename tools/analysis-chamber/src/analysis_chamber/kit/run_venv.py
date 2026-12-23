@@ -8,7 +8,13 @@ from pathlib import Path
 
 from analysis_chamber.config import ChamberConfig
 from analysis_chamber.kit.freeze import parse_freeze
-from analysis_chamber.kit.paths import constraints_path, kit_site_packages, venv_python
+from analysis_chamber.kit.paths import (
+    constraints_path,
+    kit_site_packages,
+    venv_bin,
+    venv_python,
+    venv_site_packages,
+)
 from analysis_chamber.kit.shell import run_cmd
 
 KIT_PTH_NAME = "_kit.pth"
@@ -23,7 +29,7 @@ def make_run_venv(run_dir: Path, config: ChamberConfig) -> Path:
     venv = run_dir / ".venv"
     kit_python = str(venv_python(config.kit_venv))
     run_cmd(["uv", "venv", "--allow-existing", "--python", kit_python, str(venv)])
-    pth = venv / "Lib" / "site-packages" / KIT_PTH_NAME
+    pth = venv_site_packages(venv) / KIT_PTH_NAME
     pth.write_text(f'import site; site.addsitedir(r"{kit_site_packages(config)}")\n')
     return venv
 
@@ -39,10 +45,10 @@ def run_env(run_dir: Path, config: ChamberConfig) -> dict[str, str]:
     venv = run_dir / ".venv"
     return {
         "VIRTUAL_ENV": str(venv),
-        # Tool venv Scripts (where analysis-chamber.exe lives) so the lead can call
+        # Tool venv bin folder (where the analysis-chamber launcher lives) so the lead can call
         # `analysis-chamber gpu` and `analysis-chamber install`.
         "PATH": os.pathsep.join(
-            [str(venv / "Scripts"), str(Path(sys.executable).parent), os.environ.get("PATH", "")]
+            [str(venv_bin(venv)), str(Path(sys.executable).parent), os.environ.get("PATH", "")]
         ),
         "JUPYTER_PATH": str(config.kit_venv / "share" / "jupyter"),
         "CHAMBER_KIT_CONSTRAINTS": str(constraints_path(config)),

@@ -18,6 +18,7 @@ from whiteboard.display.server.app_keys import (
 from whiteboard.display.server.board import BoardController
 from whiteboard.display.server.middlewares import add_no_cache_header, json_errors, loopback_only
 from whiteboard.display.server.page_guard import build_page_guard
+from whiteboard.display.server.static_files import STATIC_DIR
 
 
 def create_app(
@@ -53,7 +54,7 @@ def create_app(
     app.on_shutdown.append(_close_pages)
     app.add_routes(api_routes.routes)
     app.add_routes(page_routes.routes)
-    app.router.add_static("/static/", page_routes.STATIC_DIR)
+    app.router.add_static("/static/", STATIC_DIR)
     return app
 
 

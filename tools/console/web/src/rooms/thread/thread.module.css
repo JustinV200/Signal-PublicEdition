@@ -1,0 +1,103 @@
+/* A thread's log, the lines between its messages and the `Seen by` box. Messages themselves are
+   drawn by rooms/said. */
+
+/* The height never depends on what stands under the log (the composer grows and shrinks as you
+   type), or following would break. No browser anchoring: scroll/ holds the reader's place.
+   430px is the room left for the header, the chat bar at its phone height, the typing line and
+   about 110px of composer, so the log's end can be scrolled into view above the bar. */
+.log {
+  flex: none;
+  /* Nothing inside (heads, the pill, the `Seen by` list) paints over what is outside the log. */
+  isolation: isolate;
+  /* The phone's room sets the variable: it has less above and below the log. */
+  height: var(--room-log-height, clamp(240px, calc(100dvh - 430px), 720px));
+  overflow: auto;
+  overflow-anchor: none;
+  padding: var(--sp-4) 1.5ch;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.content {
+  display: flow-root;
+}
+
+.content > * + * {
+  margin-top: var(--sp-4);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  font-size: var(--font-small);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--accent);
+}
+
+.unknown {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.seen {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0 0.5ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.seenCount {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+/* Phone width (where --control-height is 48px): a full touch target. The negative margin takes
+   the extra back, so the row stays one line high. */
+@media (max-width: 719.98px) {
+  .seenCount {
+    position: relative;
+    min-height: var(--control-height);
+    margin-block: calc((1lh - var(--control-height)) / 2);
+  }
+}
+
+/* One name per line, above the count; above the sticky heads of the messages too. */
+.seenList {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  z-index: 2;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--sp-3) 1.5ch;
+  list-style: none;
+  color: var(--fg);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+}
+
+.seenCount:hover + .seenList,
+.seenCount:focus-visible + .seenList,
+.seenCount[aria-expanded="true"] + .seenList {
+  display: block;
+}

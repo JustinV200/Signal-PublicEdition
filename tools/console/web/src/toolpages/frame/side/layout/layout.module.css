@@ -1,0 +1,28 @@
+/* A page's settings layout in the side form (sections, sliders, More). Tokens only; every
+   state is words, never colour alone. */
+.intro,
+.sectionLine {
+  font-size: var(--font-small);
+  color: var(--fg-2);
+}
+
+.section {
+  display: grid;
+  gap: var(--sp-5);
+}
+
+.more {
+  display: grid;
+  gap: var(--sp-5);
+}
+
+.slider {
+  width: min(24ch, 100%);
+  height: var(--control-height);
+  accent-color: var(--accent);
+}
+
+.sliderValue {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

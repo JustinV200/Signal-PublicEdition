@@ -4,7 +4,7 @@ import ctypes
 from dataclasses import dataclass, field
 
 import pytest
-from support.fakes import PRIMARY, SIDE
+from support.fakes import MAIN, SIDE
 
 from sleepmode.screens import BLACK_WINDOW, DDC_OFF, POWER_ON, DdcError, ScreenPower
 
@@ -41,7 +41,7 @@ def power(ddc: FakeDdc, sleeps: list[float]) -> ScreenPower:
     ("refuses", "read_back", "method", "detail"),
     [
         (False, OFF, DDC_OFF, ""),
-        (False, None, BLACK_WINDOW, "couldn't be confirmed"),  # like some monitors' reads
+        (False, None, BLACK_WINDOW, "couldn't be confirmed"),  # like the main display's reads
         (False, 0, BLACK_WINDOW, "power mode 0"),
         (False, POWER_ON, BLACK_WINDOW, "back on"),  # woke on the live video signal
         (True, None, BLACK_WINDOW, "no DDC/CI"),  # refuses the write
@@ -59,7 +59,7 @@ def test_only_a_monitor_that_reads_back_an_off_mode_counts_as_off(
     sleeps: list[float] = []
     (result,) = power(ddc, sleeps).power_off([SIDE])
     assert result.method == method and detail in result.detail
-    assert result.rect == (-1600, 0, 1600, 900)
+    assert result.rect == (-1920, 0, 1920, 1080)
     # Only an accepted write is waited on and read back.
     assert ddc.writes == ([] if refuses else [(SIDE.handle, OFF)])
     assert sleeps == ([] if refuses else [2.0])
@@ -67,7 +67,7 @@ def test_only_a_monitor_that_reads_back_an_off_mode_counts_as_off(
 
 def test_a_handle_ctypes_rejects_is_a_refusal_not_a_crash() -> None:
     # wake() must always reach every step, so no DDC failure may escape for one monitor.
-    ddc = FakeDdc(refuses={PRIMARY.handle}, refusal=ctypes.ArgumentError("argument 1: bad"))
+    ddc = FakeDdc(refuses={MAIN.handle}, refusal=ctypes.ArgumentError("argument 1: bad"))
     screens = power(ddc, [])
-    assert screens.power_off([PRIMARY])[0].method == BLACK_WINDOW
-    assert list(screens.power_on([PRIMARY, SIDE])) == [PRIMARY.device_name]
+    assert screens.power_off([MAIN])[0].method == BLACK_WINDOW
+    assert list(screens.power_on([MAIN, SIDE])) == [MAIN.device_name]

@@ -32,8 +32,8 @@ const offset = () => new DOMMatrix(getComputedStyle(track()).transform).m41;
 const items = () => [...track().children].map((el) => el.firstChild.textContent);
 const data = (doneA, headlines) => ({
   usage: { five_hour: 42, week: null, agents: 3 },
-  weather: { code: 2, is_day: true, temp: 61, hi: 64, lo: 48, rain: 10, word: "Partly cloudy",
-    place: "Springfield, IL", as_of: null },
+  weather: { code: 2, is_day: true, temp: 61, unit: "F", hi: 64, lo: 48, rain: 10,
+    word: "Partly cloudy", place: "Springfield, IL", as_of: null },
   tasks: [task("a", "A19", doneA), task("b", evil, false),
     task("c", "Project notebook: EDA, one-hot, splits, decision tree, ROC, hit rate", false),
     ...[1, 2, 3, 4].map((n) => task(`x${n}`, `Extra ${n}`, false))],

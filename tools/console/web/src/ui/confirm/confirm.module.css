@@ -1,0 +1,14 @@
+/* ConfirmInPlace: the question in 600 small type with its two buttons beside it. Tokens only. */
+.confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1ch;
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.buttons {
+  display: inline-flex;
+  gap: 1ch;
+}

@@ -18,7 +18,7 @@ def test_no_account_fails_with_a_fix(monkeypatch, capsys, tmp_path: Path) -> Non
 
 
 def test_unreadable_sign_in_fails_naming_the_account(monkeypatch, capsys, tmp_path: Path) -> None:
-    (tmp_path / "personal.bin").write_bytes(b"not a dpapi blob")
+    (tmp_path / "personal.bin").write_bytes(b"not an encrypted blob")
     code, summary = run_check(monkeypatch, capsys, tmp_path)
     assert code == 1 and "personal" in summary["words"]
     assert summary["command"].endswith("mail add personal")

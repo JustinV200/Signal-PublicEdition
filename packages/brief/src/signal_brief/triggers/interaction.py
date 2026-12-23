@@ -1,6 +1,6 @@
-"""on_interaction: what to offer the owner when the owner's present, by the brief's four rules.
+"""on_interaction: what to offer the owner when they're present, by the brief's four rules.
 
-Callers run it only when the owner's present (each surface decides that; the prompt hook
+Callers run it only when the owner is present (each surface decides that; the prompt hook
 counts input within 5 s of the owner's prompt). It updates last_human_at and returns:
 
 1. While away (or asleep): only rule 4.
@@ -60,7 +60,7 @@ def on_interaction(paths: BriefPaths, now: datetime) -> Interaction:
         BriefLogError: The state couldn't be read, locked or written.
     """
     is_away = away_status(paths, now).is_away  # may end an expired away first
-    brief = compose(paths)
+    brief = compose(paths, now=now)
     with state_lock(paths):
         presence = read_presence(paths)
         deliveries = load_deliveries(paths)
@@ -85,9 +85,13 @@ def decide_offer(
 
 
 def one_liner_text(brief: Brief) -> str:
-    """'You have a brief waiting: 3 things need you'."""
+    """'You have a brief waiting: 3 things need you', or with nothing waiting, '2 new items'."""
+    needs = brief.needs_you
+    lead = "You have a brief waiting:"
+    if needs:
+        return f"{lead} {needs} {'thing needs' if needs == 1 else 'things need'} you"
     count = len(brief.items)
-    return f"You have a brief waiting: {count} {'thing needs' if count == 1 else 'things need'} you"
+    return f"{lead} {count} new {'item' if count == 1 else 'items'}"
 
 
 def _check_morning(presence: Presence, deliveries: list[Delivery], now: datetime) -> Presence:

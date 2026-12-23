@@ -1,19 +1,23 @@
-/* Health lists (System's CONSOLE and TOOLS groups, the wizard's summary) and
+/* Health lists (Settings' CONSOLE and TOOLS groups, the wizard's summary) and
    the banner a Fix opens a tool page with. Each row is a grid: mark, name,
    words, controls, then the fix (when there is one) under the words. The
-   tone colours only repeat the mark and the label. */
+   tone colours only repeat the mark and the label. Rows stack when the list is
+   900px wide or less (a container query, so a half-screen window and a narrow
+   pane both stack). */
 .list {
   list-style: none;
   border: 1px solid var(--rule);
-  border-radius: 3px;
+  border-radius: var(--radius);
+  container-type: inline-size;
+  container-name: health;
 }
 
 .row {
   display: grid;
-  grid-template-columns: 2ch 26ch minmax(0, 1fr) auto;
+  grid-template-columns: 2ch 26ch minmax(20ch, 1fr) auto;
   align-items: center;
-  gap: 4px 1ch;
-  padding: 6px 1ch;
+  gap: var(--sp-2) 1ch;
+  padding: var(--sp-3) 1ch;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -21,20 +25,20 @@
   border-bottom: none;
 }
 
-/* Another group's pointer (Models) scrolls here and focuses the row (only a
-   script or a click focuses a row, never Tab, so :focus rather than :focus-visible). */
-.row:focus {
-  outline: 1px solid var(--accent);
-  outline-offset: -1px;
-}
-
 .mark {
   text-align: center;
 }
 
+/* The name, then what a caller puts after it (a chip, a button), wrapping inside the cell. */
 .name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) 1ch;
+  min-width: 0;
   color: var(--fg);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 
 .words {
@@ -56,7 +60,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 1ch;
+  gap: var(--sp-3) 1ch;
 }
 
 /* The fix sits under the words, in the words' column through the controls'. */
@@ -64,11 +68,20 @@
   grid-column: 3 / -1;
 }
 
+/* Under the row, in the same columns as the fix; an empty one takes no height. */
+.below {
+  grid-column: 3 / -1;
+}
+
+.below:empty {
+  display: none;
+}
+
 .fixBlock {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: var(--sp-2);
   color: var(--fg);
 }
 
@@ -76,7 +89,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 1ch;
+  gap: var(--sp-3) 1ch;
 }
 
 /* A long command with an absolute path wraps rather than widening the page. */
@@ -88,7 +101,7 @@
 .banner {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-3);
   box-shadow: inset 2px 0 0 var(--error);
 }
 
@@ -108,13 +121,14 @@
   color: var(--fg-3);
 }
 
-@media (max-width: 720px) {
+@container health (max-width: 900px) {
   .row {
     grid-template-columns: 2ch minmax(0, 1fr);
   }
   .words,
   .controls,
-  .fix {
+  .fix,
+  .below {
     grid-column: 2;
   }
 }

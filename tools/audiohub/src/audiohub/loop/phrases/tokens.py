@@ -2,7 +2,7 @@
 
 The phrase matchers (wake phrase, stop) compare normalised words but
 must hand back the user's original text, with its casing and punctuation, to
-the brain. So each token keeps the span it came from.
+main. So each token keeps the span it came from.
 """
 
 import re

@@ -1,0 +1,47 @@
+/* Throttled mode's switch and number: rows of a label and its control, then plain lines. */
+.panel {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 2ch;
+}
+
+.label,
+.now {
+  font-weight: 600;
+}
+
+.now,
+.hint,
+.problem {
+  margin: 0;
+  font-size: var(--font-small);
+}
+
+.hint,
+.saving {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1ch;
+  overflow-wrap: anywhere;
+}
+
+/* Phone widths: every button here is a 48px target. */
+@media (max-width: 720px) {
+  .panel button {
+    height: auto;
+    min-width: 48px;
+    min-height: 48px;
+  }
+}

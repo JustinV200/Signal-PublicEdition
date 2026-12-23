@@ -1,0 +1,60 @@
+/* An agent's waits in Home's tree: indented like the subagents list, tokens only. The mark and
+   the words say a wait; the tints only repeat them. */
+.waits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 var(--sp-4) var(--sp-7);
+  padding: 0 0 0 var(--sp-4);
+  border-left: var(--border-width) solid var(--rule);
+  list-style: none;
+}
+
+.wait {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1ch;
+  font-size: var(--font-small);
+}
+
+/* One line: the mark and the words stay together; a long name truncates with an ellipsis. */
+.line {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0 0.5ch;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lead {
+  flex: none;
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+
+.what {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acts {
+  display: inline-flex;
+  align-items: center;
+}
+
+.failed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  flex-basis: 100%;
+  color: var(--error);
+  font-weight: 600;
+}

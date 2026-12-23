@@ -3,7 +3,6 @@
 import asyncio
 import json
 
-from signal_console.orchestrator import Claim, write_claim
 from signal_console.server import SESSION_TOKEN_HEADER
 
 
@@ -18,7 +17,6 @@ async def _read_event(stream) -> tuple[str, dict]:
 
 
 async def test_stream_replays_each_message_with_its_delivery(console):
-    write_claim(console.state_dir, Claim(r"\\.\pipe\x", "tok", None, ""))
     queue = console.services.events.subscribe()
     sent = await console.client.post(
         "/api/send", json={"text": "status?"}, headers=console.page_headers()

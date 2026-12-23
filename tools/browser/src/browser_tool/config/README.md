@@ -21,6 +21,7 @@ Every key and its default is documented in `tools/browser/browser.example.toml`.
 - `paths.py`: path constants and `resolve_tool_path`. They assume uv's editable install.
 - `settings.py`: section dataclasses and defaults.
 - `confirm_categories.py`: the always-confirm categories and their patterns.
+- `pattern_safety.py`: checks `[gates] patterns` (the loader calls it): at most 20, 200 characters each, no invisible characters, compiles in `re` without warnings, braces only as numeric counts (`{2}`, `{1,3}`), no POSIX `[[:class:]]` or set operators, no backreferences or nested repeats, at most one unbounded repeat and at most 6 repeats, and at most 64 alternative combinations.
 - `loader.py`: reads TOML, checks types, builds `Settings`.
 
 ## Dependencies

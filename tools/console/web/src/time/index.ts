@@ -1,10 +1,13 @@
 // Public entry point of the time package.
 export {
+  checkedAgo,
   formatClock,
   formatClockSeconds,
+  formatDayClock,
   formatDayLabel,
   formatElapsed,
   formatRelative,
+  formatWhen,
   isSameDay,
   shortAge,
   toMs,

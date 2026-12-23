@@ -111,7 +111,7 @@ def code_note(
 
 
 def _duo_note(text: str) -> HubNote:
-    """An urgent note that rings through sleep and away (the owner chose this on 2026-10-26).
+    """An urgent note that rings through sleep and away.
 
     The hub honours ring_through only on urgent notes. The owner may still not
     answer, so wait_for_duo plans for that: it times out cleanly.

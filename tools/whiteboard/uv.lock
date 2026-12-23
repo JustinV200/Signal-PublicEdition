@@ -695,6 +695,19 @@ dev = [
 ]
 
 [[package]]
+name = "signal-displays"
+version = "0.1.0"
+source = { editable = "../../packages/displays" }
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = "==9.1.1" },
+    { name = "ruff", specifier = "==0.17.1" },
+]
+
+[[package]]
 name = "signal-jsonstate"
 version = "0.1.0"
 source = { editable = "../../packages/jsonstate" }
@@ -830,6 +843,7 @@ dependencies = [
     { name = "numpy" },
     { name = "opencv-python" },
     { name = "signal-confirm" },
+    { name = "signal-displays" },
     { name = "signal-jsonstate" },
     { name = "signal-tasks" },
     { name = "signal-weather" },
@@ -850,6 +864,7 @@ requires-dist = [
     { name = "numpy", specifier = "==2.5.4" },
     { name = "opencv-python", specifier = "==4.14.0.94" },
     { name = "signal-confirm", editable = "../../packages/confirm" },
+    { name = "signal-displays", editable = "../../packages/displays" },
     { name = "signal-jsonstate", editable = "../../packages/jsonstate" },
     { name = "signal-tasks", editable = "../../packages/tasks" },
     { name = "signal-weather", editable = "../../packages/weather" },

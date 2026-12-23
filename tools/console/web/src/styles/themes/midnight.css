@@ -1,0 +1,56 @@
+/* Midnight: Tokyo Night's text and accents on a near-black page.
+   Type, spacing and corners are shared, in inter/layout.css. Every text colour
+   reaches 4.5:1 on every surface, 7:1 under High contrast. Working shares the
+   blue accent, not the palette's green, so states stay apart for red-green
+   colour blindness; every state also has a word and a shape. */
+@layer theme {
+  :root[data-theme="midnight"] {
+    color-scheme: dark;
+    /* The page, the sheet, and the sheet's hover/selected step. */
+    --bg: #06070b;
+    --bg-2: #0a0b11;
+    --bg-3: #1a1d2b;
+    --fg: #c0caf5;
+    --fg-2: #a3aed6;
+    --fg-3: #8f99c4;
+    --rule: #22263a;
+    --border: #6b75a3;
+    --focus: #7aa2f7;
+    --accent: #7aa2f7;
+    --ok: #7aa2f7;
+    --warn: #e0af68;
+    --error: #f7768e;
+    --attn-fill: #28221d;
+    --attn-ink: #c0caf5;
+    --attn-border: #e0af68;
+    --accent-ink: #06070b;
+    --accent-soft: #1c2336;
+    --selection: #243056;
+    --meter-bg: #262b42;
+    --meter-fg: #7aa2f7;
+    --shadow-sheet: 0 0 0 1px #22263a;
+  }
+}
+
+/* High contrast: darker surfaces, brighter text and states. */
+@layer theme-contrast {
+  :root[data-theme="midnight"][data-contrast="high"] {
+    --bg: #000000;
+    --bg-2: #06070b;
+    --bg-3: #141724;
+    --fg: #e6eaff;
+    --border: #a3aed6;
+    --focus: #a9c3ff;
+    --accent: #a9c3ff;
+    --ok: #a9c3ff;
+    --warn: #f0c98d;
+    --error: #ffb3c0;
+    --attn-fill: #27221d;
+    --attn-ink: #e6eaff;
+    --attn-border: #f0c98d;
+    --accent-ink: #000000;
+    --accent-soft: #202532;
+    --selection: #222d4e;
+    --shadow-sheet: 0 0 0 1px #a3aed6;
+  }
+}

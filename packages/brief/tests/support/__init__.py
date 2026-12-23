@@ -18,6 +18,10 @@ def at(day: int, hour: int, minute: int = 0) -> datetime:
     return datetime(2026, 10, day, hour, minute).astimezone()
 
 
+# A fixed "now" for compose, a day after the October test entries (none stale).
+NOW = at(21, 0)
+
+
 def log(paths: BriefPaths, kind: str, title: str, now: datetime, **fields: object):
     """Append one entry; decisions get UNDO unless given another."""
     if kind == "decision":

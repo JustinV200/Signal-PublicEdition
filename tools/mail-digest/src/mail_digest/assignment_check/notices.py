@@ -26,8 +26,8 @@ CHECK_NAME = "assignment check"
 BUSY = "The checker's browser is open. Close it and ask again."
 MOODLE_LOGIN = "Moodle needs you at the PC to log in. Ask again when you're there."
 GOOGLE_SIGNIN = (
-    "Classroom needs a Google sign-in on the checker's browser. Sign in by hand in a "
-    "normal browser window, then ask again."
+    "Classroom needs a Google sign-in on the checker's browser. Sign in with plain Edge, "
+    "then ask again."
 )
 CRASHED = "The assignment check crashed. Check its log."
 UNREAD_REASONS = (PAGE_ERROR, UNREADABLE)

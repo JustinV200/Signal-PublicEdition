@@ -1,0 +1,58 @@
+[project]
+name = "keyforge"
+version = "0.1.0"
+description = "KeyForge: predict per-character keystroke timings from text, save them as CSV or type them out."
+authors = [
+    { email = "owner@example.com" }
+]
+requires-python = "==3.12.*"
+license = "PolyForm-Noncommercial-1.0.0"
+# The versions the model was trained with,
+# so the checkpoint loads exactly as it did there.
+dependencies = [
+    # The DeBERTa model and checkpoint. CPU build on Windows (PyPI) and Linux (below).
+    "torch==2.11.0",
+    # The microsoft/deberta-v3-base encoder and tokenizer.
+    "transformers==5.17.0",
+    # The DeBERTa-v3 tokenizer needs SentencePiece and protobuf to build its fast version.
+    "sentencepiece==0.2.2",
+    "protobuf==7.36.2",
+    # The keystroke table and its CSV.
+    "pandas==3.0.6",
+    "numpy==2.5.3",
+    # OS-level key presses for replay (TypeIt and `keyforge type`).
+    "pynput==1.8.2",
+]
+
+[project.scripts]
+keyforge = "keyforge.cli:main"
+
+[build-system]
+requires = ["uv_build==0.12.15"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest==9.1.1",
+    "ruff==0.17.1",
+]
+
+# PyPI's Linux torch is the CUDA build (2.7 GB of nvidia wheels); take the CPU one.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]

@@ -1,4 +1,5 @@
-"""ResearchIdea and ResearchBrief: the day's pre-market research as the context pack holds it.
+"""ResearchIdea, HoldingReview and ResearchBrief: the day's pre-market research as the
+context pack holds it.
 
 agents.research fills these from the research agent's answer after code validation; the
 daemon puts the day's brief in every decider pack for the rest of that trading day. Every
@@ -9,6 +10,9 @@ frames it, and nothing in it is ever executed or followed.
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+
+# A held position's thesis after the morning review.
+THESIS_STATUSES = ("holds", "weakened", "broken", "unclear")
 
 
 @dataclass(frozen=True)
@@ -39,6 +43,29 @@ class ResearchIdea:
 
 
 @dataclass(frozen=True)
+class HoldingReview:
+    """The morning researcher's check on one held agent (sleeve) position (text capped).
+
+    Attributes:
+        symbol: The held symbol, as the desk streams it (checked against the sleeve list).
+        filings: New filings since the position opened, or "none found".
+        analyst_actions: Analyst up/downgrades and target changes.
+        guidance: Company guidance changes.
+        thesis_status: One of THESIS_STATUSES: does the reason to hold still stand.
+        note: A sentence on why.
+        sources: http(s) URLs it cites.
+    """
+
+    symbol: str
+    filings: str
+    analyst_actions: str
+    guidance: str
+    thesis_status: str
+    note: str
+    sources: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class ResearchBrief:
     """One trading day's research: the ideas and a short market note (untrusted text).
 
@@ -46,8 +73,10 @@ class ResearchBrief:
         day: The New York trading day it is for.
         market_note: The agent's overall read of the market.
         ideas: Up to MAX_IDEAS validated ideas.
+        holdings: One review per held sleeve position (the pack keeps only its book's).
     """
 
     day: date
     market_note: str
     ideas: tuple[ResearchIdea, ...]
+    holdings: tuple[HoldingReview, ...] = ()

@@ -11,7 +11,9 @@ from typing import NoReturn
 
 from vault.cli.commands import COMMANDS
 from vault.cli.context import CliContext, default_context
+from vault.cli.lock import DialogBusy
 from vault.cli.terminal import CliError
+from vault.core_dumps import disable_core_dumps
 from vault.store import VaultFormatError, VaultNotInitializedError
 
 EXIT_USER_ERROR = 2
@@ -24,7 +26,7 @@ PASSWORD_REFUSAL = (
     "If you already typed a real password in a command, change it and clear your shell history."
 )
 
-_USER_ERRORS = (CliError, VaultFormatError, VaultNotInitializedError)
+_USER_ERRORS = (CliError, DialogBusy, VaultFormatError, VaultNotInitializedError)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -73,6 +75,8 @@ def main(argv: Sequence[str] | None = None, context: CliContext | None = None) -
     Returns:
         The process exit code.
     """
+    # First: from here on this process holds passphrases, keys and logins.
+    disable_core_dumps()
     arguments = sys.argv[1:] if argv is None else argv
     # Before argparse, so the value never reaches its error output.
     if _has_password_flag(arguments):

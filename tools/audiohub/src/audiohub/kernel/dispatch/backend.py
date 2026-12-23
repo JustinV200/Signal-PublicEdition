@@ -1,6 +1,6 @@
 """The Sonnet connection behind the dispatcher: one persistent, tool-less SDK session.
 
-Measured on this machine (real dispatcher prompt, thinking off): a fresh
+Measured on a desktop PC (real dispatcher prompt, thinking off): a fresh
 `query()` per decision took 5-7 s, because each one spawns the bundled CLI and
 pays a slow first turn. A persistent `ClaudeSDKClient` answers in about 2.2 s
 after a warm-up turn. So the backend keeps one session open, warms it up when
@@ -62,7 +62,8 @@ class SonnetBackend:
             system_prompt: The dispatcher's system prompt.
             reset_every: Decisions per session before it is replaced.
         """
-        self._options = session_options(model, system_prompt)
+        self._model = model
+        self._system_prompt = system_prompt
         self._reset_every = reset_every
         self._lock = asyncio.Lock()
         self._client_task: asyncio.Task[ClaudeSDKClient] | None = None
@@ -142,7 +143,8 @@ class SonnetBackend:
 
     async def _connect(self) -> ClaudeSDKClient:
         """Open a session and run the warm-up turn, within `CONNECT_TIMEOUT_S`."""
-        client = ClaudeSDKClient(self._options)
+        # Options are built per session, so a lowered model ceiling applies to the next one.
+        client = ClaudeSDKClient(session_options(self._model, self._system_prompt))
         try:
             async with asyncio.timeout(CONNECT_TIMEOUT_S):
                 await client.connect()

@@ -21,8 +21,15 @@ def is_under(path: Path, root: Path) -> bool:
     """Whether path is root or inside it, after resolving links and `..`.
 
     WindowsPath compares case-insensitively, so `C:\\SIGNAL` is under `C:\\Signal`.
+    PosixPath compares case-sensitively, which matches Linux file systems (ext4,
+    btrfs): `/home/x/SIGNAL` is another folder there. Symlinks are followed on both,
+    so a link to the repo from anywhere counts as the repo.
     """
-    return path.resolve().is_relative_to(root.resolve())
+    resolved, base = path.resolve(), root.resolve()
+    # Compare the leading parts as one path, not with is_relative_to: that walks every
+    # parent of a long path (quadratic), which a security hook can't afford.
+    depth = len(base.parts)
+    return len(resolved.parts) >= depth and type(base)(*resolved.parts[:depth]) == base
 
 
 def check_run_location(manifest: Manifest, run_dir: Path, config: ChamberConfig) -> None:

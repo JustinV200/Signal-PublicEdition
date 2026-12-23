@@ -24,8 +24,9 @@ export interface FollowOptions {
   /** Whether the newest row arrived after mount; false (the default) always follows to the end. */
   isLiveEnd?: boolean;
   /**
-   * Changes when something after the rows comes or goes (Chat's working row):
-   * the view re-pins to the end if the reader is there, and nothing is counted.
+   * Changes when something after the rows comes, goes or grows (Chat's streaming
+   * reply and approval cards): the view re-pins to the end if the reader is
+   * there, and nothing is counted.
    */
   tailKey?: string | number | null;
 }
@@ -90,8 +91,8 @@ export function useFollow(
       if (isPageVisible()) onAtBottomRef.current?.();
     }
     endBefore.current = contentEnd(el);
-    // tailKey re-runs this when the tail comes or goes with no row added, so the
-    // end stays pinned past it (and is never counted on the pill).
+    // tailKey re-runs this when the tail comes, goes or grows with no row added,
+    // so the end stays pinned past it (and is never counted on the pill).
   }, [rowCount, tailKey, scrollRef]);
 
   const jumpToBottom = useCallback(() => {

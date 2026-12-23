@@ -10,25 +10,9 @@
       "key": "send.confirm",
       "file": "tools/mail/.state/mail.toml",
       "type": "bool",
-      "level": "advanced",
-      "description": "Ask you in an Allow/Deny dialog before a draft is sent",
-      "hint": "yes or no"
-    },
-    {
-      "key": "uploads.roots",
-      "file": "tools/mail/.state/mail.toml",
-      "type": "list",
-      "level": "advanced",
-      "description": "Folders drafts may attach files from",
-      "hint": "paths relative to tools/mail, or full paths"
-    },
-    {
-      "key": "downloads.extensions",
-      "file": "tools/mail/.state/mail.toml",
-      "type": "list",
-      "level": "advanced",
-      "description": "Attachment types mail_attachment may save",
-      "hint": "e.g. .pdf, .docx, .png"
+      "level": "basic",
+      "description": "Ask before every send",
+      "hint": "Leave this on: turning it off lets Claude send mail without asking you"
     }
   ]
 }

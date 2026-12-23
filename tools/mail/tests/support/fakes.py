@@ -13,6 +13,7 @@ from mail_tool.config import Settings
 from mail_tool.errors import AccountError
 from mail_tool.gmail import API_BASE, UPLOAD_BASE
 from mail_tool.service import MailService, SendGate
+from mail_tool.service.self_send import SELF_ADDRESS
 
 # Planted secrets: tests assert these never show up in any output or error.
 SECRET_REFRESH_TOKEN = "1//REFRESH-TOKEN-must-never-leak"
@@ -22,7 +23,7 @@ UPLOAD_ROUTE = "upload/"
 
 PERSONAL = AccountRecord("personal", "owner@example.com", SECRET_REFRESH_TOKEN)
 # The account whose address is the self-only send's SELF_ADDRESS.
-ALT = AccountRecord("alt", "owner.alt@example.com", SECRET_REFRESH_TOKEN)
+ALT = AccountRecord("alt", SELF_ADDRESS, SECRET_REFRESH_TOKEN)
 SAMPLE_HEADERS = {
     "From": "Alice <alice@example.com>",
     "To": "owner@example.com",

@@ -1,4 +1,4 @@
-// One confirm rule for the buttons and the palette: only a full calibrate, and
+// One confirm rule for every button that runs an action: only a full calibrate, and
 // loading a save or showing a `tasks` save's live version over a drawing, ask
 // first. The to-do list, the idle board, a `todo` save's live version,
 // realign and voice run at once, and an empty `items` view wipes nothing, so it
@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActionArgs, ActionName, BoardState } from "../../../src/api";
 import { confirmPrompt } from "../../../src/state";
+import { NO_FACTS } from "../serverFixture";
 
 const REPLACE = 'Replace what is on the projector with "lecture"? Anything unsaved there is lost.';
 const CALIBRATE = "Flash calibration markers on the projector?";
@@ -19,7 +20,7 @@ const SAVES: BoardState["saves"] = [
 ];
 
 function board(view: string | null, itemCount: number | null = null): BoardState {
-  return { saves: SAVES, view, itemCount, online: true };
+  return { saves: SAVES, view, itemCount, online: true, ...NO_FACTS };
 }
 
 describe("confirmPrompt", () => {

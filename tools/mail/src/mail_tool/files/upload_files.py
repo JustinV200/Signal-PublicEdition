@@ -16,7 +16,7 @@ def read_attachments(paths: Sequence[str], settings: UploadSettings) -> list[Che
     """Read each path once, in order.
 
     Args:
-        paths: Full drive paths the model gave.
+        paths: Full absolute paths the model gave (drive paths on Windows).
         settings: The [uploads] roots (relative to tools/mail or absolute) and max_mb.
 
     Returns:

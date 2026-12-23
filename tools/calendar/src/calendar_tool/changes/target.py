@@ -49,7 +49,7 @@ def load_target(client: CalendarClient, ref: EventRef) -> Target:
     """Read the calendar entry and the event, and resolve a series change to the series.
 
     Raises:
-        ChangeRefused: A calendar he can't edit, an event already deleted, a series id
+        ChangeRefused: A calendar they can't edit, an event already deleted, a series id
             without is_series, or is_series on an event that doesn't repeat.
         CalendarError: The reads failed (an unknown id is the API's 404).
     """

@@ -1,0 +1,83 @@
+/* The View's two panes (mockup .rooms, .rlist) and the Advanced slot's link list. */
+.view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+/* The open place, under its `‹ Rooms` when stacked. */
+.slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+/* Side by side (nav/useIsStacked.ts has the same width). */
+@media (min-width: 860px) {
+  .grid {
+    /* The list gives way on a narrow sheet (the side column takes its share). */
+    grid-template-columns: min(30ch, 42%) minmax(0, 1fr);
+    gap: 0 2ch;
+  }
+
+  /* Scrolls inside itself past the room pane's usual height. */
+  .grid > .list {
+    max-height: max(480px, 80vh);
+    overflow: auto;
+    border-right: 1px solid var(--rule);
+    /* The focus ring sits outside its control by its width and 2px: none of it is clipped. The
+       margin takes the left padding back, so rows line up with the sheet's title. */
+    margin-left: calc(-1 * (var(--focus-width) + 2px));
+    padding: calc(var(--focus-width) + 2px) 2ch calc(var(--focus-width) + 2px)
+      calc(var(--focus-width) + 2px);
+  }
+}
+
+.list,
+.pane {
+  min-width: 0;
+}
+
+.nothing {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-4);
+}
+
+/* `New DM` beside its heading, the reason over it when the column is narrow. */
+.dmAction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 1ch;
+}
+
+.links {
+  list-style: none;
+}
+
+/* The sentence under the notification permission: a row of its own in a wrapping value. */
+.ownLine {
+  flex-basis: 100%;
+}
+
+/* Phone width (the frame's, where --control-height is 48px): every Rooms field is a full touch
+   target, whichever pane drew it. Wider screens keep their own heights. */
+@media (max-width: 719.98px) {
+  .view :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    min-height: var(--control-height);
+  }
+}
+
+/* A check that failed, in Advanced: not to be read as a value. */
+.unsure {
+  font-weight: 600;
+}

@@ -1,16 +1,12 @@
-"""Poll the orchestrator claim, the voice hub and the whiteboard; publish `state` on change.
+"""Poll the voice hub and the whiteboard; publish `state` on change.
 
-A claim that differs from the last one seen (another session or label, or
-the one found at startup) also gets a `note` event in the feed. The state
-carries the owner's `away` block too (signal_console.away: here, away or
-asleep; null while the brief's state can't be read), for the title row. Each poll
-also checks the claimed session is still open (its inbox pipe is listed),
-published as `orchestrator.alive`. The
-orchestrator's turn state comes from its turn hooks (record_turn) plus the
-session's subagents in usage.json, read each poll. So do the model strip's
-files (signal_console.models): the settings' next-session pick, the claimed
-session's model and voice's pick. The state also carries `openCommand`
-(open_hint), which the page shows while the server is down.
+The state carries the owner's `away` block too (signal_console.away: here,
+away or asleep; null while the brief's state can't be read), for the title
+row, and the model strip's files (signal_console.models): the settings'
+next-session pick and voice's pick. Main and the agents' state come from the
+sessions daemon's tree instead (agents.bridge). The state also carries
+`openCommand` (open_hint), which the page shows while the server is down, and
+`appearance`, the PC page's saved look, so an open page follows a change made elsewhere.
 
 Also tails the hub's log every POLL_S for its phase and the voice feed (see
 hub_feed). With no page listening, the rest is re-read only every IDLE_POLL_S
@@ -25,23 +21,21 @@ import asyncio
 import logging
 import math
 import time
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import aiohttp
 from signal_brief import BriefLogError, BriefPaths
 
+from signal_console.appearance import APPEARANCE_FILE, load_appearance
 from signal_console.away import away_payload
 from signal_console.hub import find_console_hub, find_hub
 from signal_console.models import ModelFiles, models_state
 from signal_console.open_hint import open_command
-from signal_console.orchestrator import Claim, claimed_ago, is_claim_alive, read_claim
-from signal_console.paths import USAGE_FILE_PATH
-from signal_console.server.events import EventHub, new_event_id, now_iso
+from signal_console.server.events import EventHub
 from signal_console.server.hub_feed import HubFeed
 from signal_console.status import BoardStatus, is_hub_listening, read_board_status
-from signal_console.turns import TurnReport, TurnTracker, UsageAgents
 
 POLL_S = 1.0
 IDLE_POLL_S = 5.0
@@ -54,7 +48,6 @@ log = logging.getLogger(__name__)
 class StatusWatcher:
     """Keeps the console's /api/state current and feeds hub output into the event feed."""
 
-    # Six parameters, over the usual limit: the keyword-only three are file locations.
     def __init__(
         self,
         events: EventHub,
@@ -63,7 +56,6 @@ class StatusWatcher:
         *,
         model_files: ModelFiles,
         brief_paths: BriefPaths,
-        usage_path: Path = USAGE_FILE_PATH,
     ) -> None:
         """Set up; nothing is read until refresh() or run(). Tests pass their own file paths."""
         self._events = events
@@ -78,10 +70,6 @@ class StatusWatcher:
         self._voice: dict[str, Any] = {"running": False, "phase": "off", "startedBy": None}
         self._boards = BoardStatus()
         self._boards_read_at = -math.inf
-        self._turns = TurnTracker()
-        self._usage = UsageAgents(usage_path)
-        # (socket, label) of the claim last seen; None until one is seen.
-        self._claim_identity: tuple[str, str | None] | None = None
         self._last_state: dict[str, Any] | None = None
 
     async def run(self) -> None:
@@ -123,68 +111,28 @@ class StatusWatcher:
         """The voice hub's state (IDLE_POLL_S old at most, POLL_S if watched)."""
         return dict(self._voice)
 
-    def record_turn(self, report: TurnReport) -> None:
-        """Apply a turn hook report from the claimed session and publish any change."""
-        # Notice a new claim first: its reset must not wipe the new session's first report.
-        self._track_claim(read_claim(self._state_dir))
-        self._turns.record(report)
-        self._publish_if_changed()
-
     def _build_state(self) -> dict[str, Any]:
-        claim = read_claim(self._state_dir)
-        self._track_claim(claim)
-        orchestrator = {
-            "claimed": claim is not None,
-            # A boolean only: the socket name and token never leave the server.
-            "alive": is_claim_alive(claim),
-            "label": claim.label if claim else None,
-            # The page words it as an age in the tooltip ("linked 3d ago").
-            "claimedAt": claim.claimed_at if claim else None,
-            "turn": self._turn_state() if claim else None,
-        }
         board = {
             "saves": self._boards.saves,
             "view": self._boards.view,
             "itemCount": self._boards.item_count,
             "online": self._boards.online,
+            "pagesConnected": self._boards.pages_connected,
+            "camera": self._boards.camera,
+            "calibrated": self._boards.calibrated,
+            "fitted": self._boards.fitted,
+            "stage": self._boards.stage,
+            "error": self._boards.error,
         }
-        models = models_state(
-            self._model_files,
-            self._turns.session_id,
-            self._turns.effort,
-            is_claimed=claim is not None,
-        )
         return {
-            "orchestrator": orchestrator,
             "voice": self._voice,
             "board": board,
-            "models": models,
+            "models": models_state(self._model_files),
             "away": self._away,
             # The page caches it to show while the server is down (no secret in it).
             "openCommand": open_command(),
+            "appearance": load_appearance(self._state_dir / APPEARANCE_FILE),
         }
-
-    def _track_claim(self, claim: Claim | None) -> None:
-        # Any process that can run `console claim` can repoint the console, so every
-        # change of session or label (and the claim found at startup) shows in the feed.
-        identity = (claim.socket, claim.label) if claim else None
-        if identity == self._claim_identity:
-            return
-        old_socket = self._claim_identity[0] if self._claim_identity else None
-        if identity is None or identity[0] != old_socket:
-            # Another session: what the old one's hooks said doesn't apply to it.
-            self._turns.reset()
-        self._claim_identity = identity
-        note = {"id": new_event_id(), "text": _claim_note(claim), "at": now_iso()}
-        self._events.publish("note", note)
-
-    def _turn_state(self) -> dict[str, Any]:
-        now = time.time()
-        usage = self._usage.read(self._turns.session_id, now)
-        if usage.updated_at is not None:
-            # A usage hook from the session (an agent starting or stopping) is activity too.
-            self._turns.note_activity(usage.updated_at)
-        return self._turns.status(now, usage.count)
 
     def _publish_if_changed(self) -> None:
         state = self._build_state()
@@ -215,12 +163,3 @@ class StatusWatcher:
     async def _read_boards(self) -> None:
         self._boards = await read_board_status(self._session)
         self._boards_read_at = time.monotonic()
-
-
-def _claim_note(claim: Claim | None) -> str:
-    if claim is None:
-        return "No Claude session is linked now, so messages can't be sent."
-    who = f'the session labelled "{claim.label}"' if claim.label else "an unlabelled session"
-    age = claimed_ago(claim.claimed_at, datetime.now(UTC))
-    when = f" ({age})" if age else ""
-    return f"Messages now go to {who}{when}."

@@ -11,6 +11,7 @@
 enabled = true
 # Full path to OpenRGB.exe. Empty = %LOCALAPPDATA%\Programs\OpenRGB\OpenRGB.exe.
 # It's run through cmd.exe, so a path with a % in it can't be used.
+# Linux: the openrgb program. Empty = the one on PATH (sudo pacman -S openrgb).
 openrgb_path = ""
 # Extra commands for lights OpenRGB can't reach (a vendor CLI, a Chroma SDK script).
 # Each is an argv list, run with no shell and no window, with a 10 s timeout. Sleep
@@ -26,5 +27,8 @@ restore_commands = []
 # screens in the night. A normal shake of the mouse covers 100 px in well under a second.
 # Each new keeper reads this, so an edit applies from the next sleep. A bad value is
 # logged and the defaults are used.
+# mouse_wakes = false leaves the mouse out: only a key wakes it, not a move, click or wheel.
+# (On Windows, if the input hooks can't be installed, any input still wakes it.)
+mouse_wakes = true
 mouse_move_px = 100
 mouse_move_window_s = 1.5

@@ -1,13 +1,15 @@
-"""Monitor friendly names ("PROJ-1 TV") keyed by GDI device name ("\\\\.\\DISPLAY1"), via ctypes.
+"""Monitor friendly names ("PROJ-1 TV") keyed by device name ("\\\\.\\DISPLAY1", "DP-1").
 
 EnumDisplayMonitors only knows GDI device names. The EDID friendly name comes
 from the display-config API: QueryDisplayConfig lists the active paths, and
 DisplayConfigGetDeviceInfo names each path's source (GDI name) and target (monitor).
-Struct layouts follow wingdi.h. Lifted unchanged from tools/whiteboard
-(whiteboard.display.screen.friendly_names).
+Struct layouts follow wingdi.h. On Linux the names come from hyprland.py.
 """
 
+from __future__ import annotations
+
 import ctypes
+import sys
 from ctypes import wintypes
 
 QDC_ONLY_ACTIVE_PATHS = 0x2
@@ -93,14 +95,18 @@ class _TargetName(ctypes.Structure):
 
 
 def friendly_names() -> dict[str, str]:
-    """Map each active display's GDI device name to its monitor's friendly name.
+    """Map each active display's device name to its monitor's friendly name.
 
     Returns:
         e.g. `{"\\\\.\\DISPLAY1": "PROJ-1 TV"}`. A monitor without an EDID name maps to "".
 
     Raises:
-        OSError: If a display-config call fails.
+        OSError: If a display-config call (or, on Linux, hyprctl) fails.
     """
+    if sys.platform != "win32":
+        from signal_displays.hyprland import list_hyprland_monitors
+
+        return {m.device_name: m.friendly_name for m in list_hyprland_monitors()}
     user32 = ctypes.WinDLL("user32")
     names: dict[str, str] = {}
     for path in _active_paths(user32):

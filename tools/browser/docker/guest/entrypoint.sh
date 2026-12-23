@@ -1,5 +1,5 @@
 #!/bin/sh
-# Browser container entrypoint (docker backend guest, refdocs/research/docker-browser.md section 5).
+# Browser container entrypoint (docker backend guest).
 # Runs as root under docker-init. It blocks outbound traffic to the host and the
 # private ranges in SIGNAL_BLOCK_CIDRS, checks the rules are really in place,
 # then drops to user "edge" with no capabilities and execs the relay (main.py).

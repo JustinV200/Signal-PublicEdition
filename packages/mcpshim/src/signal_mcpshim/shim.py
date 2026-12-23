@@ -15,6 +15,7 @@ from typing import Any
 from signal_mcpshim import jsonrpc
 from signal_mcpshim.child import Child
 from signal_mcpshim.jsonrpc import JsonRpcId, Kind
+from signal_mcpshim.stale_venv import stale_venv_hint
 from signal_mcpshim.timings import Backoff, ShimTimings
 
 log = logging.getLogger("mcpshim")
@@ -54,6 +55,8 @@ class Shim:
         self._replay_id: str | None = None
         self._replay_reply: asyncio.Future[dict[str, Any]] | None = None
         self._is_stopping = False
+        self._relayed_generation = 0  # the last server that sent the client anything
+        self._stale_hint: str | None = None  # set when a server died before replying
 
     def feed_client_line(self, line: bytes | None) -> None:
         """Queue one line from the client (no newline); None means the client hung up.
@@ -135,10 +138,22 @@ class Shim:
             await reader
         finally:
             reader.cancel()  # no-op once finished; stops late relays if the replay raised
+        self._note_stale_venv()
         # No await between these two: a request is either failed here or waits for the next run.
         self._ready.clear()
         self._fail_in_flight(self._generation)
         return await child.stop(self._timings.shutdown_grace)
+
+    def _note_stale_venv(self) -> None:
+        """After a server that never replied, log (and keep for errors) a stale-venv hint.
+
+        The child's stderr is inherited, so the import error isn't readable here; the venv's
+        marker against uv.lock tells the likely cause instead.
+        """
+        died_silent = self._relayed_generation != self._generation
+        self._stale_hint = stale_venv_hint(self._command) if died_silent else None
+        if self._stale_hint:
+            log.error("server exited before replying: %s", self._stale_hint)
 
     async def _replay_initialize(self, child: Child, reader: asyncio.Task[None]) -> bool:
         """Repeat the client's handshake to a respawned server; True once it's usable.
@@ -167,6 +182,7 @@ class Shim:
     async def _relay_child(self, child: Child, generation: int) -> None:
         """Pass the server's stdout lines to the client, tracking ids on the way."""
         async for line in child.lines():
+            self._relayed_generation = generation
             message = jsonrpc.parse(line)
             if message is not None and self._is_replay_reply(message):
                 continue
@@ -198,6 +214,8 @@ class Shim:
             if sent_to == generation:
                 del self._client_requests[request_id]
                 text = "MCP server exited before replying; it is restarting, try again"
+                if self._stale_hint:
+                    text += f" ({self._stale_hint})"
                 self._write_to_client(jsonrpc.error_response(request_id, text))
         for request_id, asked_by in list(self._server_requests.items()):
             if asked_by == generation:

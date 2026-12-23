@@ -17,9 +17,8 @@ from results import Result
 PROBES_DIR = Path(__file__).resolve().parent
 CONNECT_SCRIPT = (PROBES_DIR / "guest_connect.py").read_text(encoding="utf-8")
 PROCS_SCRIPT = (PROBES_DIR / "guest_procs.py").read_text(encoding="utf-8")
-# Each blocked target is meant to have a listener behind it on the host (the
-# whiteboard daemon :8770 on loopback, some local service on :1234 on 0.0.0.0),
-# so the baseline shows real reach.
+# Each blocked target has a listener behind it on this PC (whiteboard :8770 on
+# loopback, LM Studio :1234 on 0.0.0.0), so the baseline shows real reach.
 FIXED_BLOCKED_TARGETS = [
     "host.docker.internal:8770",
     "192.168.65.254:8770",

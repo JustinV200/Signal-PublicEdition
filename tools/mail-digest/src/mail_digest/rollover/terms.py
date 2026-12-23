@@ -1,7 +1,7 @@
 """Picks the term folder a new week goes in.
 
 A term README (life/terms/<term>/README.md) may say when the term runs, on a line
-of its own: `Term dates: 2026-08-24 to 2026-12-18`. Terms without that line have no
+of its own: `Term dates: 2026-08-31 to 2026-12-11`. Terms without that line have no
 known end. The rules, safest first:
 
 1. A term whose dates overlap the week gets it (the latest-starting one, if two do).

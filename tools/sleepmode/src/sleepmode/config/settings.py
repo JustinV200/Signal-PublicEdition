@@ -14,8 +14,8 @@ from sleepmode.config.paths import WHITEBOARD_CONFIG
 
 log = logging.getLogger(__name__)
 
-# The whiteboard's default `[display] name_match` (tools/whiteboard/whiteboard.example.toml).
-DEFAULT_PROJECTOR_MATCH = "PROJ-1"
+# No projector unless the whiteboard's `[display] name_match` names one.
+DEFAULT_PROJECTOR_MATCH = ""
 
 # VCP 0xD6 value sent to turn a monitor off. 4 is "DPM off": the monitor still listens
 # on DDC/CI, so 1 turns it back on. 5 ("power off") is deeper, but many monitors then
@@ -28,6 +28,17 @@ DDC_SETTLE_S = 2.0
 # Keyboard or mouse input this soon after sleep mode starts doesn't wake it, so the
 # Enter key that ran `sleepmode sleep` (or a nudge of the mouse) doesn't undo it.
 INPUT_GRACE_S = 5.0
+# The keeper starts watching before the screens go dark, so it gets this much more grace.
+DARKEN_GRACE_S = 3.0
+
+# How long a command waits for the one in progress (control/lock.py).
+EDIT_LOCK_TIMEOUT_S = 60.0  # sleep and the wake-time changes, which then refuse
+# Longer than a slow sleep's steps added up. A wake then goes ahead without the lock.
+WAKE_LOCK_TIMEOUT_S = 240.0
+# How often a wake that is waiting for the lock turns the screens on again.
+RELIGHT_S = 5.0
+# How long after the wake time the keeper wakes by itself, the wake task not having.
+WAKE_ALARM_LAG_S = 30.0
 
 # Seconds a keeper gets to exit by itself once a wake marks the state awake (it
 # normally goes within a second). One still running after that is ended.
@@ -38,8 +49,9 @@ KEEPER_STARTUP_CHECK_S = 2.0
 
 # The one-shot per-user scheduled task that runs `sleepmode wake` at the wake time.
 WAKE_TASK_NAME = "Signal sleep mode wake"
-# Task Scheduler's backstop if a wake run hangs.
-WAKE_TASK_TIME_LIMIT = "PT5M"
+# Task Scheduler's backstop if a wake run hangs. A wake may wait for the lock and then
+# run slowly, which is over five minutes.
+WAKE_TASK_TIME_LIMIT = "PT10M"
 
 # Lighting (sleepmode.lighting).
 # Seconds one vendor command may run before it's killed.
@@ -51,13 +63,13 @@ OPENRGB_PORT = 6742
 OPENRGB_DEFAULT_PARTS = ("Programs", "OpenRGB", "OpenRGB.exe")
 # Seconds to wait for a server sleepmode started to listen and finish finding devices.
 OPENRGB_START_TIMEOUT_S = 20.0
-# Seconds one OpenRGB.exe command-line run (saving a profile) may take; 1.2 s on this PC.
+# Seconds one OpenRGB.exe command-line run (saving a profile) may take; about 1 s is typical.
 OPENRGB_CLI_TIMEOUT_S = 15.0
 # Its device list grows for a moment after it starts listening; once the count holds
-# this long, detection counts as done (it took about 0.5 s on this PC).
+# this long, detection counts as done (it takes about 0.5 s).
 OPENRGB_SETTLE_S = 2.0
 # Room on top of OpenRGB's two waits for the reconnect after a save and the device
-# changes (well under a second on this PC).
+# changes (usually well under a second).
 _LIGHTING_STEP_SLACK_S = 10.0
 # Each backend's off or restore gets this long in all, so a hung OpenRGB or vendor tool
 # can't hold up sleep or wake (one that overruns is abandoned). OpenRGB's slowest

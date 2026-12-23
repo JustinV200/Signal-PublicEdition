@@ -1,0 +1,267 @@
+/* The agent components (tree, conversation head, approval card, live reply),
+   after the Quiet Desk direction's layout. Every colour, font, size and gap
+   is a contract token (styles/tokens.css), so each theme restyles them. */
+
+/* State labels: the word in 600 after its shape; the tone only repeats both. */
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  white-space: nowrap;
+  font-size: var(--font-small);
+}
+
+.stateWord {
+  font-weight: 600;
+}
+
+.working {
+  color: var(--ok);
+}
+
+.waiting {
+  color: var(--warn);
+}
+
+.quiet {
+  color: var(--fg-2);
+}
+
+.error {
+  color: var(--error);
+}
+
+/* On the approval card's warm fill: its ink, which the theme test holds to 4.5:1 there. */
+.attention {
+  color: var(--attn-ink);
+}
+
+/* The tree: soft rows; the selected one becomes a small sheet. */
+.tree {
+  display: grid;
+  /* A long model label ends in an ellipsis instead of widening the column. */
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--sp-2);
+  min-height: 0;
+  overflow: auto;
+}
+
+.eyebrow {
+  padding: 0 var(--sp-5) var(--sp-3);
+  color: var(--fg-2);
+  font: 600 var(--font-small) / var(--row) var(--font-text);
+}
+
+.empty {
+  padding: 0 var(--sp-5);
+  color: var(--fg-2);
+}
+
+.treeList,
+.subs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent,
+.sub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title state" "task task" "meta ctx";
+  align-items: center;
+  gap: var(--sp-1) var(--sp-4);
+  width: 100%;
+  padding: var(--sp-5);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  transition: background var(--duration) var(--ease-out);
+}
+
+.agent:hover {
+  background: var(--bg-3);
+}
+
+.selected {
+  background: var(--bg-2);
+  box-shadow: var(--shadow-sheet);
+}
+
+/* The selected row is also underlined, so it never relies on the fill alone. */
+.selected .agentName {
+  text-decoration: underline var(--border-width) var(--accent);
+  text-underline-offset: var(--sp-2);
+}
+
+.agent > .state,
+.sub > .state {
+  grid-area: state;
+  justify-self: end;
+}
+
+.agentTitle {
+  grid-area: title;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-4);
+  min-width: 0;
+}
+
+.agentName {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.kind {
+  padding: 0 var(--sp-4);
+  border-radius: var(--radius-control);
+  background: var(--bg-3);
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.task {
+  grid-area: task;
+  color: var(--fg-2);
+}
+
+.meta {
+  grid-area: meta;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.ctx {
+  grid-area: ctx;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  justify-self: end;
+  font-size: var(--font-small);
+}
+
+.meter {
+  position: relative;
+  display: inline-block;
+  width: calc(var(--sp-7) * 2.5);
+  height: var(--sp-3);
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--meter-bg);
+}
+
+.meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--meter-fg);
+}
+
+.subs {
+  margin: var(--sp-2) 0 var(--sp-4) var(--sp-7);
+  padding-left: var(--sp-4);
+  border-left: var(--border-width) solid var(--rule);
+}
+/* The subagents toggle sits at the subagent list's indent. */
+.subsToggle {
+  margin-left: var(--sp-7);
+}
+
+/* The conversation head: title on the left, stats and controls on the right.
+   Sticky, so Start, Restart and Clear stay in view while the log scrolls. */
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4) var(--sp-6);
+  padding: var(--sp-5) var(--gutter);
+  border-bottom: var(--border-width) solid var(--rule);
+}
+
+.headTitle h1 {
+  margin: 0;
+  font: 650 calc(var(--font-body) * 1.6) / 1.15 var(--font-display);
+}
+
+.headTitle p {
+  margin: 0;
+  color: var(--fg-2);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-5);
+  font-size: var(--font-small);
+}
+
+.head > .error,
+.head > .reason {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* The phone's line saying why the agent runs on its model. */
+.head > .reason {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* Phone widths: the head drops its role line (the tree's kind chip says it)
+   and tightens, so the log keeps room under it. */
+@media (max-width: 720px) {
+  .headTitle p {
+    display: none;
+  }
+  .headTitle h1 {
+    font-size: calc(var(--font-body) * 1.25);
+  }
+  .head {
+    gap: var(--sp-2) var(--sp-4);
+    padding: var(--sp-3) var(--sp-5);
+  }
+}
+
+/* A reply mid-stream: the name, `writing…` and a pulsing dot. */
+.live {
+  max-width: var(--col);
+  margin-block: var(--sp-4);
+}
+
+.liveHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-4);
+  font-size: var(--font-small);
+}
+
+.writing {
+  color: var(--fg-2);
+}
+
+.caret {
+  display: inline-block;
+  width: var(--sp-4);
+  height: var(--sp-4);
+  margin-left: var(--sp-2);
+  border-radius: var(--radius-control);
+  background: var(--accent);
+}
+
+/* The thinking radar under the newest row: a message's gap above and below. */
+.thinking {
+  margin-block: var(--sp-4);
+}

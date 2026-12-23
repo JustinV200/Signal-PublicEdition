@@ -5,12 +5,15 @@ from trading_desk.watcher.feeds import MarketFeeds, build_feeds, data_book
 from trading_desk.watcher.flags import (
     BIG_MOVE,
     DAY_MOVE,
+    EARNINGS_REPORTED,
+    EARNINGS_SOON,
     NEAR_STOP,
     NEAR_TARGET,
     NEWS_HIT,
     VOLUME_SPIKE,
     Flag,
     FlagBuffer,
+    priority_for,
 )
 from trading_desk.watcher.market import Bar, Trade
 from trading_desk.watcher.news import NewsFeed, NewsItem, NewsPoller
@@ -22,6 +25,8 @@ from trading_desk.watcher.watcher import Watcher
 __all__ = [
     "BIG_MOVE",
     "DAY_MOVE",
+    "EARNINGS_REPORTED",
+    "EARNINGS_SOON",
     "NEAR_STOP",
     "NEAR_TARGET",
     "NEWS_HIT",
@@ -46,4 +51,5 @@ __all__ = [
     "Watcher",
     "build_feeds",
     "data_book",
+    "priority_for",
 ]

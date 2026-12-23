@@ -1,6 +1,6 @@
 """`audiohub run --phone`: the hub with the phone page as its mic and speaker.
 
-Builds the same hub as `run` (brain, kernel, KernelServer, PC music ducking)
+Builds the same hub as `run` (relay to main, kernel, KernelServer, PC music ducking)
 but hears through RemoteFrameSource, speaks through RemoteSpeaker, mirrors
 the status line to the page, and uses `[phone] echo_tail_s` (see
 `phone_audio_settings`). The phone page server starts first, so the phone can

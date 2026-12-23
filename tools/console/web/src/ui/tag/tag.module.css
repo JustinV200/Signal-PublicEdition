@@ -1,0 +1,18 @@
+/* StateTag: mark and word as one unit. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.wraps {
+  /* The mark stays with the first line. */
+  align-items: baseline;
+  white-space: normal;
+}

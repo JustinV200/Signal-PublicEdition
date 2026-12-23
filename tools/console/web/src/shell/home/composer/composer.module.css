@@ -1,0 +1,103 @@
+/* The composer, Home's and a room's (ds1 4.3): Skills, the box and the send buttons on one row
+   under a rule, the notice / refusal line spanning the row above. Under
+   720px the box takes its own row, then Skills on the left and the send
+   buttons on the right. Tokens only. The composer is deliberately not a stacking context
+   (no z-index, transform, filter or isolation): the popover's z-index 6 must
+   compare with the question dialog's in the sheet's context (ds2 4.2). */
+.composer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sp-3) 1ch;
+  padding: var(--sp-4) var(--gutter) var(--sp-5);
+  border-top: var(--border-width) solid var(--rule);
+}
+
+.box {
+  width: 100%;
+  min-height: var(--control-height);
+  resize: none;
+  padding: calc((var(--control-height) - var(--row)) / 2 - var(--border-width)) var(--sp-5);
+  color: var(--fg);
+  font: inherit;
+  background: var(--bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.box::placeholder {
+  color: var(--fg-2);
+}
+
+/* The notice line or a refusal spans the row above the box; a failed send, the row under it. */
+.notice,
+.alert,
+.failure {
+  grid-column: 1 / -1;
+  font-size: var(--font-small);
+}
+
+.notice {
+  color: var(--fg-2);
+}
+
+.alert {
+  display: flex;
+  gap: 1ch;
+  align-items: baseline;
+}
+
+.alert,
+.failure {
+  color: var(--error);
+  font-weight: 600;
+}
+
+/* The which-one buttons and the failed send's Retry sit beside their words. */
+.choice,
+.failure {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) 1ch;
+  align-items: center;
+}
+
+/* The box's cell: the popover is anchored to it, over the log. */
+.boxCell {
+  position: relative;
+  min-width: 0;
+}
+
+.sendRow {
+  display: flex;
+  gap: 1ch;
+}
+
+@media (max-width: 720px) {
+  /* ds1 3.5: the box on its own row, then Skills on the left and the send buttons on the right.
+     The tab order stays Skills, box, Send as on the desktop; only the rows move. */
+  .composer {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-inline: var(--sp-5);
+  }
+  .notice,
+  .alert,
+  .choice {
+    order: -2;
+  }
+  .boxCell {
+    order: -1;
+    grid-column: 1 / -1;
+  }
+  /* Wraps, so Stop & send plus Send never push past Skills at 360. */
+  .sendRow {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    justify-self: end;
+  }
+  /* The buttons drop their key hints (ds1 3.5). */
+  .sendRow kbd {
+    display: none;
+  }
+}

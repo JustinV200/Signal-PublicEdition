@@ -1,8 +1,9 @@
 """The `make_hub` fixture: a whole Conversation wired to the loop fakes, for end-to-end tests.
 
-Kernel, KernelServer and VoiceOutput are real; the brain, hearing, TTS,
-speaker, ducker and Sonnet dispatcher are the fakes from tests/loop/conftest.py,
-so nothing touches audio devices, models or the network.
+Kernel, KernelServer, VoiceOutput and the fast-path table are real; the
+relay to main, hearing, TTS, speaker, ducker, Sonnet dispatcher and the fast
+path's CLI runs are fakes, so nothing touches audio devices, models, other
+processes or the network.
 """
 
 import asyncio
@@ -11,6 +12,7 @@ import io
 import pytest
 
 from audiohub.config import AudioSettings, Settings
+from audiohub.fast import FastPath
 from audiohub.kernel import Kernel, KernelServer
 from audiohub.loop import (
     Conversation,
@@ -32,13 +34,14 @@ class Hub:
 
     `music`, a FakeMusic, turns the music pause on, resuming with no grace.
     `record_path` makes the hub write its pid record there (none by default).
+    `cli_calls` holds the argv of each fast-path CLI run, which prints `cli_output`.
     """
 
     def __init__(
         self,
         fakes,
         tmp_path,
-        brain=None,
+        relay=None,
         *,
         listen: bool = True,
         port: int = 0,
@@ -60,7 +63,9 @@ class Hub:
         )
         voice = VoiceOutput(self.synthesizer, self.speaker, self.ducker)
         self.hearing = fakes.Hearing() if listen else None
-        self.brain = (brain or fakes.Brain()) if listen else None
+        self.relay = (relay or fakes.Relay()) if listen else None
+        self.cli_calls: list[list[str]] = []
+        self.cli_output = "Playing Babydoll."
         # Its own token file, so a test never overwrites the live hub's .cache/ipc-token.
         self.token_path = tmp_path / "ipc-token"
         server = KernelServer(kernel, HOST, port, self.token_path)
@@ -71,14 +76,19 @@ class Hub:
             voice,
             status,
             self.hearing,
-            self.brain,
+            self.relay,
             music_pause,
             record_path,
+            FastPath(self._run_cli),
         )
         self.conversation = Conversation(self.settings, listen, self.parts)
         self.mic_paused_during_play: list[bool] = []
         if self.hearing is not None:
             self.speaker.on_play = lambda: self.mic_paused_during_play.append(self.hearing.paused)
+
+    def _run_cli(self, argv) -> str:
+        self.cli_calls.append(list(argv))
+        return self.cli_output
 
     @property
     def spoken(self) -> str:
@@ -101,7 +111,7 @@ class Hub:
 
 @pytest.fixture
 def make_hub(fakes, tmp_path):
-    """Build a Hub: `make_hub(brain=None, *, listen=True, port=0, music=None, record_path=None,
+    """Build a Hub: `make_hub(relay=None, *, listen=True, port=0, music=None, record_path=None,
     **audio_options)`.
 
     `audio_options` override AUDIO_DEFAULTS, e.g. `barge_in=True`. Barge-in
@@ -110,7 +120,7 @@ def make_hub(fakes, tmp_path):
     barge-in on, test_wake_chime.py the chime.
     """
 
-    def make(brain=None, **options) -> Hub:
-        return Hub(fakes, tmp_path, brain, **options)
+    def make(relay=None, **options) -> Hub:
+        return Hub(fakes, tmp_path, relay, **options)
 
     return make

@@ -12,6 +12,11 @@ dependencies = [
     "google-auth==2.62.0",
     # The installed-app loopback OAuth flow used by `mail add`.
     "google-auth-oauthlib==1.5.0",
+    # AES-GCM for the Linux token store (auth/secrets/store.py). Same pin as packages/googleauth.
+    "cryptography==50.0.2",
+    # Linux: keeps the token AES key in the Secret Service. Installed everywhere so the Linux
+    # path's tests run on Windows too; Windows itself uses DPAPI. Same pin as googleauth.
+    "keyring==25.7.0",
     # The HTTP transport AuthorizedSession is built on.
     "requests==2.34.2",
     # Same pin as tools/sessions, tools/audiohub and tools/whiteboard.

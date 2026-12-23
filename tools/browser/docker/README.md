@@ -1,6 +1,6 @@
 # tools/browser/docker
 
-The guest image of `browser-tool --backend docker` (`src/browser_tool/backends/`), plus the host-side probes from the phase 0 spike in `refdocs/research/docker-browser.md`. Build the image once, and again whenever the backend says its Edge is behind:
+The guest image of `browser-tool --backend docker` (`src/browser_tool/backends/`), plus the host-side probes from the phase 0 spike. Build the image once, and again whenever the backend says its Edge is behind:
 
 ```
 docker build --pull --no-cache -t signal-browser:latest tools/browser/docker
@@ -30,7 +30,7 @@ uv run --project tools/browser --frozen --no-sync python tools/browser/docker/pr
 
 The image takes about 300 MB of downloads and 1.6 GB on disk. The spike takes about 4 minutes and removes every container it starts.
 
-Its no-firewall baseline makes TCP connections, with no data sent, to the host's whiteboard daemon (:8770) and any local service listening on :1234. That shows they are reachable when no firewall is in place.
+Its no-firewall baseline makes TCP connections, with no data sent, to two local services on the host (8770 and 1234). That shows they are reachable when no firewall is in place.
 
 ## Regenerate seccomp.json
 

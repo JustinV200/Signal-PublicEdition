@@ -1,0 +1,175 @@
+/* Signal Box (plan D14): bold and
+   graphic, after enamel railway signs. Navy sign chrome (the header, the
+   agent tree and the phone's top line and tab bar) around a white logbook on
+   warm grey, signal yellow for anything that needs you, square plates with
+   2px black edges. Archivo throughout: condensed heavy capitals for names and
+   titles, normal width for sentences. Motion is mechanical: things snap in
+   two steps over 90ms. Every text colour reaches 4.5:1 on all three surfaces,
+   and 7:1 under High contrast (the refinements at the end). Colour never
+   carries meaning alone: every state also has a word and a shape. The fonts
+   are self-hosted under public/fonts/signal-box/ (SIL OFL). */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/signal-box/archivo.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Archivo Condensed";
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("/fonts/signal-box/archivo-condensed.woff2") format("woff2");
+}
+
+@layer theme {
+  /* The sign chrome: the same contract tokens, re-scoped to navy on the
+     elements that carry it (the mockup's chrome zone). The token test
+     measures this block on its own, over the page's set below, with High
+     contrast off and on (where the --chrome-* values go to full white). */
+  :root[data-theme="signal-box"]
+    :is(#root > header, header.frame, nav[aria-label="Agents"], nav[aria-label="Tabs"]) {
+    --bg: #141b2d;
+    --bg-2: #141b2d;
+    --bg-3: #243052;
+    --fg: #ffffff;
+    --fg-2: var(--chrome-fg-2);
+    --fg-3: var(--chrome-fg-2);
+    --rule: var(--chrome-rule);
+    --border: #ffffff;
+    --focus: #ffc21a;
+    --accent: #ffc21a;
+    --accent-ink: #111318;
+    --ok: #9cc0ff;
+    --warn: #ffc21a;
+    --error: #ffb3c1;
+    --meter-bg: #3a4566;
+    --meter-fg: #ffc21a;
+    /* Selected text: white on a lighter navy, not white on yellow; every
+       chrome text colour reaches 4.5:1 on it (7:1 under High contrast). */
+    --selection: var(--chrome-selection);
+    /* Nothing in the chrome uses it, but a message fill there would be navy. */
+    --accent-soft: #243052;
+    /* The selected agent: the mockup's yellow bar down its left edge. */
+    --shadow-sheet: inset 7px 0 0 #ffc21a;
+    color: var(--fg);
+  }
+
+  :root[data-theme="signal-box"] {
+    color-scheme: light;
+    /* Warm grey page, the white logbook, and the hovered or chip step. */
+    --bg: #f0efeb;
+    --bg-2: #ffffff;
+    --bg-3: #dedcd4;
+    --fg: #111318;
+    --fg-2: #41454f;
+    --fg-3: #454954;
+    /* Ruled lines between entries; anything you click is edged in black. */
+    --rule: #bdbab0;
+    --border: #111318;
+    --focus: #1447c9;
+    /* Navy, the chrome's colour: links and the primary button. */
+    --accent: #243052;
+    --ok: #1447c9;
+    --warn: #7a4a00;
+    --error: #a3102a;
+    /* Approval cards and FULL AUTO are signal-yellow plates edged in black. */
+    --attn-fill: #ffc21a;
+    --attn-ink: #111318;
+    --attn-border: #111318;
+    --accent-ink: #ffffff;
+    --accent-soft: #fff0c4;
+    --primary-hover-mix: 45%;
+    --selection: #ffc21a;
+    --glow: transparent;
+    --grid: transparent;
+    --meter-bg: #c9c6bb;
+    --meter-fg: #111318;
+    --scope-line: 40%;
+    /* A sheet is a plate: a hard 2px black edge, no soft shadow. */
+    --shadow-sheet: 0 0 0 2px #111318;
+    /* The chrome's secondary text, rules and selection (the rule above), raised under High contrast. */
+    --chrome-fg-2: #c6cce0;
+    --chrome-rule: #3a4566;
+    --chrome-selection: #3a4566;
+
+    --font-text: "Archivo", "Segoe UI", system-ui, sans-serif;
+    --font-display: "Archivo Condensed", "Archivo", "Arial Narrow", "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --font-body: 15px;
+    --font-small: 13px;
+    --row: 24px;
+    --tracking-label: 0.1em;
+    --tracking-heading: 0.06em;
+
+    --sp-1: 2px;
+    --sp-2: 4px;
+    --sp-3: 6px;
+    --sp-4: 10px;
+    --sp-5: 12px;
+    --sp-6: 16px;
+    --sp-7: 22px;
+    --gutter: 22px;
+    --frame: 140ch;
+    --col: 76ch;
+    --label-col: 13ch;
+    --side-width: 356px;
+
+    --control-height: 40px;
+    --status-height: 52px;
+    --radius: 0;
+    --radius-control: 0;
+    --radius-panel: 0;
+    --border-width: 2px;
+    --focus-width: 3px;
+
+    /* Mechanical: a change lands in two steps, like a lever. */
+    --ease-out: steps(2, end);
+    --duration: 90ms;
+  }
+
+  /* 4K: larger type; the layout widths are in ch, so they grow with it. */
+  @media (min-width: 2200px) {
+    :root[data-theme="signal-box"] {
+      --font-body: 17px;
+      --font-small: 15px;
+      --row: 26px;
+    }
+  }
+}
+
+/* The chrome that has no fill of its own takes the navy: the agent tree (a
+   sign panel; its rows carry no fill) and the phone's top line. */
+:root[data-theme="signal-box"] :is(nav[aria-label="Agents"], header.frame) {
+  background: var(--bg);
+}
+
+:root[data-theme="signal-box"] nav[aria-label="Agents"] {
+  padding-block: var(--sp-4);
+}
+
+/* Titles in the sign voice: condensed heavy capitals. */
+:root[data-theme="signal-box"] h1 {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-heading);
+}
+
+/* High contrast over Signal Box: the state colours darken to 7:1 on every
+   surface, the chrome's secondary text and rules go to full white, and both
+   selection colours move so the state colours reach 7:1 on them. */
+@layer theme-contrast {
+  :root[data-theme="signal-box"][data-contrast="high"] {
+    --accent: #1b2440;
+    --ok: #0f3699;
+    --warn: #4f3000;
+    --error: #7a0a1e;
+    --focus: #0f3699;
+    --chrome-fg-2: #ffffff;
+    --chrome-rule: #ffffff;
+    --chrome-selection: #293047;
+    --selection: #ffce46;
+  }
+}

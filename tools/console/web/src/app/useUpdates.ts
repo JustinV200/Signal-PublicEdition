@@ -3,7 +3,7 @@
 // only picks up its answer), on Refresh, and whenever a check, update or undo
 // bumps `updatesTick`. While the server says an update is running, and after
 // such a bump while reads fail (an apply ends by restarting the console), it
-// reads every few seconds until one works. A 404 is the private edition: the
+// reads every few seconds until one works. A 404 is a copy without the update route: the
 // store holds null, which hides every update surface, and reading stops. A
 // failed read keeps the last status; a 401 signs the page out.
 import { useEffect, useState } from "react";

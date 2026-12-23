@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The glasses app: the console's phone page in a locked-down WebView (ConsoleActivity, the
+     launcher), and a foreground microphone service that streams the headset mic to audiohub's
+     phone bridge (/ws) and plays its speech back (BridgeActivity). See tools/glasses/README.md. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The WebSocket to audiohub and the console's phone door, both over Tailscale. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The glasses mic (runtime permission). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Communication mode, and routing the mic and playback to the Bluetooth headset. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Bluetooth SCO on Android 10 and 11 (startBluetoothSco); 12+ uses setCommunicationDevice. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <!-- Keep capturing with the screen off: a foreground service of type microphone. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- The service's notification with its Stop button (runtime permission on 13+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Keeps the CPU awake for the socket and audio threads while the bridge runs. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Lets the app ask to be exempt from battery optimisation (sideloaded, so no Play policy). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- "Open Tailscale" on the can't-reach-the-PC screen: lets the app see that one package
+         on Android 11+ (package visibility). Not a permission. -->
+    <queries>
+        <package android:name="com.tailscale.ipn" />
+    </queries>
+
+    <!-- allowBackup=false: the saved hub link and the console's device token are secrets, so keep
+         them out of backups.
+         That covers Android 10-11 fully; dataExtractionRules also keeps them out of Android 12+
+         device transfer, which allowBackup no longer controls. -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight"
+        android:usesCleartextTraffic="false">
+
+        <!-- The launcher. configChanges keeps the page (and its session) across rotation and
+             keyboard changes; a dark-mode switch still recreates it. -->
+        <activity
+            android:name=".ui.ConsoleActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/ConsoleTheme"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Opening a texted pairing link (https://<pc>.<tailnet>.ts.net:8443/#pair=...) offers
+                 it on the pairing screen; nothing pairs until the owner taps Pair. Unverified
+                 links: Android 12+ only uses this after Settings > Open by default > Add link. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="*.ts.net"
+                    android:port="8443"
+                    android:scheme="https" />
+            </intent-filter>
+        </activity>
+
+        <!-- The voice bridge screen, opened from the console page's Voice tab. -->
+        <activity
+            android:name=".ui.BridgeActivity"
+            android:exported="false"
+            android:label="@string/bridge_title"
+            android:launchMode="singleTop" />
+
+        <service
+            android:name=".service.BridgeService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+    </application>
+</manifest>

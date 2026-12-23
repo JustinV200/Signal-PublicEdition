@@ -1,10 +1,10 @@
 # audiohub.loop
 
-The voice conversation loop. It hears the user through the glasses, sends what they ask to Claude, and speaks the replies, which the kernel orders, with music ducked.
+The voice conversation loop. It hears the user through the audio device, carries out fixed commands itself (`audiohub.fast`), sends everything else to main (`audiohub.main_link`), and speaks the replies, which the kernel orders, with music ducked.
 
 ```
 mic -> Hearing (VAD + Whisper) -> route (wake / follow-up / stop)
-    -> BrainTurns (ClaudeBrain) -> Kernel -> Delivery -> VoiceOutput (duck, TTS, play)
+    -> FastCommands (FastPath) or MainTurns (MainRelay) -> Kernel -> Delivery -> VoiceOutput
 ```
 
 ## Public API (`from audiohub.loop import ...`)
@@ -32,14 +32,14 @@ See `phrases/README.md`.
 ### Music pause
 - `MusicPause(music, resume_after_s, *, sleep=asyncio.sleep)`: pauses the music while the user talks with Claude (`music.pause_on_wake`).
   - `hold()`: the user said the wake phrase or a request. Returns at once.
-  - `note_tool_call(tool_name)`: the brain's `on_tool_call`, for `mcp__audiohub__` tools only. A `music_play`, `music_pause`, `music_search_and_play` or `music_play_liked` call during a session leaves the music to the user; `music_next` or `music_previous` makes whatever is paused resume.
+  - `note_tool_call(tool_name)`: a music command the user gave, named as the `mcp__audiohub__` tool that does the same (the fast path's music commands call it). A `music_play`, `music_pause`, `music_search_and_play` or `music_play_liked` call during a session leaves the music to the user; `music_next` or `music_previous` makes whatever is paused resume.
   - `await run(hub)`, with `hub` a `HubActivity` (`is_busy()`, `is_conversation_open()`), until cancelled.
 
 ### The hub
 - `Conversation(settings, listen=True, parts=None)`: `await run()` until cancelled.
   - `parts=None` builds the real parts with `build_parts(settings, listen, io=None)`.
   - `HubIo(source=None, speaker=None, status=None)` swaps the local mic (e.g. for a `WavFrameSource`), the output device and the console status line. `run --phone` passes the phone's source and speaker, plus a `StatusLine` that mirrors to the page.
-  - `ConversationParts` holds kernel, server, voice, status, hearing, brain and music_pause, so tests can swap any of them.
+  - `ConversationParts` holds kernel, server, voice, status, hearing, relay, music_pause and fast, so tests can swap any of them.
   - Raises `HubStartError` when the notification port is taken.
 - `ConversationState`, `Phase`: see `conversation/README.md`.
 
@@ -65,9 +65,10 @@ See `phrases/README.md`.
   - After a cut, what the user says after the barge-in utterance ended is routed normally again, but the cut sentence's echo is still checked until the tail ends, and the follow-up window doesn't reopen.
 - **Half-duplex** (`audio.barge_in = false`). The mic is paused while Claude speaks and for `audio.echo_tail_s` after. On resume, audio buffered during the pause is discarded and the segmenter reset. "Claude, stop" works while Claude is thinking or between messages. Three things differ from the old half-duplex loop on purpose: a batch that "stop" cut short opens no follow-up window, "stop" closes the window, so chatter after it needs the wake phrase again, and chatter said while the window was shut no longer gets in when Whisper routes it after the tail (see Wake).
 - **Echo after speech.** In both modes, a transcript of 3+ words heard within 4 s of the tail ending is dropped if 75% or more of its words, in any order, are among Claude's last few (as many as it has, plus 4). With barge-in, Claude's voice no longer reaches the live mic by then, so a reply must also be word for word Claude's last words to be dropped ("yeah, do that one" after "...should I do that one?" and "Please delete the old logs." after "...delete the old logs?" get through); a stop or wake phrase gets the in-any-order check alone.
-- **Wake chime** (`audio.wake_chime`, on by default). A bare "Hey Claude" or a request with a wake phrase plays a soft 0.27 s two-tone chime through the voice output (glasses or phone, music ducked), at `audio.wake_chime_volume`. It opens no speech window, so what the user says next isn't talk-over and isn't echo-checked against it.
-- **Mic stays open.** The microphone opens once for the whole run (half-duplex mutes it with `paused`). Opening the glasses' mic switches them to Hands-Free, which takes 1-2 s.
-- **Requests while Claude works** are merged into one request that runs after the current turn, capped at 1500 characters. If older speech has to be dropped to fit, Claude says so. A turn that shows no activity for `brain.turn_stall_timeout_s` (300 s) is given up on, the user hears that it failed, and the next request runs as usual.
+- **Wake chime** (`audio.wake_chime`, on by default). A bare "Hey Claude" or a request with a wake phrase plays a soft 0.27 s two-tone chime through the voice output (audio device or phone, music ducked), at `audio.wake_chime_volume`. It opens no speech window, so what the user says next isn't talk-over and isn't echo-checked against it.
+- **Mic stays open.** The microphone opens once for the whole run (half-duplex mutes it with `paused`). Opening a Bluetooth headset's mic switches it to Hands-Free, which takes 1-2 s.
+- **Requests while Claude works** are merged into one request that runs after the current turn, capped at 1500 characters. If older speech has to be dropped to fit, Claude says so. A turn that shows no daemon activity for 300 s is given up on, the user hears that it failed, and the next request runs as usual.
+- **Fast path.** "Pause the music", "next", "volume 40", "play <song>", "what's playing", "brief me", "good night" / "good morning" and "start over" are done by the hub itself and never reach main (`audiohub.fast`). The hub says the result. "Start over" also stops main's voice turn and clears main.
 - **"Claude, stop"** interrupts the turn, drops queued requests, cuts current speech, and never speaks Claude's unspoken messages from before the stop.
 - **Music pause** (`music.pause_on_wake`, on by default; despite the name it covers notifications too). An accepted request or wake phrase pauses the music if it is playing, and so does the hub starting to speak (a notification). It stays paused while Claude thinks or speaks and, once the user has spoken, while the follow-up window is open or messages wait in the kernel. The kernel's Sonnet dispatcher never holds a message, so the wait is at most one decision. `music.resume_after_s` (2 s) after all that, it is resumed, but only if it is still paused on the same track (title and artist) and Claude wasn't asked to play or pause it. After Claude skipped a track (`music_next`, `music_previous`), whatever is paused is resumed, so the new track plays. Music that wasn't playing is never started, and it is paused at most once per conversation, so music the user starts meanwhile keeps playing. Every music call runs in the music pause's own task with a 5 s cap, so a slow or missing backend never delays the reply; the cap can't cut the Windows media session's synchronous WinRT calls, only awaits. Failures are logged, and a pause that failed or timed out is never resumed. Stopping the hub (Ctrl+C) mid-conversation leaves the music paused.
 - **Talking over the user.** Before asking the kernel for a batch, the output waits up to 10 s for the user to finish an utterance.
@@ -84,8 +85,8 @@ See `phrases/README.md`.
 | `tasks.py` | `run_tasks`: run coroutines as one unit |
 | `phrases/` | wake, stop and echo parsing |
 | `hearing/` | frame sources and `Hearing` |
-| `conversation/` | state machine, brain turns, delivery, `Conversation` |
+| `conversation/` | state machine, main's turns, fast commands, delivery, `Conversation` |
 
 ## Dependencies
 
-`audiohub.config`, `audiohub.audio`, `audiohub.stt`, `audiohub.tts`, `audiohub.brain`, `audiohub.kernel` and `audiohub.music`, all through their entry points.
+`audiohub.config`, `audiohub.audio`, `audiohub.stt`, `audiohub.tts`, `audiohub.fast`, `audiohub.main_link`, `audiohub.kernel` and `audiohub.music`, all through their entry points.

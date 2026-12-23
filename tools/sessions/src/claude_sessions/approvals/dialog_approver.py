@@ -12,7 +12,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
-from signal_confirm import confirm_async
+from signal_confirm import confirm_async, sanitize_message
 
 from claude_sessions.approvals.approver import ApprovalRequest
 from claude_sessions.config import DEFAULT_APPROVAL_TIMEOUT_S
@@ -25,6 +25,13 @@ TITLE_PREFIX = "Claude session"
 DIALOG_GRACE_S = 5.0
 # A queued call with less time than this left is denied instead of flashing a dialog.
 MIN_DIALOG_S = 1.0
+# signal_confirm.dialog.MAX_MESSAGE_CHARS, past which the window drops the middle; that
+# module loads Tk, so a test keeps the two equal.
+WINDOW_CHARS = 2000
+CUT_WARNING = (
+    "CUT: this window leaves part of the call out. Read it on its card in the Signal "
+    "console, or Deny."
+)
 
 # (title, text, *, timeout_s) -> True for Allow. The real one is signal_confirm.confirm_async.
 ShowDialog = Callable[..., Awaitable[bool]]
@@ -91,9 +98,12 @@ class DialogApprover:
 
 
 def _dialog_text(request: ApprovalRequest, timeout_s: float) -> str:
-    """The question shown in the dialog body."""
-    return (
+    """The question shown in the dialog body; one the window would cut says so first."""
+    text = (
         f"The Claude session in {request.repo_name} ({request.session_id}) wants to:\n\n"
         f"{request.description}\n\n"
         f"Allow it? Deny is the default, and the call is denied after {timeout_s:.0f} seconds."
     )
+    is_cut = len(sanitize_message(text, len(text))) > WINDOW_CHARS
+    # On top, because the window keeps the head of a long message.
+    return f"{CUT_WARNING}\n\n{text}" if is_cut else text

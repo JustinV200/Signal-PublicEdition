@@ -9,6 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from whiteboard.agent.models import capping
+
 # The week of Monday 2026-10-19, in folder 2026-10-19-to-10-25.
 WEEK_PLAN = """\
 # Week plan (Mon 2026-10-19 to Sun 2026-10-25)
@@ -89,3 +91,9 @@ def _write(life: Path, week: str, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text.encode("utf-8"))
     return path
+
+
+@pytest.fixture(autouse=True)
+def no_model_ceiling(monkeypatch) -> None:
+    """Never read the owner's real model ceiling (tests that want one set their own)."""
+    monkeypatch.setattr(capping, "CEILING_FILE", None)

@@ -1,0 +1,136 @@
+/* The Job hunt page's questions section: one bordered card per question. Tokens only; every
+   state is a word and a mark, the colours only repeat them. Under 720px every control is a
+   48px target (the shared Button takes --control-height, 48px there; the rest is set here). */
+.cards,
+.askedList {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--bg-2);
+  min-width: 0;
+}
+
+.askedHead,
+.options,
+.tagLine,
+.retry {
+  margin: 0;
+  font-size: var(--font-small);
+}
+
+.askedHead,
+.options {
+  color: var(--fg-2);
+}
+
+.askedRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  min-width: 0;
+}
+
+.who {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The question: quoted page text, set apart by a rule so it never reads as the console's own. */
+.quote {
+  margin: 0;
+  padding-left: var(--sp-4);
+  border-left: calc(2 * var(--border-width)) solid var(--rule);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A tag, not a colour: a dashed pill with the words (as Home's `outside text`). */
+.outside {
+  padding: 0 var(--sp-3);
+  border: var(--border-width) dashed var(--fg-2);
+  border-radius: var(--radius-control);
+  color: var(--fg);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+  font-size: var(--font-small);
+}
+
+.retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.error {
+  margin: 0;
+  color: var(--error);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.conflict {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--border-width) dashed var(--fg-2);
+  border-radius: var(--radius-panel);
+  font-size: var(--font-small);
+}
+
+.conflict p {
+  margin: 0;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.diffLabel {
+  color: var(--fg-2);
+}
+
+.diffLine {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+@media (max-width: 720px) {
+  .card {
+    padding: var(--sp-4);
+  }
+
+  .controls label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+  }
+
+  .controls select {
+    min-height: 48px;
+  }
+}

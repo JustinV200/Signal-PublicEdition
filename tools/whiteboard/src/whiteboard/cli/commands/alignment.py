@@ -54,10 +54,13 @@ def parse_quad(text: str) -> list[list[float]]:
 
 
 def run_fit(args: argparse.Namespace, settings: Settings) -> int:
-    """Fit, show or clear the board quad and print the daemon's answer."""
+    """Fit, show or clear the board quad; print the daemon's JSON, or why it failed (exit 1)."""
     result = daemon_connection(args, settings).call(lambda api: send_fit(api, args.mode, args.quad))
+    if not result.get("ok", True):
+        print(f"couldn't fit the board: {result.get('error') or 'unknown error'}")
+        return EXIT_FAILED
     print(json.dumps(result))
-    return EXIT_OK if result.get("ok", True) else EXIT_FAILED
+    return EXIT_OK
 
 
 def run_align(args: argparse.Namespace, settings: Settings) -> int:

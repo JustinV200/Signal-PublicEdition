@@ -17,8 +17,8 @@ Tests mirror the source: `tests/<package>/`. Shared fakes go in `tests/support/`
 |---|---|---|
 | `max_parallel_runs` | int | 3 |
 | `critic_rounds_max` | int | 2 |
-| `lead_model`, `critic_model`, `qa_model` | str | `"claude-opus-5-5"` |
-| `fetch_model` | str | `"claude-sonnet-5-5"` |
+| `lead_model`, `critic_model`, `qa_model` | str | `"opus"` |
+| `fetch_model` | str | `"sonnet"` |
 | `signup_mail_account` | str | `""` (the one mailbox the signup agent may read; empty turns `chamber_get_api_key` off) |
 | `repo_root` | Path | the Signal repo above `tools/analysis-chamber` (derived, not configurable) |
 | `analyses_root` | Path | `<repo_root>/life/analyses` |
@@ -115,7 +115,7 @@ A new run (phase plan, `personal=None`) is always created under **`private_root`
 
 ## To build: notify
 
-- `Notifier` with `progress(manifest)` (console Tasks page), `done(manifest, top_finding: str, report_path: Path)` (brief entry plus voice hub ping), `closed(manifest)` (failed or cancelled: closes the console task, no voice or brief).
+- `Notifier` with `done(manifest, top_finding: str, report_path: Path)` (brief entry plus voice hub ping); `progress(manifest)` and `closed(manifest)` are no-ops kept for the daemon (runs show on the chamber's tool page, m2 D6).
 
 ## To build: daemon
 

@@ -1,25 +1,20 @@
 // The mock backend's starting data: a few chat, action, voice and note events
 // so every row kind shows on first load (two action rows back to back, and a
-// long reply with headings and tables), and the Claude session's state, which
-// `--claude` can start in each state the status line words, and `--news-every`'s
-// live rows (the Chat tab's `N new`; with `--long-news` each reply is taller
+// long reply with headings and tables), and `--news-every`'s
+// live rows (Home's `N new`; with `--long-news` each reply is taller
 // than the view). Split out of mock-server.mjs.
 const MS_PER_MINUTE = 60_000;
-// How long a stale turn has been quiet: the status line reads `quiet for 12 min`.
-const QUIET_MINUTES = 12;
-const MS_PER_DAY = 24 * 60 * MS_PER_MINUTE;
-const CLAIM_AGE_DAYS = 3;
 // `--long-news` replies have this many lines: taller than a 720px window.
 const LONG_REPLY_LINES = 60;
 // How long a `--news-every` reply's turn shows Claude working before the reply lands.
 const NEWS_TURN_MS = 1000;
 
 export const REPLY = [
-  "Sent `lecture` to the projector. Due this week:",
+  "Sent `roadmap` to the projector. Due this week:",
   "",
-  "- Statistics problem set 4 (Thu)",
-  "- Club demo notes, see `life/areas/club/`",
-  "- [ ] reply to the county email (Fri)",
+  "- Quarterly budget review (Thu)",
+  "- Garden plan, see `life/areas/home/`",
+  "- [ ] reply to the landlord's email (Fri)",
   "",
   "The plan is in [the week folder](https://example.com/week). Raw HTML like <b>this</b> stays text, and `javascript:` links do not render: [nope](javascript:alert(1)).",
   "",
@@ -58,43 +53,6 @@ export const LONG_REPLY = [
   "I'll give the cache test its own temp folder and rerun the suite five times. If it stays green, the worker build goes to review.",
 ].join("\n");
 
-// The real server derives this from the turn hooks; here a reply ends the turn.
-export function turnState(working) {
-  const at = Date.now();
-  return {
-    state: working ? "working" : "idle",
-    startedAt: working ? at : null,
-    lastActivityAt: at,
-    agents: 0,
-    agentsUnsure: false,
-  };
-}
-
-/**
- * The orchestrator block to start with. `mode` (from `--claude`): `none` never
- * claimed, `closed` claimed but its session gone, `quiet` a turn with no hook
- * for 12 min, `unknown` no hook yet; anything else is a live, idle session.
- */
-export function startOrchestrator(mode) {
-  const claimed = mode !== "none";
-  // Claimed three days ago, so the status line's tooltip shows `linked 3d ago`.
-  const claimedAt = claimed
-    ? new Date(Date.now() - CLAIM_AGE_DAYS * MS_PER_DAY).toISOString()
-    : null;
-  const alive = claimed && mode !== "closed";
-  const orchestrator = { claimed, alive, label: "main", claimedAt };
-  if (mode === "quiet") {
-    const quietSince = Date.now() - QUIET_MINUTES * MS_PER_MINUTE;
-    const turn = { ...turnState(true), state: "stale", startedAt: quietSince };
-    return { ...orchestrator, turn: { ...turn, lastActivityAt: quietSince } };
-  }
-  if (mode === "unknown") {
-    const turn = { ...turnState(false), state: "unknown", lastActivityAt: null };
-    return { ...orchestrator, turn };
-  }
-  return { ...orchestrator, turn: turnState(false) };
-}
-
 export function seedHistory(emit, newId) {
   const base = Date.now() - 20 * MS_PER_MINUTE;
   const at = (minutes) => new Date(base + minutes * MS_PER_MINUTE).toISOString();
@@ -103,14 +61,14 @@ export function seedHistory(emit, newId) {
     role: "you",
     kind: "chat",
     at: at(0),
-    text: "load the lecture board and tell me what's due this week",
+    text: "load the roadmap board and tell me what's due this week",
   });
   emit("message", {
     id: newId("m"),
     role: "you",
     kind: "action",
     at: at(0),
-    text: 'Send to projector: "lecture"',
+    text: 'Send to projector: "roadmap"',
   });
   // Two action rows back to back: they sit closer than separate messages.
   emit("message", { id: newId("m"), role: "you", kind: "action", at: at(0), text: "Start voice" });
@@ -120,7 +78,7 @@ export function seedHistory(emit, newId) {
     role: "claude",
     kind: "chat",
     at: at(3),
-    text: "Background: the Spotify search fix passed review and is pushed as `a0f8b46`. Nothing is waiting on you.",
+    text: "Background: the Spotify search fix passed review and is pushed as `0a1b2c3`. Nothing is waiting on you.",
   });
   emit("voice", {
     id: newId("v"),
@@ -132,13 +90,20 @@ export function seedHistory(emit, newId) {
     id: newId("v"),
     kind: "said",
     at: at(2.1),
-    text: "The to-do list, with four open items. The top one is the statistics problem set.",
+    text: "The to-do list, with four open items. The top one is the budget review.",
   });
   emit("voice", {
     id: newId("v"),
     kind: "note",
     at: at(4),
     text: "permission: Spotify play? answered yes",
+  });
+  // The error row style (a note starting `error: `).
+  emit("voice", {
+    id: newId("v"),
+    kind: "note",
+    at: at(4.5),
+    text: "error: PortAudioError: Error querying device -1",
   });
   emit("note", {
     id: newId("n"),
@@ -165,7 +130,7 @@ function newsText(count, long) {
 
 /**
  * Every `seconds`, a live row lands with no message sent: an unprompted Claude
- * reply, then a console note, in turn. Lets a screen check raise the Chat tab's
+ * reply, then a console note, in turn. Lets a screen check raise Home's
  * `N new` while another view is open. `long` makes each reply taller than the
  * view, for following a long reply from its top. With `setBusy` each reply
  * comes in a turn: working for NEWS_TURN_MS, then the reply and the turn's end

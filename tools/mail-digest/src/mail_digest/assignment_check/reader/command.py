@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from mail_digest.claude import Lockdown, array_of, build_command, closed_object
+from mail_digest.models import with_run_model
 from mail_digest.settings import CHECK_BUDGET_USD, CHECK_MODEL, READER_PROMPT_PATH
 
 READER_LOCKDOWN = Lockdown(
@@ -49,4 +50,6 @@ def reader_schema() -> str:
 
 def reader_command(claude_exe: Path) -> list[str]:
     """The reader's argv: no edit paths, so no --allowedTools, and an empty --tools."""
-    return build_command(claude_exe, reader_schema(), (), READER_LOCKDOWN)
+    return build_command(
+        claude_exe, reader_schema(), (), with_run_model(READER_LOCKDOWN, "checker")
+    )

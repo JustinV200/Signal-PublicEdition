@@ -10,6 +10,7 @@ from calendar_tool.google_api.event_facts import (
     is_tool_event,
     marker_properties,
     own_attendee,
+    own_reminders,
 )
 from calendar_tool.google_api.events import (
     CalendarEntry,
@@ -48,6 +49,7 @@ __all__ = [
     "list_selected_calendars",
     "marker_properties",
     "own_attendee",
+    "own_reminders",
     "patch_event",
     "primary_calendar_email",
 ]

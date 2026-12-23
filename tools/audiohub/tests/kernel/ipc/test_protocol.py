@@ -7,6 +7,7 @@ import pytest
 from audiohub.kernel.ipc import MAX_LINE_BYTES, ProtocolError
 from audiohub.kernel.ipc.protocol import (
     NotificationRequest,
+    PreviewRequest,
     decode_reply,
     encode_request,
     parse_request,
@@ -65,6 +66,9 @@ def test_requests_without_the_right_token_are_rejected(raw) -> None:
         ["source", "text"],
         {"command": "reboot"},
         {"command": "shutdown", "source": "a"},
+        {"command": "preview"},
+        {"command": "preview", "voice": "../x"},
+        {"command": "preview", "voice": "bm_george", "text": "hi"},
         # Only urgent notes may ring through quiet hours; others are refused, not downgraded.
         {"source": "a", "text": "hi", "priority": "high", "ring_through": True},
         {"source": "a", "text": "hi", "ring_through": True},
@@ -74,6 +78,11 @@ def test_requests_without_the_right_token_are_rejected(raw) -> None:
 def test_invalid_requests_are_rejected(payload) -> None:
     with pytest.raises(ProtocolError):
         parse_request(line(payload), TOKEN)
+
+
+def test_preview_request_names_a_voice() -> None:
+    request = parse_request(line({"command": "preview", "voice": "bm_george"}), TOKEN)
+    assert request == PreviewRequest("bm_george")
 
 
 def test_non_json_non_utf8_and_deep_nesting_are_rejected() -> None:

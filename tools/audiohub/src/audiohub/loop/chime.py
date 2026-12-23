@@ -3,7 +3,7 @@
 When the hub accepts a wake phrase ("Hey Claude" alone, or a request that
 starts with one) the conversation calls `WakeChime.request()`. The chime runs
 as its own loop, so hearing never waits for it, and it plays through
-`VoiceOutput.play_cue`: the same speaker as Claude's voice (the glasses, or
+`VoiceOutput.play_cue`: the same speaker as Claude's voice (the audio device, or
 the phone page with `run --phone`), with music ducked the same way.
 
 It is deliberately not speech to the rest of the hub: it opens no speech

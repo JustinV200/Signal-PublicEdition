@@ -1,0 +1,45 @@
+/* Settings > Advanced's Header usage checkboxes (ds1 5.6): plain checkboxes
+   and a quiet line saying what the choice does. */
+.body {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 2ch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+  min-height: var(--control-height);
+  cursor: pointer;
+}
+
+.checks:disabled .check {
+  color: var(--fg-2);
+  cursor: progress;
+}
+
+.quiet {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.problem {
+  color: var(--error);
+  font-size: var(--font-small);
+  font-weight: 600;
+}

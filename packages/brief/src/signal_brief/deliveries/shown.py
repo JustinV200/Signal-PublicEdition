@@ -1,6 +1,6 @@
 """shown.json: each delivery (one render on one surface) and its ack.
 
-Only what the owner was given can be acked, so every render a surface gives the owner is
+Only what the owner was given can be acked, so every render a surface gives them is
 recorded as b-<hash>.<n> with its surface, the refs it showed and `through`: the
 newest seq it showed or, if it cut an entry past the bookmark, the seq just
 before the oldest such cut one. Open waits from before the bookmark don't count

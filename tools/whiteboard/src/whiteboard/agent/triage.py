@@ -13,12 +13,16 @@ import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from whiteboard.agent.board_change import BoardChange
 from whiteboard.agent.crops import crop_before_after
+from whiteboard.agent.models import run_model
 from whiteboard.agent.prompt import summarize_items
 from whiteboard.agent.turn_message import image_block, png_size, stream_message, user_message
+
+if TYPE_CHECKING:  # the SDK is imported lazily, see one_shot_options
+    from claude_agent_sdk import ClaudeAgentOptions
 
 logger = logging.getLogger(__name__)
 
@@ -155,7 +159,7 @@ async def ask_sdk(
 
     Args:
         message: The stream-json user message (images and text).
-        model: Model alias, e.g. "haiku"; empty means the CLI default.
+        model: Model alias, e.g. "haiku", capped at the model ceiling; empty means the CLI default.
         system_prompt: The check's instructions (the triage's by default; the TODO
             view's cross-out check passes its own).
 
@@ -163,21 +167,9 @@ async def ask_sdk(
         (the reply text, the call's cost in USD or None).
     """
     # Imported here so importing this package doesn't load the SDK (tests, the CLI).
-    from claude_agent_sdk import (
-        AssistantMessage,
-        ClaudeAgentOptions,
-        ResultMessage,
-        TextBlock,
-        query,
-    )
+    from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock, query
 
-    options = ClaudeAgentOptions(
-        model=model or None,
-        system_prompt=system_prompt,
-        tools=[],
-        max_turns=1,
-        setting_sources=[],
-    )
+    options = one_shot_options(model, system_prompt)
 
     async def prompt() -> AsyncIterator[dict[str, Any]]:
         yield message
@@ -189,3 +181,18 @@ async def ask_sdk(
         elif isinstance(reply, ResultMessage):
             cost = reply.total_cost_usd
     return text, cost
+
+
+def one_shot_options(model: str, system_prompt: str) -> "ClaudeAgentOptions":
+    """Options for a quick check: no tools, one turn, no settings files, model capped."""
+    from claude_agent_sdk import ClaudeAgentOptions  # lazy, like ask_sdk
+
+    return ClaudeAgentOptions(
+        model=run_model(model, "quick check"),
+        system_prompt=system_prompt,
+        tools=[],
+        max_turns=1,
+        setting_sources=[],
+        # Plan lines can be copied from mail: an `@path` in one must not attach a file.
+        verbatim_prompts=True,
+    )

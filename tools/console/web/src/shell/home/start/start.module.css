@@ -1,0 +1,94 @@
+/* The New manager form under the tree's header: one column, after the header's buttons. */
+.panel {
+  order: 1;
+  flex-basis: 100%;
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-2) 0 var(--sp-4) var(--sp-5);
+  text-align: left;
+}
+
+.head {
+  font: 600 var(--font-small) / 1.4 var(--font-text);
+}
+
+.form,
+.fields,
+.status {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.fields {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fields select {
+  min-width: 0;
+  width: 100%;
+}
+
+.input {
+  min-width: 0;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--sp-2) 1ch;
+  color: var(--fg);
+  font-size: var(--font-small);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+textarea.input {
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.hint,
+.warning,
+.status p {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.warning,
+.status p[role="status"] {
+  color: var(--fg);
+}
+
+@media (max-width: 720px) {
+  .fields select,
+  .input {
+    min-height: 48px;
+  }
+}
+
+.switchRow,
+.tick {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  font-size: var(--font-small);
+}
+
+.tick {
+  flex-wrap: nowrap;
+  min-height: var(--control-height);
+}
+
+@media (max-width: 720px) {
+  .tick {
+    min-height: 48px;
+  }
+}

@@ -1,6 +1,6 @@
 /* dom.js: tiny DOM helpers shared by every chamber view file.
    All text goes in through textContent here, so transcript text (written by
-   models and by the user) can never become markup. */
+   models and by the owner) can never become markup. */
 (function (C) {
   "use strict";
 

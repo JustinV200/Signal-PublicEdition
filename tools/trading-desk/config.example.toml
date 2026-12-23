@@ -27,6 +27,7 @@ leveraged_etfs = [
 ]
 
 # Claude model per agent role: a CLI alias (haiku, sonnet, opus: the latest of each) or a full id.
+# "default" lets Claude Code pick. Applies after the desk restarts.
 [models]
 triage = "haiku"
 decider = "opus"
@@ -36,7 +37,7 @@ research = "opus"
 # it counts as usage-out only if the SDK had already reported the limit as hit.
 call_timeout_seconds = 300
 
-# Day-trading margin rule (spikes.md section 1). FINRA retired the PDT count on 2026-06-04;
+# Day-trading margin rule. FINRA retired the PDT count on 2026-06-04;
 # "intraday_margin" never spends past buying power, so no intraday margin deficit (IMD) can
 # happen. "legacy_count" is kept only in case Alpaca reverts.
 [pdt]
@@ -66,14 +67,28 @@ premarket_time = "09:00"
 eod_time = "16:15"
 
 # Once-a-day pre-market web research (agents.research): an Opus call with web search and
-# fetch reads the news and suggests up to 5 ideas on the [stream] watchlists. The ideas go in
-# every book's decider pack for the rest of that trading day, framed as untrusted text.
+# fetch reads the news, suggests up to 5 ideas on the [stream] watchlists and reviews each
+# held agent position. The ideas go in every book's decider pack for the rest of that
+# trading day (each book sees reviews of its own positions), framed as untrusted text.
 [research]
 enabled = true
 # US/Eastern, HH:MM, on trading days; before premarket_time so that run sees the ideas.
 time = "08:30"
 # Wall-clock cap on the research call, in seconds (at least 60). A failure only means no ideas.
 timeout_seconds = 1200
+# Deciders may also ask for research mid-decision (no daily limit): each question is one
+# web job with this wall-clock cap, in seconds (at least 60); one that hits it comes back
+# "unavailable" and the decider decides without it. Off when enabled is false.
+on_demand_timeout_seconds = 300
+
+# Company earnings from Finnhub (free key at finnhub.io): each stock's next report date and
+# timing and its last 4 quarters' EPS vs estimate go in the decider packs; earnings_soon and
+# earnings_reported flags; new agent entries in a stock reporting within 2 trading days are
+# blocked unless the order sets through_earnings. Fetched pre-market on trading days, and
+# the calendar again after the open and after the close. An empty key turns it off.
+[fundamentals]
+enabled = true
+finnhub_key = ""
 
 # Where texts go: "none" (console only), "webhook" (POST to webhook_url) or "rcs"
 # (Signal's rcs_notify; only works where the rcs tool is set up).
@@ -82,6 +97,14 @@ kind = "none"
 webhook_url = ""
 # true also logs the daily summary to the brief (private config only).
 brief = false
+# Texts through the day: each news story triage sends to the deciders, and each decision
+# cycle's orders with the decider's reason. Cycles that passed go in a digest at most every
+# digest_minutes. News and decision texts are capped at max_per_hour; extras ride in the
+# next digest (a decision that placed an order always goes).
+news = true
+decisions = true
+digest_minutes = 120
+max_per_hour = 12
 
 # Data sources on or off. The first four are always-on pollers; the rest are on-demand agent tools.
 [sources]

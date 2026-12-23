@@ -1,6 +1,6 @@
 """write_secret_atomically: replace a secret file so it is never half-written or readable by others.
 
-Used for the DPAPI-encrypted token files of the mail and calendar tools.
+Used for the encrypted token files (secrets/store.py) of the mail and calendar tools.
 """
 
 import os
@@ -18,7 +18,7 @@ def write_secret_atomically(path: Path, blob: bytes) -> None:
 
     Args:
         path: The file to write (its folder is created if missing).
-        blob: The bytes, usually a DPAPI blob.
+        blob: The bytes, usually a blob from `protect`.
 
     Raises:
         OSError: The file couldn't be written.

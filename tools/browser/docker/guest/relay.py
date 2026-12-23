@@ -1,6 +1,6 @@
 """The token-checking TCP relay in front of Edge's CDP port.
 
-Part of the docker backend's guest (refdocs/research/docker-browser.md section 4). The relay
+Part of the docker backend's guest. The relay
 is the container's only TCP listener. Every connection must open with a GET
 request carrying `Authorization: Bearer <token>`; anything else (no token, a
 wrong one, a malformed or oversized head, or nothing within HEAD_TIMEOUT_S)

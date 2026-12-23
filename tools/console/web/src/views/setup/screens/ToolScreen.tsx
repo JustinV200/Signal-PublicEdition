@@ -1,4 +1,4 @@
-// One picked tool: what it is, the failing check when a System Fix opened it
+// One picked tool: what it is, the failing check when a Settings Fix opened it
 // (health's CheckBanner: why the page is open while every step reads done),
 // a note when setup has no record of it and found it already set up (why it
 // reads done above steps that all read to do), a banner while it's set up but

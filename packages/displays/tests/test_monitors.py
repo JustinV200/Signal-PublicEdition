@@ -4,9 +4,9 @@ import pytest
 
 from signal_displays import Monitor, ProjectorNotFoundError, pick_projector
 
-PRIMARY = Monitor("\\\\.\\DISPLAY5", "PRIMARY", 0, 0, 1920, 1080, True, 1.0)
-PROJECTOR = Monitor("\\\\.\\DISPLAY1", "PROJ-1", 1920, 0, 1920, 1080, False, 1.5)
-OTHER = Monitor("\\\\.\\DISPLAY2", "SIDE", -1600, 0, 1600, 900, False, 1.0)
+PRIMARY = Monitor("\\\\.\\DISPLAY5", "PRIMARY", 0, 0, 3840, 2160, True, 1.5)
+PROJECTOR = Monitor("\\\\.\\DISPLAY1", "PROJ-1", 3840, 0, 1920, 1080, False, 1.5)
+OTHER = Monitor("\\\\.\\DISPLAY2", "SIDE", -1920, 0, 1920, 1080, False, 1.0)
 
 
 def test_name_match_beats_order_and_logical_size_uses_scale() -> None:

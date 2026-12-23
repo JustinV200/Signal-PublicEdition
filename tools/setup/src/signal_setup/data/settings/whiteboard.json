@@ -14,57 +14,192 @@
       "file": "tools/whiteboard/whiteboard.toml",
       "type": "str",
       "level": "basic",
-      "description": "Part of the projector's display name",
-      "hint": "`whiteboard displays` lists names; with no match the first non-primary display is used"
+      "description": "Projector name",
+      "hint": "Part of the projector's name as `whiteboard displays` lists it, such as PROJ-1. Change it if the board shows up on the wrong screen."
     },
     {
       "key": "camera.index",
       "file": "tools/whiteboard/whiteboard.toml",
       "type": "int",
       "level": "basic",
-      "description": "The webcam's camera index",
-      "hint": "0 for the first camera; `whiteboard cameras` lists them"
+      "description": "Camera",
+      "hint": "Which webcam watches the board. Change it if the camera picture shows the wrong view.",
+      "min": 0
     },
     {
       "key": "RunTimes",
       "file": "tools/whiteboard/schedule/schedule.psd1",
       "type": "times",
       "level": "basic",
-      "description": "When the morning run (keynotes, to-do list refresh) starts",
-      "hint": "24-hour local times, comma-separated, e.g. 07:00, 18:00",
+      "description": "Morning refresh time",
+      "hint": "When the morning run writes today's key notes and refreshes the to-do list. Use 24-hour times such as 06:00; separate more than one with commas.",
       "rerun": "schedule"
     },
     {
-      "key": "idle.place",
+      "key": "align.auto",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "bool",
+      "level": "advanced",
+      "description": "Re-align by itself",
+      "hint": "Checks now and then that the projection still sits on the board and fixes it if something moved. Turn it off if the hourly marker flash bothers you."
+    },
+    {
+      "key": "align.marker_check_s",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "float",
+      "level": "advanced",
+      "description": "How often the markers flash",
+      "hint": "The markers flash for about a second to check the projector hasn't moved. Flash less often if it bothers you.",
+      "min": 60
+    },
+    {
+      "key": "capture.blank_ms",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "int",
+      "level": "advanced",
+      "description": "Black-out time for photos",
+      "hint": "How long the page goes black while the camera photographs your writing. Raise it if photos still catch the projection.",
+      "min": 0,
+      "max": 5000
+    },
+    {
+      "key": "camera.backend",
       "file": "tools/whiteboard/whiteboard.toml",
       "type": "str",
       "level": "advanced",
-      "description": "Fallback place name for the idle screen's weather",
-      "hint": "used only when the IP location lookup fails, e.g. Chicago, IL"
+      "description": "Camera driver",
+      "hint": "How Windows opens the camera. Try DirectShow if the camera won't open or its picture freezes. Not used on Linux.",
+      "choices": [
+        "msmf",
+        "dshow",
+        "any"
+      ]
     },
     {
-      "key": "idle.lat",
+      "key": "watcher.enabled",
       "file": "tools/whiteboard/whiteboard.toml",
-      "type": "float",
+      "type": "bool",
       "level": "advanced",
-      "description": "Fallback latitude for the weather",
-      "hint": "decimal degrees"
+      "description": "Watch for new writing",
+      "hint": "The camera notices when you write on the board. Turn it off to stop all photos of the board."
     },
     {
-      "key": "idle.lon",
+      "key": "agent.enabled",
       "file": "tools/whiteboard/whiteboard.toml",
-      "type": "float",
+      "type": "bool",
       "level": "advanced",
-      "description": "Fallback longitude for the weather",
-      "hint": "decimal degrees"
+      "description": "Let Claude answer on the board",
+      "hint": "Claude reads new writing and can draw a reply. Turn it off to keep the board to yourself."
     },
     {
       "key": "agent.model",
       "file": "tools/whiteboard/whiteboard.toml",
       "type": "str",
       "level": "advanced",
-      "description": "Model alias for the board agent",
-      "hint": "sonnet, opus or haiku"
+      "description": "Claude model for replies",
+      "hint": "Sonnet recommended: it suits most boards; Opus is better for hard questions but slower and uses more. Applies after the whiteboard restarts.",
+      "is_model": true,
+      "recommended": "sonnet"
+    },
+    {
+      "key": "idle.auto",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "bool",
+      "level": "advanced",
+      "description": "Show the clock board when nothing is drawn",
+      "hint": "Shows the clock, weather and today's tasks once the board has been empty a while. Turn it off to keep an empty board black."
+    },
+    {
+      "key": "agent.triage",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "bool",
+      "level": "advanced",
+      "description": "Check first if writing is for Claude",
+      "hint": "A quick, cheap check skips writing that isn't meant for Claude. Turn it off and every change wakes Claude."
+    },
+    {
+      "key": "agent.triage_model",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "Model for the quick check",
+      "hint": "Haiku recommended: it is enough; pick Sonnet if cross-outs get misread. Also confirms cross-outs on the to-do list. Applies after the whiteboard restarts.",
+      "is_model": true,
+      "recommended": "haiku"
+    },
+    {
+      "key": "agent.verify_after_draw",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "bool",
+      "level": "advanced",
+      "description": "Look again after drawing",
+      "hint": "After Claude draws, it checks the board once and fixes mistakes. Turn it off to save time and usage."
+    },
+    {
+      "key": "idle.empty_s",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "float",
+      "level": "advanced",
+      "description": "Wait before the clock board",
+      "hint": "How long the board stays empty before the clock board shows.",
+      "min": 1
+    },
+    {
+      "key": "idle.ink_quiet_minutes",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "float",
+      "level": "advanced",
+      "description": "Quiet time after you write",
+      "hint": "After you write, the clock board waits this long with no new writing before it comes back. Wiping the board brings it back sooner.",
+      "min": 0
+    },
+    {
+      "key": "idle.locate",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "bool",
+      "level": "advanced",
+      "description": "Find the weather's place online",
+      "hint": "Looks up the PC's rough location from its internet address. Turn it off to use the place below instead."
+    },
+    {
+      "key": "idle.place",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "Weather place if the lookup fails",
+      "hint": "The name shown with the weather when the PC's location can't be found online. Set the latitude and longitude below to match."
+    },
+    {
+      "key": "idle.lat",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "float",
+      "level": "advanced",
+      "description": "Latitude for that place",
+      "hint": "Degrees north, such as 48.86 (south is negative). Only used with the place above.",
+      "min": -90,
+      "max": 90,
+      "unit": "degrees"
+    },
+    {
+      "key": "idle.lon",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "float",
+      "level": "advanced",
+      "description": "Longitude for that place",
+      "hint": "Degrees east; east is positive and west negative, such as 2.35. Only used with the place above.",
+      "min": -180,
+      "max": 180,
+      "unit": "degrees"
+    },
+    {
+      "key": "watcher.dark_floor",
+      "file": "tools/whiteboard/whiteboard.toml",
+      "type": "float",
+      "level": "advanced",
+      "description": "Too dark to read below",
+      "hint": "Below this light level the camera stops taking photos, so a dark room at night stays quiet. Raise it if dim light still wakes Claude.",
+      "min": 0,
+      "max": 255
     }
   ]
 }

@@ -3,7 +3,8 @@ one-liner, away."""
 
 from datetime import timedelta
 
-from support import at, log, make_paths
+import pytest
+from support import NOW, at, log, make_paths
 
 from signal_brief import (
     DeliveryOrigin,
@@ -12,6 +13,7 @@ from signal_brief import (
     away_on,
     compose,
     on_interaction,
+    one_liner_text,
     record_delivery,
     render_model,
 )
@@ -27,7 +29,7 @@ def test_morning_marks_a_full_brief_due_until_an_ack(tmp_path) -> None:
     assert first.offer == "full" and first.due.reason == "morning"
     assert on_interaction(paths, at(20, 8, 5)).offer == "full"  # still due
 
-    brief = compose(paths)
+    brief = compose(paths, now=NOW)
     delivery = record_delivery(
         paths, brief, render_model(brief), DeliveryOrigin("session"), at(20, 8, 6)
     )
@@ -61,7 +63,7 @@ def test_while_away_only_the_gap_one_liner_for_what_is_unseen_and_not_given_sinc
     assert away_offer.offer == "one_liner"  # no morning or due rules while away
 
     # A "brief me" given since the owner's last interaction reached the newest item: no one-liner.
-    brief = compose(paths)
+    brief = compose(paths, now=NOW)
     asked = record_delivery(
         paths, brief, render_model(brief), DeliveryOrigin("session"), at(20, 16, 1)
     )
@@ -75,9 +77,26 @@ def test_while_away_only_the_gap_one_liner_for_what_is_unseen_and_not_given_sinc
     # didn't give that item: it still gets the one-liner after a gap.
     log(paths, "new", "Grade posted", at(21, 4, 3))
     log(paths, "new", "Another grade", at(21, 4, 4))
-    brief = compose(paths)
+    brief = compose(paths, now=NOW)
     relayed = record_delivery(
         paths, brief, render_model(brief), DeliveryOrigin("session"), at(21, 4, 5)
     )
     ack_delivery(paths, relayed.id, relayed.through - 1, at(21, 4, 6))
     assert on_interaction(paths, at(21, 10, 3)).offer == "one_liner"
+
+
+@pytest.mark.parametrize(
+    ("wait_days", "new_items", "expected"),
+    [
+        (0, 2, "1 thing needs you"),
+        (None, 2, "2 new items"),
+        (20, 1, "1 new item"),  # an aged wait is stale, so it isn't counted
+    ],
+)
+def test_one_liner_counts_only_open_waits(tmp_path, wait_days, new_items, expected) -> None:
+    paths = make_paths(tmp_path)
+    if wait_days is not None:
+        log(paths, "waiting", "Approve it", NOW - timedelta(days=wait_days))
+    for number in range(new_items):
+        log(paths, "new", f"Grade {number}", NOW)
+    assert one_liner_text(compose(paths, now=NOW)).endswith(expected)

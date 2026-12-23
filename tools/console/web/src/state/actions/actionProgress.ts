@@ -1,12 +1,27 @@
 // Where a button's request has got to, read off its delivery: `sending` until
 // the POST returns, `working` while the server runs it, then `done` or
 // `failed`. `sent` is only for rows from before buttons ran in the server
-// (replayed history). Pure; the views derive it.
+// (replayed history). A typed message's `queued` reads `sent` too (the `default`
+// branch). Pure; the views derive it.
 import type { ActionName } from "../../api";
 import { toMs } from "../../time";
 import type { LocalMessage } from "../types";
 
 export type ActionProgress = "sending" | "sent" | "working" | "done" | "failed";
+
+// `failed` has no word here: the row's own `failed: <why>` line says it.
+const PROGRESS_WORDS: Record<ActionProgress, string> = {
+  sending: "sending…",
+  sent: "sent",
+  working: "working…",
+  done: "done",
+  failed: "",
+};
+
+/** The words for `progress` under or after a row (`sending…`, `done`); "" for `failed`. */
+export function progressWords(progress: ActionProgress): string {
+  return PROGRESS_WORDS[progress];
+}
 
 // shortcut: a request with no result stops counting as pending after this long,
 // so a lost result cannot wedge the UI; the server gives up on a whiteboard
@@ -29,7 +44,7 @@ export function actionProgress(message: LocalMessage): ActionProgress {
 
 // A row is pending while it is a request this page sent (it has a local origin;
 // a replayed row never pends, so a reload starts clean), is still sending or
-// running, and is younger than PENDING_MAX_MS. The buttons and the scope share this.
+// running, and is younger than PENDING_MAX_MS. The buttons share this.
 function isPendingAction(message: LocalMessage, now: number): boolean {
   if (message.origin?.kind !== "action") return false;
   const progress = actionProgress(message);

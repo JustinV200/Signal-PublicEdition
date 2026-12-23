@@ -3,7 +3,7 @@
 ## Before you start
 
 - [uv](https://docs.astral.sh/uv/) (it brings Python 3.12) and the [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code). Everything else is per tool:
-- Microsoft Edge for the browser, mail sign-in and the console; Node.js (LTS) for the console's web front end; Docker Desktop only for the optional container browser.
+- Microsoft Edge for the browser and the console (on Linux, any Chromium browser works for the console); Node.js (LTS) for the console's web front end; Docker Desktop only for the optional container browser.
 - A Google Cloud project for Gmail and Calendar (setup walks you through it, about 15 minutes).
 
 `setup prereqs` (or the first screen of setup) lists what's missing, with download links.
@@ -14,7 +14,7 @@
 .\setup.cmd          # Windows: the setup window (the wizard in the Signal console)
 .\setup.cmd --no-ui  # Windows: the same setup in the terminal
 .\setup.cmd mail     # just one tool, in the terminal (set up or redo)
-./setup.sh           # Linux (the terminal setup; the window is Windows-only)
+./setup.sh           # Linux (the window too; --no-ui for the terminal)
 ```
 
 On Windows you can also double-click `setup.cmd`. It runs `setup.ps1` past PowerShell's script policy, which blocks scripts on a new PC, so type the `.cmd` (a bare `.\setup` would pick the blocked `.ps1`).
@@ -51,18 +51,18 @@ Tools with settings get a settings step. It creates the tool's config from its `
 
 The examples ship placeholder values that can't work as they are: `example.edu` and `example.com` hosts, `YOUR_...` names, `<...>` slots and `TODO(owner)` lines. Setup asks for each one with a hint of what to enter, won't take another placeholder as an answer, and doesn't count the tool as set up while any is left. `setup status` and `setup verify` list the ones left.
 
-Signal's own rules have one setting too: `setup config agents` sets when an agent hands off to a fresh one (the percent of its context window in AGENTS.md section 4; 30 to 90, default 75). Lower hands off sooner, so agents work with a fresher context but hand off more often.
+Signal's own rules have one setting too: `setup config agents` sets when an agent hands off to a fresh one (the percent of its context window in AGENTS.md; 30 to 90, default 75). Lower hands off sooner, so agents work with a fresher context but hand off more often.
 
 Change settings any time:
 
 ```
 setup config                 # every chosen tool, interactively
 setup config whiteboard      # one tool
-setup config jobhunt --list  # as JSON (incl. `Tailor resume`, Windows only)
+setup config jobhunt --list  # as JSON
 setup config mail-digest --set RunTimes=07:00,18:00
 ```
 
-(Run these as `.\setup.cmd config ...`, or ask Claude to "change the digest time".) A change that affects a scheduled task re-registers it.
+(Run these as `.\setup.cmd config ...`, or ask Claude to "change the digest time".) On Windows, a change that affects a scheduled task re-registers it. On Linux, `RunTimes` doesn't move the timer: set the time with `setup autostart <tool> set --when 07:00,18:00` (or `--when 15min` for a task that repeats).
 
 ## What setup writes
 
@@ -74,16 +74,49 @@ setup config mail-digest --set RunTimes=07:00,18:00
 
 ## Browser approvals
 
-Setup asks whether Claude may use the browser without asking before every click. Either way, the browser's own gates stay on: purchases, sends and deletes always wait for your approval in a dialog on your PC, and Duo prompts are yours alone.
+Setup asks whether Claude may use the browser without asking before every click. Either way, the browser's own gates stay on: unless you turn it off in the browser's settings, purchases, sends and deletes wait for your approval in a dialog on your PC, and two-factor prompts such as Duo are yours alone.
 
 ## Secrets
 
-Never type a password, token, code or client secret into the chat. Steps that need one run in your own terminal; Claude tells you the command. Logins go into the vault (`uv run --project tools/vault vault add ...`), which unlocks with Windows Hello, and the browser fills them without the model seeing them.
+Never type a password, token, code or client secret into the chat. Steps that need one run in your own terminal; Claude tells you the command. Logins go into the vault (`uv run --project tools/vault vault add ...`), which unlocks with Windows Hello (on Linux, a passphrase), and the browser fills them without the model seeing them.
 
 ## Removing a tool
 
-`setup choose` with the tool left out, then `setup wire --yes`, or tell Claude "remove <tool>". The MCP server, permission rules and hooks setup added for it are taken out; its local files stay until you delete them. Setup can't remove entries you made by hand, so delete those yourself: the tool's server under `mcpServers` in `.mcp.json`, and its rules under `permissions.allow`, its name in `enabledMcpjsonServers` and its hooks under `hooks` in `.claude/settings.local.json`. To remove a scheduled task, run the tool's `unregister.ps1` (or `install-schedule.ps1 -Uninstall` for jobhunt).
+Tell Claude "remove <tool>", or run two commands. `choose` takes every tool you want to **keep**, in one comma-separated list without spaces (the ids are the first column of `status`), and `wire --yes` then takes out what setup added for the others. Say you keep the usage tracker, the brief and the console:
+
+```
+./setup.sh status
+./setup.sh choose "usage,brief,console"
+./setup.sh wire --yes
+```
+
+On Windows, the same with `.\setup.cmd`:
+
+```
+.\setup.cmd status
+.\setup.cmd choose "usage,brief,console"
+.\setup.cmd wire --yes
+```
+
+The MCP server, permission rules and hooks setup added for a removed tool are taken out; its local files stay until you delete them. Setup can't remove entries you made by hand, so delete those yourself: the tool's server under `mcpServers` in `.mcp.json`, and its rules under `permissions.allow`, its name in `enabledMcpjsonServers` and its hooks under `hooks` in `.claude/settings.local.json`. The usage tracker's status line stays too: delete `statusLine` from `~/.claude/settings.json` if you set it up and no longer want it.
+
+To remove a tool's scheduled task, run `./setup.sh autostart <tool> remove` (Windows: `.\setup.cmd autostart <tool> remove`). That is refused for the console, sessions and scheduler; for the console on Windows, run `tools/console/unregister.ps1`.
+
+On Linux, stop the sessions, console and scheduler services and delete their files by hand:
+
+```
+./setup.sh autostart sessions off --stop
+./setup.sh autostart console off --stop
+./setup.sh autostart scheduler off --stop
+rm -f ~/.config/systemd/user/signal-sessions.service
+rm -f ~/.config/systemd/user/signal-console@.service
+rm -f ~/.config/systemd/user/signal-scheduler.service
+rm -f ~/.local/share/applications/signal-console-launcher.desktop
+systemctl --user daemon-reload
+```
+
+Run only the lines for the service you're removing.
 
 ## Linux
 
-Only usage tracking, the context meter and copytone are listed for Linux, and none is tested there. Scheduled-task steps are skipped. Use `./setup.sh`.
+Use `./setup.sh`. The checklist marks each tool `Windows` or `Windows + Linux`. On Linux, scheduled tasks and daemons are systemd user units, and a step that exists only for Windows is listed as `not on this OS`.

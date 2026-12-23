@@ -3,8 +3,8 @@ a ranked watchlist, the symbols to stream and flags for triage come out.
 
 It does no I/O. The stream runners and the news poller (feeds.py) call on_bar, on_trade and
 on_news; the daemon sets held symbols, the watchlist and the reconcile watches and, on
-its triage timer, calls on_day_stats; agents add symbols for a while; triage drains the
-flags.
+its triage timer, calls on_day_stats; earnings flags come in through raise_flags;
+agents add symbols for a while; triage drains the flags.
 """
 
 from collections import deque
@@ -142,6 +142,10 @@ class Watcher:
             flag = self._day_moves.check(symbol, day, symbol_key(symbol) in self._held, at)
             if flag is not None:
                 self._push([flag])
+
+    def raise_flags(self, flags: Iterable[Flag]) -> None:
+        """Queue flags the daemon raised from other data (earnings); cooldowns apply."""
+        self._push(list(flags))
 
     def _with_news_price(self, flag: Flag) -> Flag:
         """flag with news_price set from the symbol's bar window (None if it can't say)."""

@@ -1,21 +1,26 @@
 """Duck music (lower other apps' per-session volume) while Claude speaks.
 
-Fades the configured processes' Windows sessions (default Spotify.exe) to
+Fades the configured processes' audio sessions (default Spotify.exe) to
 `level` times their volume and back; the voice output wraps speech in
 `ducker.ducked()`. Everything is keyed by app id (no process id), because
-sessions come and go when an app restarts and Windows brings it back at its
-last, ducked, per-app volume. Apps that couldn't be restored become leftovers
-in `.cache/ducking.json`; the next duck (or the next Ducker, after a crash)
-puts any that are still at their ducked level back. Best effort: nothing here
-raises, failures are logged, and duck/restore share a lock.
+sessions come and go when an app restarts and the system brings it back at its
+last, ducked, per-app volume. Within a run each stream gets back its own volume;
+a stream that is new gets the app's. Apps that couldn't be restored become
+leftovers in `.cache/ducking.json`; the next duck (or the next Ducker, after a
+crash) puts back any still at their ducked level, or part way there if a fade
+was cut short. Best effort: nothing here raises, failures are logged, and
+duck/restore share a lock.
 """
 
 import contextlib
+import dataclasses
 import logging
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
+from audiohub.audio.ducking.app_session import AppSession
+from audiohub.audio.ducking.backend import com_initialized, find_sessions
 from audiohub.audio.ducking.fade import FadePlan, fade_volumes
 from audiohub.audio.ducking.saved_volumes import (
     SavedVolume,
@@ -23,16 +28,18 @@ from audiohub.audio.ducking.saved_volumes import (
     load_saved_volumes,
     save_volumes,
 )
-from audiohub.audio.ducking.sessions import AppSession, com_initialized, find_sessions
+from audiohub.audio.ducking.stream_volumes import (
+    capture_volume,
+    is_left_ducked,
+    keep_user_levels,
+    restore_volumes,
+    set_balance,
+)
 from audiohub.config import CACHE_DIR, DuckingSettings
 
 logger = logging.getLogger(__name__)
 
 DUCKING_STATE_PATH = CACHE_DIR / "ducking.json"
-
-# How close (0.0-1.0 scale) a volume must be to a saved ducked level to count
-# as "still where ducking left it". Windows stores volumes as float32.
-VOLUME_MATCH_TOLERANCE = 0.01
 
 
 class Ducker:
@@ -52,10 +59,10 @@ class Ducker:
         self._settings = settings
         self._state_path = state_path
         self._lock = threading.Lock()
-        # app_id -> volumes for apps this run ducked; restored unconditionally.
+        # app_id -> volumes for apps this run holds ducked, until the next restore.
         self._captured: dict[str, SavedVolume] = {}
         # app_id -> volumes not yet restored (earlier run, or app absent at
-        # restore); restored only while still at the ducked level.
+        # restore); restored only while still where ducking left them.
         self._leftovers = load_saved_volumes(state_path)
         self._has_logged_no_sessions = False
         if self._leftovers:
@@ -73,7 +80,7 @@ class Ducker:
     def duck(self) -> None:
         """Fade target apps to `level` times their volume. Never raises.
 
-        Calling it again while ducked keeps the first captured originals.
+        Calling it again while ducked leaves the apps already held as they are.
         Does nothing (and logs once) when no target process has an audio session.
         """
         if not self._settings.enabled:
@@ -84,6 +91,8 @@ class Ducker:
 
     def restore(self) -> None:
         """Put every ducked app back to its original volume. Never raises.
+
+        A stream the user set to another level meanwhile is left there.
 
         If the sessions can't be listed, the captures are kept so a later
         `restore()` can retry.
@@ -117,56 +126,103 @@ class Ducker:
         if not sessions_by_app:
             self._log_no_sessions_once()
             return
+        for app_id in sessions_by_app:
+            # A leftover still here couldn't be put back just now: hold it, so
+            # this speech's restore resolves it.
+            if app_id in self._leftovers:
+                self._captured[app_id] = self._leftovers.pop(app_id)
+        # An app already held is left alone: ducking it again would hide a level
+        # the user set meanwhile.
+        new = {app: s for app, s in sessions_by_app.items() if app not in self._captured}
+        if new:
+            self._fade_down(new)
+
+    def _fade_down(self, sessions_by_app: dict[str, list[AppSession]]) -> None:
         plan: FadePlan = []
         for app_id, sessions in sessions_by_app.items():
-            levels = [session.volume.GetMasterVolume() for session in sessions]
-            if app_id not in self._captured:
-                original = max(levels)
-                self._captured[app_id] = SavedVolume(original, original * self._settings.level)
-            ducked = self._captured[app_id].ducked
-            plan.extend((s.volume, now, ducked) for s, now in zip(sessions, levels, strict=True))
-        # Save before fading, so a crash mid-fade can still be undone.
-        self._save_state()
+            saved = self._captured[app_id] = capture_volume(sessions, self._settings.level)
+            plan.extend((s.volume, s.volume.GetMasterVolume(), saved.ducked) for s in sessions)
+        # Saved as fading first: if the fade is cut short (the app leaves, the
+        # hub dies), any level part way down still counts as ducking's.
+        self._save_fading(sessions_by_app, is_fading=True)
         fade_volumes(plan, self._settings.fade_ms)
+        self._duck_late_streams(sessions_by_app)
+        self._save_fading(sessions_by_app, is_fading=False)
+
+    def _duck_late_streams(self, listed: dict[str, list[AppSession]]) -> None:
+        # A stream opened during the fade wasn't in the plan. It's too new for
+        # the user to have set it, so it's ducked whatever level it started at.
+        now = self._find_sessions_by_app()
+        for app_id, sessions in listed.items():
+            known = {s.stream_id for s in sessions}
+            for session in now.get(app_id, []):
+                if session.stream_id not in known:
+                    session.volume.SetMasterVolume(self._captured[app_id].ducked, None)
+
+    def _save_fading(self, app_ids: Iterable[str], is_fading: bool) -> None:
+        for app_id in app_ids:
+            self._captured[app_id] = dataclasses.replace(
+                self._captured[app_id], is_fading=is_fading
+            )
+        self._save_state()
 
     def _recover_leftovers(self, sessions_by_app: dict[str, list[AppSession]]) -> None:
-        present_app_ids = [app_id for app_id in self._leftovers if app_id in sessions_by_app]
-        for app_id in present_app_ids:
-            saved = self._leftovers[app_id]
+        present = {app: saved for app, saved in self._leftovers.items() if app in sessions_by_app}
+        if not present:
+            return
+        for app_id, saved in present.items():
             # A session at any other level was changed by the user: leave it.
-            still_ducked = [
-                session
-                for session in sessions_by_app[app_id]
-                if abs(session.volume.GetMasterVolume() - saved.ducked) <= VOLUME_MATCH_TOLERANCE
-            ]
-            if _set_volumes(still_ducked, saved.original):
-                del self._leftovers[app_id]
-        if present_app_ids:
-            self._save_state()
+            ours = [s for s in sessions_by_app[app_id] if is_left_ducked(s, saved)]
+            restore_volumes(ours, saved)
+        for app_id in self._put_back(present):
+            del self._leftovers[app_id]
+        self._save_state()
 
     def _restore_sessions(self) -> None:
-        sessions_by_app = self._find_sessions_by_app()
-        present = {app: sessions_by_app[app] for app in self._captured if app in sessions_by_app}
-        try:
-            plan: FadePlan = [
-                (session.volume, session.volume.GetMasterVolume(), self._captured[app_id].original)
-                for app_id, sessions in present.items()
-                for session in sessions
-            ]
-            fade_volumes(plan, self._settings.fade_ms)
-            restored = set(present)
-        except Exception:
-            logger.warning("fading music back failed; setting volume directly", exc_info=True)
-            restored = {
-                app_id
-                for app_id, sessions in present.items()
-                if _set_volumes(sessions, self._captured[app_id].original)
-            }
-        for app_id, saved in self._captured.items():
-            if app_id not in restored:
-                self._leftovers[app_id] = saved
+        listed = self._find_sessions_by_app()
+        present = {app: listed[app] for app in self._captured if app in listed}
+        # Judged before anything is marked fading: a stream at any other level
+        # now was set by the user, and that level becomes what it goes back to.
+        # Saved, so it holds through a hub that dies or a restore that retries.
+        for app_id, sessions in present.items():
+            self._captured[app_id] = keep_user_levels(sessions, self._captured[app_id])
+        self._save_fading(present, is_fading=True)
+        self._fade_back(present)
+        done = self._put_back(self._captured)
+        self._leftovers.update({a: s for a, s in self._captured.items() if a not in done})
         self._captured = {}
         self._save_state()
+
+    def _fade_back(self, sessions_by_app: dict[str, list[AppSession]]) -> None:
+        try:
+            plan: FadePlan = []
+            for app_id, sessions in sessions_by_app.items():
+                for session in sessions:
+                    target = self._captured[app_id].volume_for(session.stream_id)
+                    set_balance(session.volume, target.balance)
+                    now = session.volume.GetMasterVolume()
+                    plan.append((session.volume, now, target.level))
+            fade_volumes(plan, self._settings.fade_ms)
+        except Exception:
+            logger.warning("fading music back failed; setting volume directly", exc_info=True)
+
+    def _put_back(self, entries: dict[str, SavedVolume]) -> list[str]:
+        """List again and set every stream still ducking's, after a first round of sets.
+
+        Streams may have opened (at a part-faded level) or closed meanwhile.
+
+        Returns:
+            The apps that are done: still there, and every set worked. Only
+            their entries may be dropped.
+        """
+        listed = self._find_sessions_by_app()
+        done = []
+        for app_id, saved in entries.items():
+            sessions = listed.get(app_id, [])
+            left = [s for s in sessions if is_left_ducked(s, saved)]
+            if restore_volumes(left, saved) and sessions:
+                done.append(app_id)
+        return done
 
     def _save_state(self) -> None:
         entries = {**self._leftovers, **self._captured}
@@ -181,19 +237,6 @@ class Ducker:
         targets = ", ".join(self._settings.processes)
         logger.info("no audio session found for %s; music ducking skipped", targets)
         self._has_logged_no_sessions = True
-
-
-def _set_volumes(sessions: list[AppSession], level: float) -> bool:
-    """Set each session to `level`, carrying on past failures. True if all succeeded."""
-    is_complete = True
-    for session in sessions:
-        try:
-            session.volume.SetMasterVolume(level, None)
-        except Exception:
-            # Keep going so one broken session doesn't leave the others quiet.
-            logger.error("could not set volume of %s", session.process_name, exc_info=True)
-            is_complete = False
-    return is_complete
 
 
 def _run_with_com(

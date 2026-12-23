@@ -1,0 +1,25 @@
+# KeyForge config.
+#
+# Copy this file to .state/keyforge.toml (gitignored) and edit what you need. Every key
+# is optional; a missing key (or no file) keeps its default. The commented values below
+# are the defaults on each platform. Relative paths resolve against tools/keyforge.
+
+# Folder holding the trained model: best_model.pt and cont_stats.json. The model isn't
+# included: you need your own trained model (see README.md). There's no download.
+# Windows default:
+# (%LOCALAPPDATA% is usually C:\Users\<you>\AppData\Local; write the folder in full here.)
+# model_dir = '%LOCALAPPDATA%\keyforge\Model'
+# Linux default (~ is your home folder; write it in full here):
+# model_dir = '~/.local/share/keyforge/Model'
+
+# Folder of per-user adapters, one subfolder per user holding adapter.pt. The window's
+# User list shows them. Created when the window opens if it doesn't exist.
+# Windows default:
+# users_dir = '%LOCALAPPDATA%\keyforge\users'
+# Linux default (~ is your home folder; write it in full here):
+# users_dir = '~/.local/share/keyforge/users'
+
+# Linux only. KeyForge stops typing when something is open over the windows, because it
+# may have the keyboard. These layer namespaces are let through: they never take it. Add
+# your own bar's name here (the refusal shows it); never a launcher, menu or lock screen.
+# passive_layers = ['waybar', 'notifications', 'swaync-notification-window']

@@ -1,6 +1,6 @@
 """Run several coroutines together and stop them all as one unit (a loop building block).
 
-The conversation runs its loops (hearing, brain turns, speech) side by side
+The conversation runs its loops (hearing, main's turns, speech) side by side
 and starts its models in parallel. If one fails, the rest are cancelled and
 that failure is raised as itself, not wrapped in an ExceptionGroup. That way
 the CLI's handling of AudioStreamError and friends still applies.

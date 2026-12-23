@@ -6,13 +6,18 @@
 export type SampleKind = "email" | "writing" | "message" | "code";
 
 export type SetupRequest =
-  | { command: "intro" | "list" | "plan" | "status" | "tour" | "wire" }
+  | { command: "intro" | "plan" | "status" | "tour" | "wire" }
+  // `fresh` skips the console's 60 s held list and reads it again.
+  | { command: "list"; fresh?: boolean }
   | { command: "prereqs" | "choose" | "auto"; tools: string[] }
   | { command: "apply"; tool: string; step: string; answer?: "yes" | "no"; value?: string }
   | { command: "mark"; tool: string; step: string; status: "done" | "skipped" }
   // A step's guide (its registry `doc`) as Markdown; exit 1 with a sentence when there is none.
   | { command: "doc"; tool: string; step: string }
   | { command: "config"; tool: string; set?: Record<string, string> }
+  // The tools' scheduled tasks, or one tool's task turned on or off.
+  | { command: "autostart" }
+  | { command: "autostart"; tool: string; state: "on" | "off" }
   | { command: "samples"; action: "count" | "mail"; kind?: SampleKind }
   | { command: "samples"; action: "files"; paths: string[]; kind: SampleKind }
   | { command: "samples"; action: "paste"; text: string; kind: SampleKind }
@@ -25,7 +30,13 @@ export interface SetupResult {
 }
 
 export type StepKind =
-  "run" | "copy" | "manual" | "confirm" | "email" | "env" | "samples" | "settings";
+  "run" | "copy" | "manual" | "confirm" | "choice" | "email" | "env" | "samples" | "settings";
+
+/** One option of a choice step: the value setup stores and the words shown. */
+export interface ChoiceOption {
+  value: string;
+  label: string;
+}
 
 /** A step's saved status; "" when it never ran. */
 export type StepStatus = "done" | "skipped" | "failed" | "";
@@ -46,6 +57,12 @@ export interface SetupStep {
   group: string;
   /** The command a run step runs, for display. */
   command: string;
+  /** A choice step's options ([] for other kinds). */
+  options: ChoiceOption[];
+  /** A choice step's preselected value ("" for other kinds). */
+  defaultOption: string;
+  /** A choice step's saved pick ("" when none). */
+  answer: string;
   status: StepStatus;
 }
 
@@ -95,15 +112,29 @@ export interface SettingRow {
   /** Inclusive bounds of a number setting (null: unbounded); the CLI enforces them. */
   min: number | null;
   max: number | null;
+  /** A fixed list the value comes from (setup refuses others); null for none. */
+  choices: string[] | null;
+  /** "<tool>/<source>": a live list read from that tool's page; null for none. */
+  choicesFrom: string | null;
+  /** The label of the "" option in a live list ("" for the default). */
+  emptyLabel: string;
+  /** Shown after a number, e.g. "%"; "" for none. */
+  unit: string;
   isPlaceholder: boolean;
+  /** The model this setting recommends (a value of `choices`); null for none. */
+  recommended: string | null;
+  /** A per-tool model setting: its list is the model aliases, and the ceiling hides the ones above it. */
+  isModel: boolean;
 }
 
 export type HealthState = "active" | "down" | "not_set_up";
 
-/** A tool's live health from `setup status --json` (System's tools list). */
+/** A tool's live health from `setup status --json` (Settings' tools list). */
 export interface ToolHealth {
   id: string;
   name: string;
+  /** Core, Everyday, Hardware or Extras; "" from a CLI that predates it. */
+  group: string;
   platform: string;
   supportedHere: boolean;
   setupStatus: string;
@@ -119,6 +150,25 @@ export interface ToolHealth {
   command: string;
   /** Finished, and its servers and hooks are in Claude Code's config. */
   wired: boolean;
+  /** Its Active switch is on (`setup active`); false reads Off, whatever else is true of it. */
+  active: boolean;
+}
+
+/** on (enabled), off (disabled, still registered) or missing (not registered, but registrable). */
+export type AutostartState = "on" | "off" | "missing";
+
+/** One tool's scheduled task from `setup autostart`. */
+export interface AutostartTask {
+  tool: string;
+  /** The tool's name, for the row. */
+  name: string;
+  /** The task's name in Task Scheduler. */
+  task: string;
+  /** What starts it: logon, daily or interval. */
+  trigger: string;
+  state: AutostartState;
+  /** Running right now (a disabled task's process may still run). */
+  running: boolean;
 }
 
 export interface TourSection {

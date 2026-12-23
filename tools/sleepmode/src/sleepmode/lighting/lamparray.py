@@ -1,7 +1,7 @@
 """LampArrayBackend: Windows Dynamic Lighting (HID LampArray). A stub that finds no devices.
 
-No device it has been tried with speaks LampArray, so this only
-holds the backend's place in the order: after OpenRGB, before vendor commands.
+No device it was tried with speaks LampArray, so this only holds the backend's place in
+the order: after OpenRGB, before vendor commands.
 """
 
 import logging

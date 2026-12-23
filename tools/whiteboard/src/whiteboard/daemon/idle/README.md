@@ -16,7 +16,7 @@ The idle view inside the running daemon: keeps its data fresh, applies the defau
   - **After a hold:** the board as it is, leftover ink and all, becomes the reference. Wiping that ink later adds none, so it never blanks the view.
   - **Otherwise** the reference stays, so a slow writer's small additions add up, until it's `REFERENCE_MAX_AGE_S` (5 min, a judgment call) old; then it moves to the capture before this report, its age counting from then, so light drift never builds up to ink.
   - The first clean capture, and the first after a calibration or fit change, becomes the reference.
-  - The numbers: replaying `added_ink_ratio` over the kept snapshots from 2026-10-20/21 (after the glare fix), noise on an untouched board added 0.0000-0.0004 against the photo before it, and the smallest real marks 0.0029 (one stroke) and 0.0032 (that stroke plus a small X, against the photo before both). Reports from before the glare fix (0.0005-0.0010 for real writing on 2026-10-19) came from the old detector and weren't used.
+  - The numbers: replaying `added_ink_ratio` over kept snapshots, noise on an untouched board added 0.0000-0.0004 against the photo before it, and the smallest real marks 0.0029 (one stroke) and 0.0032 (that stroke plus a small X, against the photo before both).
 - `IdleFiles(life_dir, todo_state_path, tasks_path, usage_path, agenda_path, cache_dir, keynotes_path=None)`.
 - `IdleHooks(now, monotonic, lookups)`, `Lookups(place, forecast, feed)`: the clocks and network calls, swapped for fakes in tests.
 - `add_idle_routes(app, controller)`: `POST /api/idle/show|hide|sync`, behind the daemon's token guard.
@@ -30,8 +30,8 @@ The idle view inside the running daemon: keeps its data fresh, applies the defau
 | Keynotes | `.state/keynotes.json` (read-only, today's only; `whiteboard.keynotes`) | same |
 | Upcoming (calendar side) | `tools/calendar/.state/agenda.json` (read-only) | same |
 | Agents, usage line | `tools/console/.state/tasks.json`, `tools/usage/.state/usage.json` | same |
-| Weather | `signal_weather` (Open-Meteo, keyless, °F) for the PC's place | `network.py`: every `[idle] weather_min` (30), cache in `.state/idle/weather.json`, stale fallback up to 6 h |
-| Place | IP lookup (`signal_weather.locate`, ipapi.co) at start and every `[idle] locate_hours` (6); else the last place found, else `[idle] place/lat/lon` (Springfield, IL) | `.state/idle/location.json` |
+| Weather | `signal_weather` (Open-Meteo, keyless, `[idle] units`) for the PC's place | `network.py`: every `[idle] weather_min` (30), cache in `.state/idle/weather.json`, stale fallback up to 6 h |
+| Place | IP lookup (`signal_weather.locate`, ipapi.co) at start and every `[idle] locate_hours` (6); else the last place found, else `[idle] place/lat/lon` if set (else the card asks for a place) | `.state/idle/location.json` |
 | News | `[idle] news_feed` (default AllSides, RSS 2.0 or Atom), its top 6 fresh titles, labelled `[idle] news_source`, scrolling at `[idle] ticker_px_s` | every `[idle] news_min` (30), in memory, last headlines kept up to 6 h |
 
 Network fetches run as background tasks with 4 s timeouts, so they never hold up the loop or the page. A failing source keeps its last data and logs once at INFO when it fails and once when it's back (`outages.py`); nothing raises out of the loop.

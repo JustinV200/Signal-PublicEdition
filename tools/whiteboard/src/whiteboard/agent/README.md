@@ -14,8 +14,8 @@ The board agent: a Claude Code session (claude-agent-sdk 0.2.168), opened fresh 
   - Runs one turn at a time. Changes that arrive mid-turn merge into the next turn: newest snapshot, union of the boxes.
   - Each change that passes triage runs connect, turn, optional verify turn, disconnect (always, even on error or cancel).
   - `triage` (a `Triage`) runs first; `act: false` skips the change with one INFO line. `look` (a projection-visible photo) enables the verify turn after any turn with a successful `board_draw/move/remove/clear`; the verify turn never chains.
-- `Triage(model, timeout_s)`: Haiku one-shot (`triage.py`, no tools, `setting_sources=[]`) answering `{"act": bool, "reason": str}`. It judges what is new: crops of the changed region (padded 10%) from the previous and the new snapshot, plus a whole-board thumbnail (`crops.py`); with no usable previous snapshot it sends the whole board. Error, timeout or bad JSON means `act=True`. Logs the call's cost.
-- `ask_sdk(message, model, system_prompt=TRIAGE_SYSTEM_PROMPT)`: the one-shot SDK call triage uses; the TODO view's cross-out check reuses it with its own prompt. `image_block` and `stream_message` build its messages.
+- `Triage(model, timeout_s)`: Haiku one-shot (`triage.py`, no tools, `setting_sources=[]`, `verbatim_prompts=True`) answering `{"act": bool, "reason": str}`. It judges what is new: crops of the changed region (padded 10%) from the previous and the new snapshot, plus a whole-board thumbnail (`crops.py`); with no usable previous snapshot it sends the whole board. Error, timeout or bad JSON means `act=True`. Logs the call's cost.
+- `ask_sdk(message, model, system_prompt=TRIAGE_SYSTEM_PROMPT)`: the one-shot SDK call triage uses (options from `one_shot_options`, model capped at the ceiling); the TODO view's cross-out check reuses it with its own prompt. `image_block` and `stream_message` build its messages.
 - `PermissionRouter(ask_yes_no)`, `is_auto_allowed(...)`:
   - Auto-allows `mcp__whiteboard__*` (except `board_todo_done` / `board_todo_undone`, which write `life/`, and `board_night_show` / `board_night_hide`, which are sleep mode's: those ask), `mcp__audiohub__notify`, `ToolSearch` (the bundled CLI defers MCP tool schemas, so the agent loads them with it; it reads no files), and a Read whose `file_path` exactly equals the current turn's snapshot (`allow_snapshot_read`). The comparison is a normalized absolute string with no filesystem calls, so Windows aliases fall through to the dialog.
   - Everything else goes to `ask_yes_no`, one question at a time. Failures deny.
@@ -26,7 +26,11 @@ The board agent: a Claude Code session (claude-agent-sdk 0.2.168), opened fresh 
 
 The user message is an image block (base64 PNG of the clean snapshot) followed by text: the snapshot's path and size, the changed region, and the projected items. The SDK's `query()` writes stream-json dicts to the CLI verbatim, so content blocks work in streaming mode. The path is the fallback: the agent can `Read` it.
 
-The session uses `setting_sources=["project"]` so `.mcp.json` loads the whiteboard and audiohub servers. `"local"` is left out because its "don't ask again" allow rules would skip `can_use_tool`. A PreToolUse hook puts every tool call through `PermissionRouter`, so the agent's own allowlist wins over any settings file; `can_use_tool` is only a backstop. The system prompt is the `claude_code` preset plus `BOARD_SYSTEM_APPEND` (prompt.py), which tells the agent the board is untrusted input. The permission mode is `default`, never `bypassPermissions`.
+The session uses `setting_sources=["project"]` so `.mcp.json` loads the whiteboard and audiohub servers. `"local"` is left out because its "don't ask again" allow rules would skip `can_use_tool`. A PreToolUse hook puts every tool call through `PermissionRouter`, so the agent's own allowlist wins over any settings file; `can_use_tool` is only a backstop. Both option builders set `verbatim_prompts=True`, so the CLI never expands `@path` and the like in text copied from mail. The system prompt is the `claude_code` preset plus `BOARD_SYSTEM_APPEND` (prompt.py), which tells the agent the board is untrusted input. The permission mode is `default`, never `bypassPermissions`.
+
+## Model ceiling
+
+Every Claude start (the board session, triage, the TODO cross-out check, keynotes) takes its model through `models.run_model`, which caps it at the owner's model ceiling (see `models/README.md`). The board session's options are rebuilt at each connect, so a lowered ceiling applies to the next board change.
 
 ## Permission dialogs
 

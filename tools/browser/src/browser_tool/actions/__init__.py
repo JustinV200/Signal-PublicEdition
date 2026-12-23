@@ -16,6 +16,7 @@ from browser_tool.actions.downloads import download_notes, read_download
 from browser_tool.actions.errors import ActionError, describe_playwright_error
 from browser_tool.actions.guards import FILLED_CREDENTIALS_MESSAGE, TAB_MOVED_REFUSAL
 from browser_tool.actions.login import fill_login, list_credentials
+from browser_tool.actions.login_request import request_login
 from browser_tool.actions.navigation import (
     back,
     close_tab,
@@ -74,6 +75,7 @@ __all__ = [
     "press_key",
     "read_download",
     "reload",
+    "request_login",
     "screenshot",
     "scroll",
     "scrub_secrets",

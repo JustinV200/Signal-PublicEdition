@@ -5,14 +5,23 @@ row (accepted, refused, or the answer lost), the thesis and usage-out action are
 with it, so the usage-out executor always knows what to do with whatever did land. Every
 leg tried, sent or not, goes in the decision log under the decider call that proposed it
 (spec 7.14). Limit trips are collected for the caller to text; nothing is texted here.
+
+Before the broker sees it, an agent trade in a core symbol, or a new entry in a stock that
+reports earnings soon without the decider's through_earnings acknowledgement, is cut back
+to close-only (it may still close a position) or refused (earnings_gate.py).
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from typing import Any
 
 from trading_desk.agents.decider import ProposedTrade
+from trading_desk.agents.execution.earnings_gate import (
+    blocked_outcome,
+    explain_blocked,
+    gate_earnings,
+)
 from trading_desk.agents.execution.journal import store_thesis
 from trading_desk.agents.runtime import AgentError, DecisionLog
 from trading_desk.broker import (
@@ -59,6 +68,7 @@ def place_approved(
     ledger_for: Callable[[], BookLedger],
     log: DecisionLog,
     packet_id: str,
+    earnings_soon: Collection[str] = frozenset(),
 ) -> PlacementReport:
     """Place each approved trade, store theses, and log the orders per decider call.
 
@@ -69,6 +79,8 @@ def place_approved(
             pending cost of the trades just sent counts against the next one's pot cap.
         log: The decision log.
         packet_id: The decision packet's id.
+        earnings_soon: Upper-case stocks reporting earnings within the earnings window;
+            new entries in them need the trade's through_earnings (earnings_gate.py).
 
     Returns:
         The report. Broker errors, and any unexpected error on one trade, are caught per
@@ -82,7 +94,7 @@ def place_approved(
     trips: dict[str, LimitTrip] = {}
     try:
         for trade in trades:
-            outcomes, error = _place_one(broker, trade, ledger_for)
+            outcomes, error = _place_one(broker, trade, ledger_for, earnings_soon)
             if error:
                 errors.append(error)
             results.append((trade, outcomes))
@@ -97,17 +109,25 @@ def place_approved(
 
 
 def _place_one(
-    broker: BookBroker, trade: ProposedTrade, ledger_for: Callable[[], BookLedger]
+    broker: BookBroker,
+    trade: ProposedTrade,
+    ledger_for: Callable[[], BookLedger],
+    earnings_soon: Collection[str],
 ) -> tuple[tuple[LegOutcome, ...], str | None]:
-    """place() one trade: (its outcomes, None), or on a failure (one outcome carrying the
-    error, the report's error line)."""
+    """place() one trade after the core and earnings gates: (its outcomes, None), or on a
+    failure (one outcome carrying the error, the report's error line)."""
     label = f"{trade.proposal.proposal_id} ({trade.proposal.symbol})"
     proposal = _outside_core(broker, trade.proposal)
     if proposal is None:
         reason = Reason(CORE_SYMBOL, f"{trade.proposal.symbol} is a core holding, managed by code")
         return (LegOutcome(OPEN, Decision(REJECT, reasons=(reason,))),), None
+    gated = gate_earnings(trade, proposal, earnings_soon)
+    if gated is None:
+        return (blocked_outcome(proposal.symbol),), None
     try:
-        return place(broker, proposal, ledger_for()), None
+        outcomes = place(broker, gated, ledger_for())
+        is_blocked = gated is not proposal
+        return (explain_blocked(gated.symbol, outcomes) if is_blocked else outcomes), None
     except BrokerError as error:
         # The account couldn't be read: nothing was sent for this trade.
         why = str(error)
@@ -144,7 +164,7 @@ def _journal(broker: BookBroker, trade: ProposedTrade) -> None:
     Alpaca to see whether it holds anything). No trades row means no opening leg was
     recorded (guards rejected it, or it was only a close): nothing to store."""
     cid = client_order_id(broker.book.name, trade.proposal.proposal_id, OPEN)
-    store_thesis(broker.db, cid, trade.thesis, trade.source)
+    store_thesis(broker.db, cid, trade)
 
 
 def _log_entry(trade: ProposedTrade, outcome: LegOutcome) -> dict[str, Any]:

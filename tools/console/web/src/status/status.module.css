@@ -1,109 +1,5 @@
-/* Status line: a title row (the quiet app name, then the connection words in
-   --fg, both inert; Help on the right) over a row of bordered tabs, outlined
-   in --border like the buttons. The active tab is filled, accent-bordered and
-   bold. The small font sits on the rows, not the frame, so the frame keeps
-   the body's 132ch width. */
-.bar {
-  border-bottom: 1px solid var(--rule);
-  background: var(--bg-2);
-}
-
-.titleRow {
-  display: flex;
-  align-items: center;
-  gap: 2ch;
-  height: var(--status-height);
-  font-size: var(--font-small);
-  white-space: nowrap;
-}
-
-/* min-width: 0 lets the health pointer (its one shrinkable part) give way at
-   narrow widths, so Help itself never leaves the screen. */
-.help {
-  display: flex;
-  align-items: center;
-  gap: 2ch;
-  min-width: 0;
-  margin-left: auto;
-}
-
-/* The health pointer's slot: gone while it shows nothing, else it shortens to an
-   ellipsis when the row is full (it opens System, where the full row is). */
-.pointer {
-  display: flex;
-  min-width: 0;
-}
-
-.pointer:empty {
-  display: none;
-}
-
-/* Block, not ui's inline-flex: a flex box's loose text can't take an ellipsis. */
-.pointer button {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.freshness {
-  display: flex;
-  align-items: center;
-  gap: 1ch;
-  color: var(--fg-2);
-}
-
-.appName {
-  font-weight: 600;
-  color: var(--fg-2);
-}
-
-/* min-width: 0 lets it shrink to the ellipsis at narrow widths (the full words are its
-   tooltip and the live region), so Refresh and Help never push the row off the screen. */
-.connection {
-  min-width: 0;
-  color: var(--fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* The owner's away state (only shown when not Here), right-aligned before the Help
-   group: the words say it, 600 sets it apart. It never shrinks, so `Away` / `Asleep`
-   always shows and the connection words take the ellipsis; below 720px its end
-   (`.awayUntil`) drops out (the tooltip and System's YOU keep it). */
-.away {
-  flex-shrink: 0;
-  margin-left: auto;
-  font-weight: 600;
-  color: var(--fg);
-}
-
-/* The away words take the free space's auto margin, so they sit right beside Help's group. */
-.away + .help {
-  margin-left: 0;
-}
-
-/* Read by screen readers only: the connection's live region (no clock in it). */
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* Wraps rather than scrolls, so no tab hides behind a scrollbar and nothing
-   clips the active tab's glow or focus ring. */
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.8ch;
-  padding-bottom: 8px;
-  font-size: var(--font-small);
-  white-space: nowrap;
-}
-
+/* The shell's tabs (bordered, outlined in --border like the buttons; the active tab is filled,
+   accent-bordered and bold) and the phase dot. */
 .tab {
   display: inline-flex;
   align-items: center;
@@ -123,10 +19,17 @@
   border-color: var(--fg-2);
 }
 
+/* The active tab is also raised on the theme's hard shadow, if it has one. */
 .tabActive {
   background: var(--bg-3);
   border-color: var(--accent);
-  box-shadow: var(--glow-md);
+  box-shadow: var(--shadow-control-hard), var(--glow-md);
+}
+
+/* Pressed: a tab moves by the control shadow's offset and drops its shadow. */
+.tab:active {
+  box-shadow: none;
+  transform: translate(var(--shadow-control), var(--shadow-control));
 }
 
 .tabActive .tabName {
@@ -138,7 +41,7 @@
 }
 
 /* `◂ tour` on the tour's stop: the word says it, the accent only repeats it.
-   Shown at every width (the status words hide below 720px; this doesn't). */
+   Shown at every width (most status words hide below 720px). */
 .tourMark {
   color: var(--accent);
 }
@@ -147,14 +50,6 @@
 .pointLeft {
   display: inline-block;
   transform: scaleX(-1);
-}
-
-.sep {
-  color: var(--fg-3);
-}
-
-.warn {
-  color: var(--warn);
 }
 
 /* Phase dot: ui's disc in --ok while running, its ring in --fg-3 when stopped. */
@@ -192,16 +87,11 @@
 }
 
 @media (max-width: 720px) {
-  .appName,
-  .tabStatus {
+  .tabStatus:not(.tabStatusKeep) {
     display: none;
   }
-  .awayUntil {
-    display: none;
-  }
-  /* Tighter, so the away words' gap costs no room at phone widths: Help stays on screen. */
-  .titleRow,
-  .help {
-    gap: 1ch;
+  /* Home's `N needs you` stays at phone width, so something waiting is never out of sight. */
+  .tabStatusKeep {
+    font-weight: 600;
   }
 }

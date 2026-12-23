@@ -1,7 +1,7 @@
 """The `MusicController` protocol every music backend implements, plus the search kinds.
 
 Callers (CLI, MCP tools, the voice loop) depend on this protocol only, so the
-backend can be Spotify, the Windows media session, or a fallback pair of both.
+backend can be Spotify, the system's media controls, or a fallback pair of both.
 """
 
 from typing import Literal, Protocol

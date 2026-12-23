@@ -1,12 +1,14 @@
 """`vault add`: owner-only (TTY), warns on excluded categories, stores ciphertext only."""
 
 import contextlib
+import dataclasses
 import io
 import subprocess
 import sys
 
 import pytest
 
+from vault.cli.lock import dialog_lock
 from vault.cli.main import EXIT_USER_ERROR, main
 from vault.store import load_vault
 
@@ -23,7 +25,11 @@ def test_add_refuses_piped_stdin_before_asking_anything(cli, capsys):
 
 
 def test_add_refuses_piped_stdin_in_a_real_process(tmp_path):
-    env = {"LOCALAPPDATA": str(tmp_path), "SYSTEMROOT": "C:\\Windows"}
+    env = {
+        "LOCALAPPDATA": str(tmp_path),
+        "XDG_DATA_HOME": str(tmp_path),
+        "SYSTEMROOT": "C:\\Windows",
+    }
     command = [sys.executable, "-c", "from vault.cli import main; raise SystemExit(main())"]
 
     completed = subprocess.run(
@@ -118,3 +124,39 @@ def test_unknown_option_error_does_not_echo_values(cli, capsys):
         main(ADD_ARGS + ["--bogus", "S3cret!"], cli.context())
     captured = capsys.readouterr()
     assert "S3cret!" not in captured.out + captured.err
+
+
+def test_a_login_saved_while_add_is_prompting_survives(cli):
+    cli.secrets = ["u", "u", "Pa55!", "Pa55!"]
+    context = cli.context()
+    ask = context.read_secret
+
+    def read_secret(prompt: str) -> str:
+        if prompt == "Password: ":
+            # A second terminal adds a login while this one is still typing.
+            other = ["add", "other", "--name", "Other", "--origin", "https://o.example.test"]
+            cli.secrets[:0] = ["o", "o", "Other-1!", "Other-1!"]
+            assert main(other, cli.context()) == 0
+        return ask(prompt)
+
+    assert main(ADD_ARGS, dataclasses.replace(context, read_secret=read_secret)) == 0
+
+    assert cli.open_login("other") == ("o", "Other-1!")
+    assert cli.open_login("forum") == ("u", "Pa55!")
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [ADD_ARGS, ["remove", "example"], ["policy", "example", "--confirm", "always"], ["init"]],
+    ids=["add", "remove", "policy", "init"],
+)
+def test_a_held_lock_stops_a_writing_command(cli, capsys, argv):
+    cli.secrets = ["u", "u", "Pa55!", "Pa55!"]
+    cli.answers = ["example"]
+    before = cli.store_path.read_bytes()
+
+    with dialog_lock(cli.lock_path):
+        assert main(argv, cli.context()) == EXIT_USER_ERROR
+
+    assert "another vault window or command is open" in capsys.readouterr().err
+    assert cli.store_path.read_bytes() == before

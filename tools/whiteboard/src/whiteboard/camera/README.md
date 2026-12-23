@@ -10,10 +10,10 @@ The webcam side of the whiteboard. It captures frames, calibrates camera pixels 
   - A daemon thread keeps the newest frame. `latest()` never blocks and returns `None` when there's no frame from the last 2 s. The watcher samples it, and so does the daemon's live stream (`/api/camera/stream`), so watching live never opens the device a second time. `read_fresh(timeout_s=3)` waits for a frame exposed after the call, and `close()` wakes it.
   - If reads keep failing (unplugged), the thread reopens the device, retrying 1, 2, 4 ... 30 s apart.
   - `info` reports the open backend, width, height and fps.
-  - Backend choice: the configured backend first, then MSMF, then DirectShow. It keeps the first one that delivers the requested size; if none does, it uses the first that opened, with a warning. It asks for MJPG so 1080p streams at full rate.
+  - Backend choice: the configured backend first, then MSMF, then DirectShow. It keeps the first one that delivers the requested size; if none does, it uses the first that opened, with a warning. It asks for MJPG so 1080p streams at full rate. On Linux it is always V4L2, whatever the config says.
   - Raises `CameraError`.
-  - On the USB Webcam, MSMF opens in about 1.3 s and streams 1920x1080 at 30 fps. DirectShow opens it but delivers about 2 fps of black frames.
-- `list_cameras(width=1920, height=1080) -> list[CameraInfo]` probes indexes 0-4 on MSMF and DirectShow. It opens each device, so don't run it while the daemon holds the camera.
+  - On one USB webcam, MSMF opens in about 1.3 s and streams 1920x1080 at 30 fps. DirectShow opens it but delivers about 2 fps of black frames.
+- `list_cameras(width=1920, height=1080) -> list[CameraInfo]` probes indexes 0-4 on MSMF and DirectShow (Linux: 0-9 on V4L2, since a webcam often takes two). It opens each device, so don't run it while the daemon holds the camera.
 
 ### Clean capture
 - `CaptureRig(camera, set_mode, snapshot_dir, blank_ms, keep_snapshots, calibration=None, page_changed_s=..., motion_masks=...)`

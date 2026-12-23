@@ -43,9 +43,9 @@ def _config(tmp_path, allow_all: bool) -> str:
 @pytest.mark.parametrize(
     ("allow_all", "is_locked", "status"),
     [
-        # The profile's lock file is there and the launch keeps failing: busy.
+        # The profile is locked and the launch keeps failing: busy.
         (False, True, "busy"),
-        # The same failure with no lock file is some other launch problem.
+        # The same failure with no lock is some other launch problem.
         (False, False, "error"),
         # A config that allows every host could be the desktop one: refused unlaunched.
         (True, True, "error"),
@@ -58,9 +58,8 @@ def test_the_out_file_is_written_on_a_failed_launch(
     monkeypatch.setattr(cli, "LocalBackend", FailingBackend)
     monkeypatch.setattr(launch, "PROFILE_LOCK_WAIT_S", 0.05)
     monkeypatch.setattr(launch, "PROFILE_LOCK_POLL_S", 0.01)
-    (tmp_path / "profile").mkdir()
-    if is_locked:
-        (tmp_path / "profile" / launch.PROFILE_LOCKFILE).write_text("")
+    # Telling a lock apart is test_profile_lock's job, and differs per platform.
+    monkeypatch.setattr(launch, "is_profile_locked", lambda profile_dir: is_locked)
     config, plan, out = tmp_path / "c.toml", tmp_path / "plan.json", tmp_path / "out.json"
     config.write_text(_config(tmp_path, allow_all), encoding="utf-8")
     plan.write_text(json.dumps(PLAN), encoding="utf-8")

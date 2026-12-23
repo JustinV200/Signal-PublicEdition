@@ -1,8 +1,10 @@
 // The mock setup CLI's tool settings (`setup config <tool>`): a live copy of
 // each tool's settings rows, listed the way cli/config.py prints them and
 // changed the way settings/store.py's set_value checks typed text (parse,
-// range, placeholder). Only the browser has settings in the mock. Used by
+// range, placeholder). Only the browser and the audio hub's model have settings in the mock. Used by
 // mock-setup-cli.mjs, which prints the answers and keeps step progress.
+
+import { modelRow } from "../toolpages/model-rows.mjs";
 
 // Values the shipped examples use that the owner must replace (settings/placeholders.py).
 const PLACEHOLDER = /example\.(?:edu|com|org)|YOUR[_-]|<[^<>\n]+>|TODO\(/;
@@ -30,11 +32,17 @@ const row = (id, type, value, extra = {}) => ({
 
 // One row per setting type, one advanced, and the placeholder the settings step stops on.
 const SETTINGS = {
+  audiohub: [
+    modelRow(
+      "tools/audiohub/audiohub.toml",
+      "kernel.model",
+      "sonnet",
+      "Model that orders spoken notifications",
+      "sonnet",
+      "Sonnet recommended: it orders spoken notifications fast; Opus adds delay. Applies after the hub restarts.",
+    ),
+  ],
   browser: [
-    row("policy.allow", "list", ["github.com", "*.wikipedia.org"], {
-      description: "Sites the browser may open",
-      hint: "hosts, comma-separated, e.g. github.com, *.wikipedia.org; none for none",
-    }),
     row("downloads.enabled", "bool", true, {
       description: "Save downloads to the tool's downloads folder",
       hint: "yes or no",
@@ -110,6 +118,8 @@ function setValue(setting, text) {
   const { min, max } = setting;
   if ((min !== null && value < min) || (max !== null && value > max))
     throw new Error(`${value} is out of range (lowest ${min}, highest ${max})`);
+  if (setting.choices && !setting.choices.includes(value))
+    throw new Error(`'${value}' isn't one of: ${setting.choices.join(", ")}`);
   if (isPlaceholder(value))
     throw new Error(`'${text}' is still a placeholder; give your real value`);
   setting.value = value;

@@ -6,21 +6,25 @@
 
 [display]
 # Case-insensitive substring of the projector's friendly name (as shown by
-# `whiteboard displays`) or of its \\.\DISPLAYn device name. With no match, the
-# first non-primary display is used.
-name_match = "PROJ-1"
+# `whiteboard displays`) or of its device name (\\.\DISPLAYn, on Linux e.g.
+# HDMI-A-1). With no match, or left empty, the first non-primary display is used.
+# Sleep mode reads this too, and needs name_match to know which display is the projector:
+# use the friendly name there, since a device name can move to another display.
+name_match = ""
 # The daemon's HTTP/WebSocket port. It always listens on 127.0.0.1 only.
 port = 8770
-# Open the board page in an Edge kiosk window on the projector when serving.
+# Open the board page in a browser kiosk on the projector when serving. Linux needs
+# Hyprland and a Chromium-family browser.
 launch_kiosk = true
-# Full path to msedge.exe. Empty = look in the usual Program Files folders.
+# Full path to msedge.exe (Linux: the browser). Empty = look in the usual places.
 edge_path = ""
 # Logical stage height (pixels) once a board fit (keystone quad) is set via
 # POST /api/fit. The width follows the board's aspect ratio.
 fit_height = 720
 
 [camera]
-# OpenCV camera index, capture resolution, and capture API ("msmf", "dshow" or "any").
+# OpenCV camera index, capture resolution, and capture API ("msmf", "dshow" or "any"; Linux
+# always uses V4L2).
 index = 0
 width = 1920
 height = 1080
@@ -100,19 +104,22 @@ ink_quiet_minutes = 10.0
 # It counts as new ink once at least this fraction of the board's pixels (this value
 # included) is ink added since the board was last accepted; erasing never counts, and
 # slow writing that arrives as several small reports adds up (for up to 5 minutes).
-# Replaying the kept snapshots (2026-10-20/21, after the glare fix): noise on an untouched
+# Replaying kept snapshots: noise on an untouched
 # board added 0.0000-0.0004 against the photo before it; the smallest real marks 0.0029
 # (one stroke) and 0.0032 (that stroke plus a small X). The board agent and the TODO
 # cross-out check still get every change.
 ink_min_ratio = 0.0015
 # Look up the PC's approximate place by IP (ipapi.co, keyless) at daemon start and every
 # locate_hours, for the weather. Without it, or if the lookup fails with nothing cached,
-# the weather is for `place` at lat/lon.
+# the weather is for `place` at lat/lon. With no place or coordinates set, the card asks.
 locate = true
 locate_hours = 6.0
-place = "Springfield, IL"
-lat = 39.7817
-lon = -89.6501
+# Set all three, e.g. place = "Paris", lat = 48.8566, lon = 2.3522.
+place = ""
+lat = 0.0
+lon = 0.0
+# Temperatures in "celsius" or "fahrenheit".
+units = "celsius"
 # One https feed, RSS 2.0 or Atom; the board's footer scrolls its first few items from
 # the last 24 h, titles only, labelled news_source. Switch sources here, no code change needed.
 news_feed = "https://www.allsides.com/rss/news"
@@ -122,9 +129,9 @@ weather_min = 30.0
 news_min = 30.0
 # How fast the headlines scroll by, in design pixels a second (the board is 1112 wide).
 ticker_px_s = 75.0
-# Short chip names for course tags, "tag=Label" (under 10 characters). Other tags show
+# Short chip names for plan tags, "tag=Label" (under 10 characters). Other tags show
 # title-cased with dashes as spaces.
 tag_labels = [
-    # "chem-120=CHEM 120",
+    # "course-101=COURSE 101",
     # "work=Work",
 ]

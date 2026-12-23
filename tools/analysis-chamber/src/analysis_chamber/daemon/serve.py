@@ -17,6 +17,7 @@ from typing import BinaryIO
 from analysis_chamber.config import ChamberConfig
 from analysis_chamber.daemon.api import ApiServer, start_server
 from analysis_chamber.daemon.backend import Backend
+from analysis_chamber.daemon.console import attach_hidden_console
 from analysis_chamber.daemon.engine import Chamber
 from analysis_chamber.daemon.logs import setup_logging
 from analysis_chamber.daemon.process import (
@@ -125,6 +126,9 @@ def serve(config: ChamberConfig) -> None:
         config: Chamber config.
     """
     setup_logging(config.log_dir)
+    # Before any child starts: under pythonw each console child would get its own terminal
+    # window, and closing it kills the child mid-run (see daemon/console.py).
+    attach_hidden_console()
     # Agent CLIs must die with the daemon, or an orphan forks a session transcript.
     # The job handle is never closed, so it lives exactly as long as the process.
     # TODO: optionally sweep claude.exe processes left by a previous daemon (check the image

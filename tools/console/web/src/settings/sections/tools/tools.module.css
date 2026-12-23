@@ -1,0 +1,30 @@
+/* Settings > Tools' own styles (ds1 5.1): the group heads, the intro line, and the chip
+   a hidden tab's badge shows as on its row. Tokens only. */
+
+.groups {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.groupHead {
+  margin: 0;
+  font-size: var(--font-small);
+  font-weight: 600;
+  color: var(--fg-2);
+}
+
+.meta {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.chip {
+  padding: 0 1ch;
+  font-family: var(--font-body);
+  font-size: var(--font-small);
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--bg-3);
+  border: var(--border-width) solid var(--rule);
+  border-radius: var(--radius-control);
+}

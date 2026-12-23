@@ -1,0 +1,143 @@
+/* Flight Deck (plan D14): dark, dense
+   and exact, one instrument panel ruled into cells. IBM Plex Mono for the
+   chrome, names and readings, IBM Plex Sans for sentences (the two rules
+   after the tokens also set titles in tracked capitals), a cyan accent and
+   amber for anything that needs you, square corners, 1px rules, about twice
+   Quiet Desk's rows per screen. Motion is almost none: transitions take 0ms
+   and the shared rise animations jump straight to their end (a
+   steps(1, jump-start) easing). Every text colour
+   reaches 4.5:1 on all three surfaces, and 7:1 under High contrast (the
+   refinements at the end). Colour never carries meaning alone: every state
+   also has a word and a shape. The fonts are self-hosted under
+   public/fonts/flight-deck/ (SIL OFL). */
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/flight-deck/ibm-plex-mono-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/flight-deck/ibm-plex-mono-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/flight-deck/ibm-plex-sans.woff2") format("woff2");
+}
+
+@layer theme {
+  :root[data-theme="flight-deck"] {
+    color-scheme: dark;
+    /* The panel's black, its cells, and the hovered or selected cell. */
+    --bg: #080d10;
+    --bg-2: #0e171b;
+    --bg-3: #172a30;
+    --fg: #d5e6e4;
+    --fg-2: #93aba8;
+    --fg-3: #8aa29f;
+    /* Cell rules; anything you click is outlined in the brighter teal (3:1). */
+    --rule: #1f373c;
+    --border: #3f837d;
+    --focus: #ffffff;
+    --accent: #62e4da;
+    --ok: #62e4da;
+    --warn: #f0b84d;
+    --error: #f0a1ff;
+    --attn-fill: #261d08;
+    --attn-ink: #f6dca2;
+    --attn-border: #f0b84d;
+    /* A primary button is solid cyan with a near-black label. */
+    --accent-ink: #04201e;
+    --accent-soft: #11302f;
+    --primary-hover-mix: 30%;
+    /* Selected text keeps its colour: every text colour reaches 4.5:1 on it. */
+    --selection: #183a38;
+    /* The phosphor look without its glow, and no HUD grid: rules do that job. */
+    --glow: transparent;
+    --grid: transparent;
+    --meter-bg: #2b4a50;
+    --meter-fg: #62e4da;
+    --scope-line: 25%;
+    /* A sheet is a ruled cell, not a raised card. */
+    --shadow-sheet: 0 0 0 1px #1f373c;
+
+    --font-text: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+    --font-display: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+    --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+    --font-body: 13px;
+    --font-small: 12px;
+    --row: 20px;
+    --tracking-label: 0.1em;
+    --tracking-heading: 0.1em;
+
+    --sp-1: 2px;
+    --sp-2: 3px;
+    --sp-3: 4px;
+    --sp-4: 6px;
+    --sp-5: 8px;
+    --sp-6: 10px;
+    --sp-7: 14px;
+    --gutter: 14px;
+    --frame: 200ch;
+    --col: 100ch;
+    --label-col: 13ch;
+    --side-width: 372px;
+
+    --control-height: 28px;
+    --status-height: 32px;
+    --radius: 0;
+    --radius-control: 2px;
+    --radius-panel: 0;
+    --border-width: 1px;
+    --focus-width: 3px;
+
+    /* Instant: transitions take 0ms, and an animation jumps to its last frame. */
+    --ease-out: steps(1, jump-start);
+    --duration: 0ms;
+  }
+
+  /* 4K: a step larger; the layout widths are in ch, so they grow with it. */
+  @media (min-width: 2200px) {
+    :root[data-theme="flight-deck"] {
+      --font-body: 15px;
+      --font-small: 13.5px;
+      --row: 22px;
+    }
+  }
+}
+
+/* Type: sentences are set in Plex Sans so long replies don't read as code,
+   while names, labels and readings stay in the mono (the agent tree is left
+   out). List items count as sentences only in a reply's markdown, whose lists
+   carry no class; the console's own lists (tasks, devices, needs-you, setup
+   and the tree's rows) all have one, so their rows stay mono. Titles are
+   upper case and tracked, like the mockup's panel headings. */
+:root[data-theme="flight-deck"]
+  main
+  :is(p, blockquote, :is(ul, ol):not([class]) > li):not(nav[aria-label="Agents"] *) {
+  font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+:root[data-theme="flight-deck"] h1 {
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-heading);
+}
+
+/* High contrast over Flight Deck: the rules and outlines brighten so the 3px
+   lines read as clearly as the text. The state colours already reach 7:1 on
+   the surfaces; the selection darkens so they reach it on that too. */
+@layer theme-contrast {
+  :root[data-theme="flight-deck"][data-contrast="high"] {
+    --border: #8fd3cd;
+    --selection: #163533;
+  }
+}

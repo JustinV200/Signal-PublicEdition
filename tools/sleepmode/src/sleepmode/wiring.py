@@ -26,11 +26,11 @@ from sleepmode.config import (
     WHITEBOARD_STATE_DIR,
     projector_match,
 )
-from sleepmode.control import SleepDeps, SleepMode, StateFileError, load_state
+from sleepmode.control import SleepDeps, SleepMode, StateFileError, load_state, state_lock
 from sleepmode.keeper import NightView, StateReading, is_process_alive, start_keeper, stop_keeper
 from sleepmode.lighting import Lighting
 from sleepmode.schedule import WakeScheduler, WakeTask
-from sleepmode.screens import ScreenPower, ddc
+from sleepmode.screens import BLACK_WINDOW, ScreenPower, ddc
 from sleepmode.whiteboard_link import (
     NightViewClient,
     night_seed,
@@ -44,29 +44,52 @@ WAKE_TASK_ARGUMENTS = "-m sleepmode wake --reason schedule"
 
 def build_sleep_mode() -> SleepMode:
     """SleepMode wired to the real displays, whiteboard, Task Scheduler, lights and keeper."""
-    task = WakeTask(
-        name=WAKE_TASK_NAME,
-        command=_windowless_python(),
-        arguments=WAKE_TASK_ARGUMENTS,
-        working_dir=TOOL_ROOT,
-        time_limit=WAKE_TASK_TIME_LIMIT,
-    )
-    deps = SleepDeps(
+    return SleepMode(build_sleep_deps())
+
+
+def build_sleep_deps() -> SleepDeps:
+    """The real collaborators SleepMode (and the wake edits) use."""
+    displays = list_monitors
+    if sys.platform == "win32":
+        task = WakeTask(
+            name=WAKE_TASK_NAME,
+            command=_windowless_python(),
+            arguments=WAKE_TASK_ARGUMENTS,
+            working_dir=TOOL_ROOT,
+            time_limit=WAKE_TASK_TIME_LIMIT,
+        )
+        screens = ScreenPower(ddc=ddc, off_value=DDC_OFF_VALUE, settle_s=DDC_SETTLE_S)
+        scheduler = WakeScheduler(task, STATE_DIR)
+        launch_keeper = start_keeper
+    else:
+        # Imported per platform, so Windows never loads the Linux packages.
+        from sleepmode.hyprland import HyprScreens, require_lua_hyprland
+        from sleepmode.systemd import SystemdWakeTimer, start_keeper_unit
+
+        def displays():
+            # Sleep lists the displays first, so this refuses before anything changes.
+            require_lua_hyprland()
+            return list_monitors()
+
+        screens = HyprScreens()
+        scheduler = SystemdWakeTimer([sys.executable, *WAKE_TASK_ARGUMENTS.split()], TOOL_ROOT)
+        launch_keeper = start_keeper_unit
+    return SleepDeps(
         state_path=STATE_FILE,
-        list_monitors=list_monitors,
+        list_monitors=displays,
         projector_match=projector_match(),
-        screens=ScreenPower(ddc=ddc, off_value=DDC_OFF_VALUE, settle_s=DDC_SETTLE_S),
+        screens=screens,
         whiteboard=NightViewClient(WHITEBOARD_STATE_DIR),
         start_whiteboard=_start_whiteboard,
-        scheduler=WakeScheduler(task, STATE_DIR),
+        scheduler=scheduler,
         lighting=Lighting(CONFIG_FILE),
-        start_keeper=partial(start_keeper, startup_check_s=KEEPER_STARTUP_CHECK_S),
+        start_keeper=partial(launch_keeper, startup_check_s=KEEPER_STARTUP_CHECK_S),
         stop_keeper=partial(stop_keeper, wait_s=KEEPER_EXIT_WAIT_S),
         is_alive=is_process_alive,
         now=datetime.now,
         grace_s=INPUT_GRACE_S,
+        lock=partial(state_lock, STATE_FILE.with_name("sleepmode.lock")),
     )
-    return SleepMode(deps)
 
 
 def read_state_for_keeper() -> StateReading:
@@ -81,7 +104,9 @@ def read_state_for_keeper() -> StateReading:
         return StateReading(is_readable=False)
     if state is None:
         return StateReading(is_readable=False)
-    return StateReading(is_readable=True, is_asleep=state.is_asleep, session_id=state.session_id)
+    # Never the projector: a monitor that drops off the list moves its window elsewhere.
+    rects = tuple(m.rect for m in state.monitors if m.method == BLACK_WINDOW and not m.is_projector)
+    return StateReading(True, state.is_asleep, state.session_id, rects, state.wake_at)
 
 
 def night_view_for_keeper() -> NightView:

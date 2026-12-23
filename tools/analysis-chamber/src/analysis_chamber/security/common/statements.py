@@ -6,14 +6,18 @@ command and a write in the next aren't mistaken for one command doing both.
 
 import re
 
-# Statement breaks: lines, `;`, pipes and `&&` / `||`.
-_STATEMENT_BREAK = re.compile(r"\n|;|&&|\|\|?")
+# Statement breaks: lines, `;`, pipes and `&&` / `||`; `\r\n` is one break, like `\n`.
+# A lone `\r` is not: bash reads it as part of a word, so splitting there would hide the
+# rest of the command (`cat y<CR> data/raw/signal/x.txt` still reads the folder).
+_STATEMENT_BREAK = re.compile(r"\r?\n|;|&&|\|\|?")
 
 
 # Where a Python statement starts in a shell command or script: a line start, `;`, or
 # the opening quote of `python -c "..."`. Import rules use it so the English word
 # "from" in a comment or string isn't read as an import. Compile with re.MULTILINE.
-STATEMENT_START = r"(?:^|[;\"'])\s*"
+# Its spaces are any whitespace but newlines (form feed and NBSP too): each line is a
+# start of its own (`^`), and a run of newlines would otherwise backtrack quadratically.
+STATEMENT_START = r"(?:^|[;\"'])[^\S\n]*"
 
 
 def split_statements(text: str) -> list[str]:
@@ -39,7 +43,7 @@ def split_with_breaks(text: str) -> list[tuple[str, str]]:
 
     Returns:
         (break, statement) pairs in order; break is "" for the first,
-        then a newline, ";", "|", "||" or "&&".
+        then a line break ("\\n" or "\\r\\n"), ";", "|", "||" or "&&".
     """
     parts = re.split(f"({_STATEMENT_BREAK.pattern})", text)
     return list(zip(["", *parts[1::2]], parts[::2], strict=True))

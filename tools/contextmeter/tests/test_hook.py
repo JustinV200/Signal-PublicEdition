@@ -22,7 +22,25 @@ def _run(monkeypatch, tmp_path, stdin_bytes):
     return out.getvalue()
 
 
-def test_injects_usage_for_the_main_agent(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("config", "expected", "logs"),
+    [
+        (None, "Context: 58% used (handoff at 75%).", False),
+        (
+            b"window_tokens = 150000\n",
+            "Context: 77% used, past the 75% handoff line. "
+            "Stop starting new work and hand off now, per refdocs/agents/handoff.md.",
+            False,
+        ),
+        (b"window_tokens = \n", "Context: 58% used (handoff at 75%).", True),
+        (b"\xff\xfe", "Context: 58% used (handoff at 75%).", True),
+    ],
+)
+def test_injects_usage_whatever_state_the_config_is_in(
+    monkeypatch, tmp_path, config, expected, logs
+):
+    if config is not None:
+        (tmp_path / "contextmeter.toml").write_bytes(config)
     transcript = tmp_path / "s1.jsonl"
     usage = {"input_tokens": 1, "cache_read_input_tokens": 116_000}
     entry = {"type": "assistant", "message": {"model": "claude-haiku-5-5", "usage": usage}}
@@ -31,7 +49,8 @@ def test_injects_usage_for_the_main_agent(monkeypatch, tmp_path):
 
     output = json.loads(_run(monkeypatch, tmp_path, json.dumps(event).encode()))
     context = output["hookSpecificOutput"]["additionalContext"]
-    assert context == "Context: 58% used (handoff at 75%)."
+    assert context == expected
+    assert (tmp_path / "errors.log").exists() == logs
     # Same band on the next call: quiet.
     assert _run(monkeypatch, tmp_path, json.dumps(event).encode()) == ""
 

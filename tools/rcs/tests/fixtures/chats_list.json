@@ -1,0 +1,26 @@
+[
+  {
+    "conversation_id": "17",
+    "source_platform": "gm",
+    "name": "Sam Rivera",
+    "is_group": false,
+    "participants_json": "[{\"e164\":\"+15555550142\",\"formatted_number\":\"(555) 555-0142\",\"id\":\"5\",\"is_me\":false,\"name\":\"Sam Rivera\"},{\"e164\":\"+15555550100\",\"formatted_number\":\"(555) 555-0100\",\"id\":\"1\",\"is_me\":true,\"name\":\"\"}]",
+    "last_message_time_ms": 1794579600000,
+    "unread": true,
+    "pinned": false,
+    "archived": false,
+    "updated_at": "2026-11-13T09:20:01.123456789-05:00"
+  },
+  {
+    "conversation_id": "23",
+    "source_platform": "gm",
+    "name": "Weekend plans",
+    "is_group": true,
+    "participants_json": "[{\"e164\":\"+15555550142\",\"formatted_number\":\"(555) 555-0142\",\"id\":\"5\",\"is_me\":false,\"name\":\"Sam Rivera\"},{\"e164\":\"+15555550199\",\"formatted_number\":\"(555) 555-0199\",\"id\":\"8\",\"is_me\":false,\"name\":\"\"},{\"e164\":\"+15555550100\",\"formatted_number\":\"(555) 555-0100\",\"id\":\"1\",\"is_me\":true,\"name\":\"\"}]",
+    "last_message_time_ms": 1794524520000,
+    "unread": false,
+    "pinned": false,
+    "archived": false,
+    "updated_at": "2026-11-12T18:02:03.5-05:00"
+  }
+]

@@ -1,7 +1,7 @@
 """Host-side helpers for the phase 0 probes: run docker, start a browser job, wait for it.
 
 Prototype of what phase 1's `backends/docker_box.py` will do
-(refdocs/research/docker-browser.md section 2): build the run line, pass the token
+for one job: build the run line, pass the token
 through the docker process's environment, read back the published port, and
 poll the relay with the token until Edge answers.
 """

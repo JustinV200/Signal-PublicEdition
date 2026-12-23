@@ -51,7 +51,7 @@ def render_model(
     items = brief.items
 
     def data_for(count: int) -> dict[str, Any]:
-        return _model_data(brief.id, items[:count], titles_only, len(items) - count)
+        return _model_data(brief, items[:count], titles_only, len(items) - count)
 
     # The framed length grows with every item, so binary-search the longest prefix.
     low, high = 0, len(items)
@@ -82,11 +82,15 @@ def render_text(brief: Brief, max_chars: int = MAX_TEXT_CHARS) -> Render[str]:
         lines.append("Nothing new.")
     elif cut:
         lines.append(f"\n...and {len(cut)} more.")
+    if brief.stale:
+        lines.append(f"\n{len(brief.stale)} stale waits not shown (brief stale).")
+    if brief.snoozed:
+        lines.append(f"\n{len(brief.snoozed)} snoozed waits not shown.")
     return Render("\n".join(lines), tuple(shown), cut)
 
 
 def _model_data(
-    brief_id: str, items: tuple[Entry, ...], titles_only: bool, more: int
+    brief: Brief, items: tuple[Entry, ...], titles_only: bool, more: int
 ) -> dict[str, Any]:
     sections = []
     for kind in KINDS:
@@ -95,9 +99,13 @@ def _model_data(
         ]
         if section:
             sections.append({"label": SECTION_LABELS[kind], "items": section})
-    data: dict[str, Any] = {"brief": brief_id, "sections": sections}
+    data: dict[str, Any] = {"brief": brief.id, "sections": sections}
     if more:
         data["more"] = more
+    if brief.stale:
+        data["stale"] = len(brief.stale)
+    if brief.snoozed:
+        data["snoozed"] = len(brief.snoozed)
     return data
 
 

@@ -1,0 +1,37 @@
+# tools/jobhunt/config.toml: the job runner's settings (gitignored).
+# Written by the console's Job hunt page and the `jobhunt` CLI; hand edits are read,
+# but the next save rewrites this file without comments.
+[schedule]
+mode = "times"                 # "times" or "every"
+times = ["09:00", "14:00", "20:00"]   # times mode: 1-6 distinct HH:MM, kept sorted
+days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]   # both modes; at least one
+every_hours = 3                # every mode: one of 2, 3, 4, 6, 8, 12
+start = "09:00"                # every mode: first run
+end = "21:00"                  # every mode: no run after this; start < end, same day
+
+[pause]
+paused = false                 # true: every run skips until Resume
+until = ""                     # "" or YYYY-MM-DD: runs skip before this date
+
+[run]
+per_run = 5                    # applications per run, 1-10
+search_rounds = 2              # fallback search rounds in a row with nothing new before giving up, 1-5
+model = "opus"                 # one of sonnet, opus, haiku, fable
+# No defaults: a run stops until all five below are set.
+locations = []                 # 1-10 places, most wanted first, e.g. ["Springfield", "remote"]
+roles = []                     # 1-10 job titles, most wanted first, e.g. ["registered nurse"]
+field = ""                     # your line of work, 1-60 characters, e.g. "nursing"
+level = ""                     # internship, new_grad, mid, senior or any
+# 1-10 job sources: web-search (the agent searches the web), company-boards (the board scan over
+# boards.csv), tech-sites (Built In, Hacker News, Y Combinator; software, mostly US), runbook (the
+# ones in your runbook's Discover section), or any site you name, by name or address.
+sources = []                   # e.g. ["web-search", "jobs.example.org"]
+
+[scan]                         # the board scan's words; empty = made from roles and level
+title_words = []               # up to 30; a job title must contain one (3 letters/digits or fewer: whole word)
+exclude_words = []             # up to 30; a title with one as a whole word is dropped
+searches = []                  # up to 10 Workday searches; {grad_year} is filled in
+
+[applicant]                    # no defaults: a run stops until both are set
+account_email = ""             # the address new job-site accounts use
+base_resume = ""               # a .docx file name in life/areas/job-search/resume/; its PDF has the same name

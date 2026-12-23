@@ -12,6 +12,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from browser_tool.gates.action_rules import ActionRules
+from browser_tool.gates.custom_patterns import COULDNT_CHECK, CouldntCheck
 
 # The category of the owner's own [gates] patterns, which always ask.
 CUSTOM_CATEGORY = "custom"
@@ -54,8 +55,12 @@ class ConfirmRules:
             re.error: If a pattern is not a valid regex (config validates this first).
         """
         self._rules = {name: ActionRules(patterns) for name, patterns in category_patterns.items()}
-        self._rules[CUSTOM_CATEGORY] = ActionRules(extra_patterns)
+        self._rules[CUSTOM_CATEGORY] = ActionRules(extra_patterns, timed=True)
         self._asking = {*always_confirm, CUSTOM_CATEGORY}
+
+    def close(self) -> None:
+        """Stop the worker process that matches the owner's own patterns."""
+        self._rules[CUSTOM_CATEGORY].close()
 
     def check(self, category: str | None, reason: str) -> GateCheck:
         """A GateCheck for `reason`, asking only if `category` is set to ask.
@@ -74,11 +79,18 @@ class ConfirmRules:
         A match in an asking category wins over one that only logs.
         """
         found = [
-            self.check(category, f"matches the {category} rule {pattern}")
+            self.check(category, _reason(category, pattern))
             for category, rules in self._rules.items()
             if (pattern := rules.find_match(texts))
         ]
         return strictest(*found)
+
+
+def _reason(category: str, pattern: str | CouldntCheck) -> str:
+    """Why a category matched; an unchecked custom pattern is said in words."""
+    if pattern is COULDNT_CHECK:
+        return "a custom pattern took too long to check, so asking"
+    return f"matches the {category} rule {pattern}"
 
 
 def strictest(*checks: GateCheck | None) -> GateCheck | None:

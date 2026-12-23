@@ -33,7 +33,7 @@ def test_apply_commits_local_edits_and_undo_restores_them(repos: Repos, tmp_path
     assert saved.startswith("Local changes before update")
     assert (repos.clone / "tools/mail/pyproject.toml").exists()
     assert git(repos.clone, "status", "--porcelain") == ""
-    assert ("run", "mail", "uv", "sync", "--frozen") in calls
+    assert ("run", repos.clone.name, "setup", "sync", "mail") in calls
     assert calls[-1] == ("console", "False")
     view = service.view()
     assert (view["state"], view["can_undo"], view["running"]) == ("up_to_date", True, False)

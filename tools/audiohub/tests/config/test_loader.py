@@ -56,6 +56,11 @@ def test_unknown_section_raises(tmp_path):
         load_settings(write_config(tmp_path, "[speaker]\nvolume = 1\n"))
 
 
+def test_retired_brain_section_is_ignored_so_an_old_config_still_loads(tmp_path):
+    text = "[brain]\nmodel = 'sonnet'\n[tts]\nvoice = 'bm_lewis'\n"
+    assert load_settings(write_config(tmp_path, text)).tts.voice == "bm_lewis"
+
+
 def test_unknown_key_raises_and_lists_valid_keys(tmp_path):
     with pytest.raises(ConfigError, match=r"\[ducking\] unknown key\(s\): levle.*Valid keys"):
         load_settings(write_config(tmp_path, "[ducking]\nlevle = 0.2\n"))

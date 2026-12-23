@@ -6,7 +6,6 @@ authors = [
     { email = "owner@example.com" }
 ]
 requires-python = "==3.12.*"
-license = "PolyForm-Noncommercial-1.0.0"
 dependencies = [
     # The data frame for model-bound brief text (packages/untrusted, stdlib only).
     "signal-untrusted",

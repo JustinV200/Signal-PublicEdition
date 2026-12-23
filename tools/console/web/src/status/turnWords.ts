@@ -1,60 +1,34 @@
-// The orchestrator's turn state in words, shared by the status line (behind
-// `Claude · `) and the scope: `working 0:42 · 5 agents`, `waiting on 5
-// agents`, `idle`, `quiet for 12 min (interrupted?)` or `state unknown until
-// its next turn`. Words carry the state everywhere; colour never does alone.
-// turnCauseWords adds the cause from the console's health checks, so the
-// status line and the scope say the same: `state unknown · turn hook missing`
-// while the Turn hook check fails.
-import { TURN_HOOK_CHECK } from "../api";
-import type { ConsoleCheck, TurnStatus } from "../api";
+// Main's state in words, shared by the header (behind `Claude · `) and the
+// phone page: `working 0:42 · 2 agents`, `waiting on you`,
+// `waiting on 2 agents`, `idle`. Words carry the state everywhere; colour
+// never does alone. The state comes from the daemon's agent tree; the clock
+// from when the page first saw main working (`busySince`).
+import type { AgentNode } from "../api";
+import { agentStateLook } from "../agents";
 import { formatElapsed } from "../time";
 
-const MS_PER_MINUTE = 60 * 1000;
-
-/** `5 agents`, `1 agent`, or `2? agents` when the two counts disagree. */
-function agentWords(turn: TurnStatus): string {
-  const count = turn.agents ?? 0;
-  return `${count}${turn.agentsUnsure ? "?" : ""} ${count === 1 ? "agent" : "agents"}`;
+/** How many of main's subagents are running. */
+function runningAgents(main: AgentNode): number {
+  return main.subagents.filter((sub) => sub.state === "running").length;
 }
 
-/** The turn state as a short phrase at `now` (epoch ms). */
-export function turnWords(turn: TurnStatus, now: number): string {
-  switch (turn.state) {
-    case "working": {
-      const clock = formatElapsed(now - (turn.startedAt ?? now));
-      return turn.agents ? `working ${clock} · ${agentWords(turn)}` : `working ${clock}`;
-    }
-    case "agents":
-      return `waiting on ${agentWords(turn)}`;
-    case "idle":
-      return "idle";
-    case "stale": {
-      const quietMs = now - (turn.lastActivityAt ?? now);
-      return `quiet for ${Math.floor(quietMs / MS_PER_MINUTE)} min (interrupted?)`;
-    }
-    case "unknown":
-      return "state unknown until its next turn";
-  }
-}
-
-/** `unknown`'s words when the turn hook is missing: no turn can ever be reported. */
-export const HOOK_MISSING_WORDS = "state unknown · turn hook missing";
-
-/** The Turn hook check while it fails (missing or partly missing), else null. */
-export function failingTurnHook(checks: readonly ConsoleCheck[] | null): ConsoleCheck | null {
-  return checks?.find((check) => check.id === TURN_HOOK_CHECK && check.level === "fail") ?? null;
+/** `2 agents`, `1 agent`. */
+function agentWords(count: number): string {
+  return `${count} ${count === 1 ? "agent" : "agents"}`;
 }
 
 /**
- * turnWords, with `state unknown`'s cause from the console's checks: a failing
- * Turn hook check reads HOOK_MISSING_WORDS; anything else (no turn yet, or the
- * checks not read yet) waits for the next turn.
+ * Main's state as a short phrase at `now` (epoch ms).
+ *
+ * @param main Main's tree node.
+ * @param busySince Epoch ms main was first seen working; null when it isn't.
  */
-export function turnCauseWords(
-  turn: TurnStatus,
-  checks: readonly ConsoleCheck[] | null,
-  now: number,
-): string {
-  if (turn.state === "unknown" && failingTurnHook(checks)) return HOOK_MISSING_WORDS;
-  return turnWords(turn, now);
+export function turnWords(main: AgentNode, busySince: number | null, now: number): string {
+  const agents = runningAgents(main);
+  if (main.state === "working") {
+    const clock = formatElapsed(now - (busySince ?? now));
+    return agents ? `working ${clock} · ${agentWords(agents)}` : `working ${clock}`;
+  }
+  if (main.state === "idle" && agents) return `waiting on ${agentWords(agents)}`;
+  return agentStateLook(main.state).word;
 }

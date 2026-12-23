@@ -3,7 +3,7 @@
 .copy {
   display: inline-flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-3);
   max-width: 100%;
 }
 
@@ -11,7 +11,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 1ch;
+  gap: var(--sp-3) 1ch;
 }
 
 .note {
@@ -23,11 +23,11 @@
 .fallback {
   width: 100%;
   min-width: min(40ch, 100%);
-  padding: 6px 1ch;
+  padding: var(--sp-3) 1ch;
   color: var(--fg);
   background: var(--bg-2);
   border: 1px solid var(--rule);
-  border-radius: 3px;
+  border-radius: var(--radius);
   font-size: var(--font-small);
   resize: vertical;
 }

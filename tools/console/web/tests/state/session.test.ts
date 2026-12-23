@@ -3,21 +3,16 @@
 // key is redeemed for a token that every later request carries.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getState, getToken, login } from "../../src/api";
-import { startSession } from "../../src/state";
+import { readHashLink, startSession, startState } from "../../src/state";
+import { NO_FACTS } from "./serverFixture";
 
 const STATE = {
-  orchestrator: {
-    claimed: true,
-    alive: true,
-    label: "main",
-    claimedAt: null,
-    turn: { state: "idle", startedAt: null, lastActivityAt: null, agents: 0, agentsUnsure: false },
-  },
   voice: { running: false, phase: null, startedBy: null },
-  board: { saves: [], view: null, itemCount: null, online: false },
+  board: { saves: [], view: null, itemCount: null, online: false, ...NO_FACTS },
   models: null,
   away: null,
   openCommand: 'uv run --project "C:/fake dir/tools/console" --frozen --no-sync console open',
+  appearance: null,
 };
 
 function jsonResponse(status: number, body: unknown): Promise<Response> {
@@ -68,5 +63,14 @@ describe("startSession", () => {
     expect(outcome.kind === "down" && String(outcome.error)).toBe(
       "Error: the console server isn't answering",
     );
+  });
+});
+
+describe("the opening URL", () => {
+  it("opens Home at the agent `console open --agent` named", () => {
+    const link = readHashLink("#k=abc&a=docs-1");
+    expect(link).toMatchObject({ key: "abc", view: null, tool: null, agent: "docs-1" });
+    const state = startState(link, null);
+    expect([state.view, state.agents.target]).toEqual(["home", "docs-1"]);
   });
 });

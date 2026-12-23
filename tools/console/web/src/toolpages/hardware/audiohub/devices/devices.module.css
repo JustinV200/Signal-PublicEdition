@@ -1,0 +1,65 @@
+/* The Audio hub's device picks (ds6 spec 1). Tokens only. */
+.picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(30ch, 1fr));
+  gap: var(--sp-5) 3ch;
+}
+
+.pick {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  align-content: start;
+}
+
+.pick label {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.selectRow {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+}
+
+/* Plain flowing text: the line and the fallback read as one sentence run. */
+.now {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.now > * + * {
+  margin-left: 1ch;
+}
+
+.defaultFlag {
+  color: var(--fg-3);
+}
+
+.edited {
+  color: var(--fg-2);
+}
+
+.hint {
+  margin-top: var(--sp-3);
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1.5ch;
+  margin-top: var(--sp-5);
+}
+
+.status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1ch;
+  font-size: var(--font-small);
+}

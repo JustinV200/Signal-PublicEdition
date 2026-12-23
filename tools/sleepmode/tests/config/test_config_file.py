@@ -30,12 +30,15 @@ def test_input_settings_are_read_and_bad_values_rejected(tmp_path: Path) -> None
     assert load_input_settings(path) == InputSettings()  # no file: the defaults
     path.write_text("[lighting]\nenabled = false\n[input]\nmouse_move_px = 250\n", "utf-8")
     assert load_input_settings(path) == InputSettings(250.0, 1.5)
+    path.write_text("[lighting]\nenabled = false\n[input]\nmouse_wakes = false\n", "utf-8")
+    assert load_input_settings(path) == InputSettings(mouse_wakes=False)
     assert not load_lighting_settings(path).enabled  # [input] doesn't upset [lighting]
     bad_values = (
         "mouse_move_px = 0",
         "mouse_move_px = nan",
         "mouse_move_window_s = inf",
         "mouse_move_window_s = true",
+        "mouse_wakes = 0",
         "move_px = 100",
     )
     for bad in bad_values:

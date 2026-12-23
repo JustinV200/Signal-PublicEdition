@@ -1,5 +1,6 @@
 """Progress: resume after a stop, optional skips, skipped tools, picks, Windows-only steps."""
 
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -57,9 +58,18 @@ def test_tool_with_only_optional_steps_is_done_once_one_is_settled(tmp_path, set
     assert progress.tool_status(data, copytone, "windows") == progress.DONE
 
 
-def test_scheduled_task_steps_only_apply_on_windows() -> None:
-    steps = {s.id for s in progress.applicable_steps(registry.by_id("calendar"), "linux")}
-    assert "schedule" not in steps and "install" in steps
+def test_powershell_steps_are_reported_not_dropped_on_linux() -> None:
+    # A PowerShell-only step has no command on Linux: named as "not on this OS", while a
+    # step with a linux_argv (calendar's schedule) runs there. Windows loses nothing.
+    # Every real schedule step has a linux_argv, so one is taken off mail-digest's.
+    digest, calendar = registry.by_id("mail-digest"), registry.by_id("calendar")
+    steps = tuple(replace(s, linux_argv=()) if s.id == "schedule" else s for s in digest.steps)
+    digest = replace(digest, steps=steps)
+    assert "schedule" in {s.id for s in progress.unavailable_steps(digest, "linux")}
+    assert "schedule" not in {s.id for s in progress.applicable_steps(digest, "linux")}
+    assert "schedule" in {s.id for s in progress.applicable_steps(calendar, "linux")}
+    assert not progress.unavailable_steps(digest, "windows")
+    assert progress.applicable_steps(digest, "windows") == digest.steps
 
 
 def test_run_steps_start_the_resolved_program(tmp_path: Path, monkeypatch) -> None:
@@ -69,7 +79,7 @@ def test_run_steps_start_the_resolved_program(tmp_path: Path, monkeypatch) -> No
     monkeypatch.setattr(
         run.subprocess,
         "run",
-        lambda argv, cwd: started.append(argv) or SimpleNamespace(returncode=0),
+        lambda argv, cwd, **_: started.append(argv) or SimpleNamespace(returncode=0),
     )
     console = registry.by_id("console")
 
@@ -79,3 +89,14 @@ def test_run_steps_start_the_resolved_program(tmp_path: Path, monkeypatch) -> No
 
     assert status == progress.DONE
     assert started[0][0] == r"C:\nodejs\npm.CMD"
+
+
+def test_load_drops_a_step_the_registry_no_longer_has(tmp_path: Path) -> None:
+    data = progress.load(tmp_path)
+    progress.set_step(data, "console", "claim", progress.DONE)  # id no longer in the registry
+    progress.set_step(data, "console", "install", progress.DONE)
+    progress.save(tmp_path, data)
+
+    steps = progress.load(tmp_path)["tools"]["console"]["steps"]
+
+    assert steps == {"install": progress.DONE}

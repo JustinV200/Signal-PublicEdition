@@ -1,6 +1,6 @@
 """Reads the open todos of one week plan, with their due markers and section.
 
-A plan todo looks like `- [ ] [chem-120] A24 Graph Traversal (due 2026-10-23 23:59) (mail)`.
+A plan todo looks like `- [ ] [chem-120] A64 Titration Curves (due 2026-10-23 23:59) (mail)`.
 The due marker is `(due YYYY-MM-DD[ HH:MM]` followed by `)`, `;` or `,`, as the KB
 conventions write it; a todo with no time is due at the end of that day. Todos
 under `## Overdue` are overdue whatever their markers say (they use "was due").
@@ -15,7 +15,7 @@ TAG = re.compile(r"\[(?P<tag>[A-Za-z0-9-]+)\]\s*")
 DUE_MARKER = re.compile(r"\(due (?P<day>\d{4}-\d{2}-\d{2})(?: (?P<clock>\d{1,2}:\d{2}))?(?=[);,])")
 # One innermost parenthetical: due markers, notes and the (mail)/(site) tag.
 PARENTHETICAL = re.compile(r"\([^()]*\)")
-# Space left before punctuation where a parenthetical was cut out ("Lab 2 , push").
+# Space left before punctuation where a parenthetical was cut out ("Lab 5 , push").
 SPACE_BEFORE_PUNCTUATION = re.compile(r"\s+([,;:.])")
 OVERDUE_HEADING = "## overdue"
 END_OF_DAY = time(23, 59)

@@ -3,8 +3,8 @@
 Timed events are converted to local time (or a given zone); all-day events keep
 their dates. Only the start, end, all-day flag, a cleaned and capped title, the
 calendar name and what an edit needs (the ids, whether the tool made it, whether
-it repeats, the owner's invite response) survive: event text comes from whoever
-sent the invite, so nothing else is kept.
+it repeats, the owner's invite response and reminders) survive: event text comes
+from whoever sent the invite, so nothing else is kept.
 """
 
 import re
@@ -13,7 +13,13 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, tzinfo
 from typing import Any
 
-from calendar_tool.google_api import CalendarInfo, invite_response, is_recurring, is_tool_event
+from calendar_tool.google_api import (
+    CalendarInfo,
+    invite_response,
+    is_recurring,
+    is_tool_event,
+    own_reminders,
+)
 
 MAX_TITLE_CHARS = 80
 MAX_CALENDAR_CHARS = 40
@@ -41,8 +47,10 @@ class AgendaEvent:
     calendar_id: str = ""
     is_mine: bool = False
     is_recurring: bool = False
-    # The owner's response when someone else invited him (needsAction, accepted, ...).
+    # The owner's response when someone else invited them (needsAction, accepted, ...).
     invite: str | None = None
+    # Minutes before the start; None when the read didn't include them (an event just written).
+    reminders: tuple[int, ...] | None = None
 
     def sort_key(self) -> tuple[datetime, bool, str]:
         """Start time, then all-day before timed on the same instant, then title."""
@@ -59,13 +67,14 @@ class AgendaEvent:
         }
 
     def to_detail_json(self) -> dict[str, Any]:
-        """to_json() plus what an edit needs: id, calendar_id, mine, recurring, invite."""
+        """to_json() plus id, calendar_id, mine, recurring, invite and reminders."""
         return self.to_json() | {
             "id": self.event_id,
             "calendar_id": self.calendar_id,
             "mine": self.is_mine,
             "recurring": self.is_recurring,
             "invite": self.invite,
+            "reminders": None if self.reminders is None else list(self.reminders),
         }
 
 
@@ -117,6 +126,7 @@ def normalize_event(
         is_mine=is_tool_event(raw),
         is_recurring=is_recurring(raw),
         invite=invite_response(raw),
+        reminders=own_reminders(raw, calendar.default_reminders),
     )
 
 

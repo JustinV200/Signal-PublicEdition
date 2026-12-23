@@ -1,4 +1,4 @@
-"""The handoff threshold, read from AGENTS.md section 4 so there's one source of truth.
+"""The handoff threshold, read from AGENTS.md so there's one source of truth.
 
 AGENTS.md says: hand off at "**N% of your context window**". This reads N, also when
 setup has wrapped it in a marker: "**<!-- setting:context-handoff-percent -->N<!-- /setting -->%".

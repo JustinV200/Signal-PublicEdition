@@ -7,6 +7,7 @@ an empty registry, so the real process DLL search path is never touched.
 import importlib.util
 import logging
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -46,7 +47,8 @@ def test_ignores_bin_dirs_without_dlls(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(
-    importlib.util.find_spec("nvidia") is None, reason="nvidia wheels not installed"
+    sys.platform != "win32" or importlib.util.find_spec("nvidia") is None,
+    reason="Windows DLLs; needs the nvidia wheels",
 )
 def test_default_roots_find_the_installed_cublas_and_cudnn() -> None:
     names = {path.parent.name for path in cuda_dlls.find_nvidia_bin_dirs()}
@@ -77,7 +79,9 @@ def test_warns_when_no_dlls_are_found(
     assert "no NVIDIA DLL directories found" in caplog.text
 
 
-def test_does_nothing_off_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_off_windows_no_dll_folders_are_added(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     make_lib(tmp_path, "cublas")
     monkeypatch.setattr(cuda_dlls.sys, "platform", "linux")
     monkeypatch.setenv("PATH", "original")

@@ -1,8 +1,8 @@
-"""TokenStore: one DPAPI-encrypted file per signed-in account, `.state/accounts/<alias>.bin`.
+"""TokenStore: one encrypted file per signed-in account, `.state/accounts/<alias>.bin`.
 
-Each file holds {"email", "refresh_token"} as JSON, encrypted for the current
-Windows user and locked to that user's ACL. Access tokens are never written to
-disk; they live only in memory (see sessions.py).
+Each file holds {"email", "refresh_token"} as JSON, encrypted by auth/secrets (DPAPI
+on Windows, keyring + AES-GCM on Linux) and locked to the owner (ACL or mode 0600).
+Access tokens are never written to disk; they live only in memory (see sessions.py).
 """
 
 import json
@@ -12,13 +12,14 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from mail_tool.auth import dpapi
 from mail_tool.auth.owner_acl import restrict_to_owner
-from mail_tool.errors import AccountError, ReauthRequired
+from mail_tool.auth.secrets import SecretStoreError, protect, unprotect
+from mail_tool.errors import AccountError, MailError, ReauthRequired
 
 BLOB_SUFFIX = ".bin"
-# Binds blobs to this tool, so another DPAPI user of the same account can't be fed them.
-DPAPI_ENTROPY = b"signal/tools/mail/refresh-token/v1"
+# Binds blobs to this tool (DPAPI entropy / AES-GCM associated data), so another tool's
+# blobs can't be fed to it.
+SECRET_ENTROPY = b"signal/tools/mail/refresh-token/v1"
 # Aliases become file names, so they're kept to a short, path-safe set.
 ALIAS_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 
@@ -58,18 +59,23 @@ class TokenStore:
 
         Raises:
             AccountError: The alias is invalid.
-            OSError, dpapi.DpapiError: The file couldn't be written or encrypted.
+            MailError: The token couldn't be encrypted (the message says why).
+            OSError: The file couldn't be written.
         """
         path = self._path(record.alias)
         plain = json.dumps({"email": record.email, "refresh_token": record.refresh_token})
-        _write_atomically(path, dpapi.protect(plain.encode("utf-8"), DPAPI_ENTROPY))
+        try:
+            blob = protect(plain.encode("utf-8"), SECRET_ENTROPY)
+        except SecretStoreError as error:
+            raise MailError(str(error)) from None  # messages never hold a token or key
+        _write_atomically(path, blob)
 
     def load(self, alias: str) -> AccountRecord:
         """Read and decrypt one account.
 
         Raises:
             AccountError: No account has this alias.
-            ReauthRequired: The file can't be decrypted or parsed.
+            ReauthRequired: The file can't be decrypted (the reason is in the message) or parsed.
         """
         path = self._path(alias)
         try:
@@ -77,9 +83,12 @@ class TokenStore:
         except FileNotFoundError:
             raise AccountError(self._unknown_message(alias)) from None
         try:
-            data = json.loads(dpapi.unprotect(blob, DPAPI_ENTROPY).decode("utf-8"))
+            data = json.loads(unprotect(blob, SECRET_ENTROPY).decode("utf-8"))
             return AccountRecord(path.stem, str(data["email"]), str(data["refresh_token"]))
-        except (dpapi.DpapiError, ValueError, KeyError, TypeError):
+        except SecretStoreError as error:
+            reason = f"The saved sign-in can't be decrypted ({error})"
+            raise ReauthRequired(path.stem, reason) from None
+        except (ValueError, KeyError, TypeError):
             # from None: the decrypted text (if any) must not ride along in the chain.
             raise ReauthRequired(path.stem, "The saved sign-in can't be decrypted") from None
 

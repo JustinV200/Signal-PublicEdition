@@ -7,7 +7,7 @@ classes and PortAudio's terminate/initialize are replaced with recorders.
 import pytest
 import sounddevice as sd
 
-from audiohub.audio import AudioStreamError, DeviceNotFoundError, streams
+from audiohub.audio import AudioStreamError, streams
 
 
 class RecordingStream:
@@ -98,9 +98,9 @@ def test_renumbered_devices_are_found_after_a_reconnect(portaudio, fake_portaudi
     assert stream.kwargs["device"] == 7
 
 
-def test_unknown_spec_raises_device_not_found(portaudio):
-    with pytest.raises(DeviceNotFoundError):
-        streams.open_mono_stream("input", "nonexistent", callback=print)
+def test_unknown_spec_falls_back_to_the_connected_headset(portaudio):
+    stream = streams.open_mono_stream("input", "nonexistent", callback=print)
+    assert stream.kwargs["device"] == 5
 
 
 def test_portaudio_refusal_names_the_device(portaudio, monkeypatch):

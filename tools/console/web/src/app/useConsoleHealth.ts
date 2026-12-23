@@ -1,6 +1,6 @@
 // Reads the console's own checks (GET /api/health) into the store: once at
-// sign-in (the status line's pointer and the `state unknown` cause need them),
-// again each time System opens, on the Refresh button and on System's Check
+// sign-in (the `state unknown` cause needs them),
+// again each time Settings opens, on the Refresh button and on Settings' Check
 // again. Never on a timer: each read scans the process table on the server.
 // A failed read keeps the last rows and says why; a 401 signs the page out.
 import { useEffect, useState } from "react";
@@ -10,17 +10,17 @@ import { useStore } from "../state";
 /**
  * Keeps `state.health` filled. Mounted once, by the shell.
  *
- * @param isSystemOpen System is the current view; each opening reads again (leaving does not).
+ * @param isSettingsOpen Settings is the current view; each opening reads again (leaving does not).
  */
-export function useConsoleHealth(isSystemOpen: boolean): void {
+export function useConsoleHealth(isSettingsOpen: boolean): void {
   const { state, dispatch } = useStore();
   const { refreshTick, healthTick } = state;
-  // Counts System's openings, set during render (React's "adjust state when props change").
-  const [wasOpen, setWasOpen] = useState(isSystemOpen);
+  // Counts Settings' openings, set during render (React's "adjust state when props change").
+  const [wasOpen, setWasOpen] = useState(isSettingsOpen);
   const [openings, setOpenings] = useState(0);
-  if (wasOpen !== isSystemOpen) {
-    setWasOpen(isSystemOpen);
-    if (isSystemOpen) setOpenings((count) => count + 1);
+  if (wasOpen !== isSettingsOpen) {
+    setWasOpen(isSettingsOpen);
+    if (isSettingsOpen) setOpenings((count) => count + 1);
   }
 
   useEffect(() => {

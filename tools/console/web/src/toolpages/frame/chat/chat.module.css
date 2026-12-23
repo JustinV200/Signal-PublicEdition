@@ -1,0 +1,125 @@
+/* The chat box and Main's reply panel (ds3 frame spec 3.8). The box sits on a strip
+   that is sticky at the bottom of the scroller (frame.module.css); the strip is
+   frosted where the theme has frost, and the reply panel inside it stays solid
+   (a frost inside a frost blurs nothing). Tokens only. */
+.chat {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.box {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sp-3) 1.5ch;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-height);
+  padding: 0 var(--sp-5);
+  font-size: var(--font-small);
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--bg-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  white-space: nowrap;
+}
+
+/* The box stands in the scroller's bottom padding (shell `.main`, kept for the page under it), so
+   the browser takes it for covered and would scroll the page at each key. A scroll margin on the
+   box doesn't stop that; dropping the padding while you type does. */
+main:has(.textarea:focus) {
+  scroll-padding-bottom: 0;
+}
+
+.textarea {
+  width: 100%;
+  min-height: var(--control-height);
+  resize: none;
+  padding: calc((var(--control-height) - var(--row)) / 2 - var(--border-width)) 1.5ch;
+  color: var(--fg);
+  font: inherit;
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.textarea::placeholder {
+  color: var(--fg-2);
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 1.5ch;
+  font-size: var(--font-small);
+  color: var(--fg-2);
+}
+
+.failed {
+  color: var(--error);
+  font-weight: 600;
+}
+
+/* Main's reply: solid, scrolls inside itself past 40vh so the box never leaves the screen. */
+.reply {
+  max-height: 40vh;
+  overflow: auto;
+  padding: var(--sp-5) 2ch;
+  background: var(--bg-2);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sheet);
+}
+
+.replyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 2ch;
+  margin-bottom: var(--sp-3);
+}
+
+.replyWho {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.replyMeta {
+  font-size: var(--font-small);
+  color: var(--fg-2);
+}
+
+.replyButtons {
+  display: inline-flex;
+  gap: 1ch;
+}
+
+.replyRow {
+  margin-top: var(--sp-3);
+}
+
+/* Under 860px the chip takes its own row's start, and Send moves under the box. */
+@media (max-width: 859.98px) {
+  .box {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .sendWrap {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
+
+/* Send and the caption a disabled Send adds, in one grid cell. */
+.sendWrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 1ch;
+  justify-content: flex-end;
+}

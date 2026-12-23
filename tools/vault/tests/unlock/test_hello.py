@@ -1,5 +1,7 @@
 """Hello unlocker with a fake signer (no Hello device): KEK derivation, determinism, wiping."""
 
+import sys
+
 import pytest
 
 from vault.unlock import UnlockError
@@ -63,6 +65,7 @@ async def test_signatures_are_wiped_after_deriving():
     assert signer.handed_out and not any(signer.handed_out[0])
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="WinRT is Windows-only")
 @pytest.mark.asyncio
 async def test_hello_is_supported_query_returns_a_bool():
     from vault.unlock.hello_winrt import is_hello_supported

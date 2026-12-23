@@ -1,11 +1,10 @@
 """Check and read one local file for upload_file or read_download. Pure: no browser.
 
 A file is read only when all of these hold:
-- before any filesystem call, the path is a plain drive-letter path (no UNC
-  share, which would open an SMB connection and leak an NTLM handshake, no
-  \\?\\ or \\.\\ prefix, no device name such as CON or nul.txt, no ":" past
-  the drive) whose normalized form is inside one of the roots ([uploads]
-  roots, or the downloads folder);
+- before any filesystem call, the path is a plain absolute one (plain_path:
+  on Windows a drive-letter path, so no UNC share, which would open an SMB
+  connection and leak an NTLM handshake) whose normalized form is inside one of
+  the roots ([uploads] roots, or the downloads folder);
 - no part of it, walked from the drive root down with lstat before anything
   follows a link, is a symlink, junction or other reparse point (so a link to
   a network share is never followed);
@@ -27,13 +26,14 @@ never echo file content.
 
 import mimetypes
 import os
-import re
 import stat
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
 
 from browser_tool.actions.errors import ActionError
+from browser_tool.actions.local_files.plain_path import plain_path
 
 VAULT_DIR_NAME = "signal-vault"
 # tools/browser/.state, where the desktop browser's cookies are saved (cookie_store).
@@ -43,19 +43,15 @@ KEY_SUFFIXES = frozenset(
 )
 KEY_NAME_PREFIXES = ("id_rsa", "id_dsa", "id_ecdsa", "id_ed25519")
 DEFAULT_MIME = "application/octet-stream"
-# On Windows, os.open needs O_BINARY to read bytes unchanged (0 elsewhere).
-OPEN_FLAGS = os.O_RDONLY | getattr(os, "O_BINARY", 0)
-REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
-# "C:\..." or "C:/...": a drive letter, one separator, then not a second one.
-DRIVE_PATH_RE = re.compile(r"[A-Za-z]:[\\/](?![\\/])")
-# Windows device names, which open a device whatever the folder or extension.
-DEVICE_NAME_RE = re.compile(r"con|prn|aux|nul|com[1-9]|lpt[1-9]", re.IGNORECASE)
-
-NOT_ABSOLUTE = (
-    "refused: give the file's full path on a drive (e.g. C:\\src\\Signal\\life\\...); "
-    "network shares and device paths are never opened"
+# On Windows, os.open needs O_BINARY to read bytes unchanged. On Linux, a link or
+# FIFO swapped in after the checks mustn't be followed or block the open.
+OPEN_FLAGS = (
+    os.O_RDONLY
+    | getattr(os, "O_BINARY", 0)
+    | getattr(os, "O_NOFOLLOW", 0)
+    | getattr(os, "O_NONBLOCK", 0)
 )
-DEVICE_NAME = "refused: that names a Windows device or a data stream, not a file"
+REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
 NOT_FOUND = "refused: no such file"
 NOT_DIRECT = "refused: the path goes through a link, junction or short name; use the real path"
 OUTSIDE_ROOTS = "refused: the file must come from {roots}"
@@ -92,7 +88,7 @@ def read_checked_file(path: str, roots: Sequence[Path], max_bytes: int) -> Check
     Raises:
         ActionError: With the reason the file is refused.
     """
-    given = _plain_drive_path(path)
+    given = plain_path(path)
     # Lexical first, so nothing outside the roots is ever touched on disk.
     _ensure_inside(Path(os.path.abspath(given)), [Path(os.path.abspath(root)) for root in roots])
     resolved = _resolve_directly(given)
@@ -105,27 +101,6 @@ def read_checked_file(path: str, roots: Sequence[Path], max_bytes: int) -> Check
     data = _read_same_file(resolved, checked, max_bytes)
     mime = mimetypes.guess_type(resolved.name)[0] or DEFAULT_MIME
     return CheckedFile(resolved.name, data, mime)
-
-
-def _plain_drive_path(path: str) -> Path:
-    """`path` as a Path, checked without touching the filesystem.
-
-    Raises:
-        ActionError: NOT_ABSOLUTE for anything but a plain drive-letter path,
-            DEVICE_NAME for a device name or a ":" past the drive.
-    """
-    if not DRIVE_PATH_RE.match(path):
-        raise ActionError(NOT_ABSOLUTE)
-    given = Path(path)
-    for part in given.parts[1:]:
-        # Windows reads the name before the first dot, trailing spaces dropped:
-        # "nul.txt" and "CON .log" are devices too.
-        if ":" in part or DEVICE_NAME_RE.fullmatch(part.split(".")[0].rstrip(" ")):
-            raise ActionError(DEVICE_NAME)
-    # abspath is lexical (GetFullPathNameW); it must still give a drive path.
-    if not DRIVE_PATH_RE.match(os.path.abspath(given)):
-        raise ActionError(NOT_ABSOLUTE)
-    return given
 
 
 def _ensure_inside(path: Path, roots: Sequence[Path]) -> None:
@@ -159,8 +134,10 @@ def _resolve_directly(given: Path) -> Path:
         resolved = given.resolve(strict=True)
     except (OSError, RuntimeError):
         raise ActionError(NOT_FOUND) from None
-    if _folded(resolved) != _folded(absolute) or ":" in resolved.name:
-        raise ActionError(NOT_DIRECT)  # ":" also refuses an NTFS alternate data stream
+    # On Windows ":" also refuses an NTFS alternate data stream.
+    has_stream = sys.platform == "win32" and ":" in resolved.name
+    if _folded(resolved) != _folded(absolute) or has_stream:
+        raise ActionError(NOT_DIRECT)
     return resolved
 
 
@@ -176,7 +153,7 @@ def _ensure_no_links(absolute: Path) -> None:
     for part in [*reversed(absolute.parents), absolute]:
         try:
             info = os.lstat(part)
-        except OSError:
+        except (OSError, ValueError):  # ValueError: a lone surrogate Linux can't encode
             raise ActionError(NOT_FOUND) from None
         is_reparse = getattr(info, "st_file_attributes", 0) & REPARSE_POINT
         if stat.S_ISLNK(info.st_mode) or is_reparse:

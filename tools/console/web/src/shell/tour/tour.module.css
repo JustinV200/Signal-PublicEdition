@@ -1,0 +1,55 @@
+/* The new shell's tour bar: the shared .panel marked by an accent rule on its
+   left (an inset shadow) and the TOUR label. Tokens only. */
+.tour {
+  margin-block: var(--sp-4);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2ch;
+  padding-bottom: var(--sp-3);
+}
+
+/* The label and the buttons in two grid columns, so a longer tab name never
+   moves the buttons; below 720px the buttons get a row of their own under the
+   label, starting at its left edge. */
+.tourHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.tourButtons {
+  display: inline-flex;
+  gap: 1ch;
+}
+
+/* Next and Finish take one width, so End tour stays put at the last stop. */
+.tourButtons > :nth-child(2) {
+  min-width: 10ch;
+  justify-content: center;
+}
+
+.note {
+  color: var(--fg-2);
+  padding-bottom: var(--sp-4);
+}
+
+/* A stop's words scroll in their own box past 30vh, so on a short window part
+   of the tab still shows below the bar and the buttons above never move. */
+.tourNote {
+  max-height: 30vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+@media (max-width: 720px) {
+  .tourHead {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--sp-3);
+  }
+}

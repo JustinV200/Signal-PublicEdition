@@ -2,8 +2,9 @@
 
 Nested sessions run inside the lead's chamber tools (spike notes, not published:
 a nested query works from an SDK MCP tool handler). Each one gets no settings,
-strict MCP config and a JSON-schema output, and is bounded by a timeout so a
-stuck session fails closed instead of hanging the lead.
+strict MCP config, verbatim prompts (no `@path` expansion) and a JSON-schema
+output, and is bounded by a timeout so a stuck session fails closed instead of
+hanging the lead.
 """
 
 import asyncio
@@ -30,12 +31,12 @@ SESSION_ENV = {
 
 
 def nested_options(
-    model: str, cwd: Path, system_prompt: str, schema: dict[str, Any], **overrides: Any
+    model: str | None, cwd: Path, system_prompt: str, schema: dict[str, Any], **overrides: Any
 ) -> ClaudeAgentOptions:
     """Options for a nested, settings-free, schema'd session.
 
     Args:
-        model: The model (config.fetch_model).
+        model: The model, already capped at the ceiling (agents.options.run_model).
         cwd: The run folder.
         system_prompt: The whole system prompt (no Claude Code preset).
         schema: The JSON schema the final output must match.
@@ -49,6 +50,8 @@ def nested_options(
         "cwd": str(cwd),
         "tools": [],
         "setting_sources": [],
+        # Prompts carry page and mail text: the CLI must not expand `@path` and the like in them.
+        "verbatim_prompts": True,
         "strict_mcp_config": True,
         "mcp_servers": {},
         "system_prompt": system_prompt,

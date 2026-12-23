@@ -8,8 +8,8 @@ from whiteboard.display.server.board import (
     Highlight,
     Marker,
 )
-from whiteboard.display.server.page_routes import STATIC_DIR
 from whiteboard.display.server.requests import night_seed, read_json_object
+from whiteboard.display.server.static_files import STATIC_DIR
 
 __all__ = [
     "DISPLAY_MODES",

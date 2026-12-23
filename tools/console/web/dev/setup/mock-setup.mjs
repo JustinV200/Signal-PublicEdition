@@ -14,6 +14,8 @@ import { runCommand } from "./mock-setup-cli.mjs";
 
 const RUN_PATH = "/api/setup/run";
 const TERMINAL_PATH = "/api/setup/terminal";
+const STATUS_PATH = "/api/setup/status";
+const STATUS_REFRESH_PATH = "/api/setup/status/refresh";
 // Commands that only read, which run beside anything (setup_cli/requests.py READ_ONLY).
 const READ_ONLY = new Set(["intro", "list", "plan", "status", "tour", "prereqs", "doc"]);
 const WRITING = new Set(["wire", "choose", "auto", "apply", "mark", "config", "samples"]);
@@ -135,6 +137,22 @@ async function runSetup(res, body, { json, setupFail, setupFresh, setupDone, set
   }
 }
 
+/** GET /api/setup/status and POST .../refresh: the status rows as the server's cache answers. */
+function answerStatus(res, { json, setupFail, setupFresh, setupDone, setupAll }) {
+  if (setupFail) return json(res, 502, { error: "can't read setup status: broken progress file" });
+  const { lines } = runCommand(
+    { command: "status" },
+    { isFirstRun: setupFresh, isAllDone: setupDone, isAllPicked: setupAll },
+  );
+  const rows = JSON.parse(lines.join("\n"));
+  return json(res, 200, {
+    rows,
+    checkedAt: new Date().toISOString(),
+    refreshing: false,
+    error: null,
+  });
+}
+
 /**
  * Answers the setup routes (`req`, its `res` and parsed `url`); false for any other path.
  *
@@ -144,6 +162,14 @@ async function runSetup(res, body, { json, setupFail, setupFresh, setupDone, set
  */
 export async function handleSetup(req, res, url, options) {
   const { json, readJson } = options;
+  const isStatus =
+    (req.method === "GET" && url.pathname === STATUS_PATH) ||
+    (req.method === "POST" && url.pathname === STATUS_REFRESH_PATH);
+  if (isStatus) {
+    if (req.method === "POST") await readJson(req);
+    answerStatus(res, options);
+    return true;
+  }
   if (req.method !== "POST") return false;
   if (url.pathname === TERMINAL_PATH) {
     const body = await readJson(req);

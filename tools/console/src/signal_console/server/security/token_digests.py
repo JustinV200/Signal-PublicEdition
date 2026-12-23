@@ -1,7 +1,7 @@
 """The page session tokens' SHA-256 digests on disk, so open windows survive a server restart.
 
 Only digests go in the file, never a token: a digest lets the restarted server
-recognise a token it minted before, but can't be sent as one. The file is
+recognise a token it minted before, but can't be sent as one. The state folder is
 locked to the current user before every write (state_files), and a lock that
 fails fails the write.
 """
@@ -36,6 +36,7 @@ def save_digests(path: Path, digests: list[str]) -> None:
     """Replace the saved digests, owner-only.
 
     Raises:
-        OSError: The file couldn't be locked (then nothing goes in) or written.
+        OSError: The folder couldn't be locked (then nothing is written), or the file
+            couldn't be written or locked.
     """
     write_json(path, {DIGESTS_KEY: digests}, is_private=True)

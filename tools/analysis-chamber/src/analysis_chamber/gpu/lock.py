@@ -1,17 +1,17 @@
-"""Cross-process exclusive GPU lock (msvcrt byte lock on state_dir/gpu.lock).
+"""Cross-process exclusive GPU lock (byte lock on state_dir/gpu.lock).
 
 Part of analysis_chamber.gpu. The OS drops the lock if the holder dies.
 """
 
 from __future__ import annotations
 
-import msvcrt
 import subprocess
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from analysis_chamber.gpu.byte_lock import try_lock, unlock
 from analysis_chamber.gpu.job_object import KillOnCloseJob
 
 LOCK_FILE_NAME = "gpu.lock"
@@ -37,8 +37,7 @@ def gpu_lock(state_dir: Path, timeout_s: float | None = None) -> Iterator[None]:
     with open(state_dir / LOCK_FILE_NAME, "a+b") as handle:
         while True:
             try:
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                try_lock(handle)
                 break
             except OSError:  # held by another process
                 if deadline is not None and time.monotonic() >= deadline:
@@ -49,8 +48,7 @@ def gpu_lock(state_dir: Path, timeout_s: float | None = None) -> Iterator[None]:
         try:
             yield
         finally:
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            unlock(handle)
 
 
 def run_locked(state_dir: Path, cmd: list[str]) -> int:
@@ -62,11 +60,11 @@ def run_locked(state_dir: Path, cmd: list[str]) -> int:
     with gpu_lock(state_dir):
         job = KillOnCloseJob()
         try:
-            child = subprocess.Popen(cmd)
+            child = subprocess.Popen(cmd, **job.popen_kwargs())
             # shortcut: the child may spawn grandchildren before it joins the job (they then
             # escape); upgrade to CREATE_SUSPENDED if that ever matters.
             try:
-                job.add(int(child._handle))  # noqa: SLF001 - Popen exposes no public handle
+                job.add(job.process_id(child))
             except OSError:
                 child.kill()  # an unjobbed child could outlive us and keep the GPU
                 child.wait()

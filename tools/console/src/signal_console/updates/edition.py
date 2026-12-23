@@ -1,7 +1,7 @@
 """The edition gate: updates exist only in a public-edition checkout (spec 7.1).
 
 The public checkout commits a repo-root `.signal-edition` file holding `public`;
-this private repo never has one, so every update surface stays off here.
+without it every update surface stays off.
 """
 
 from pathlib import Path

@@ -11,6 +11,7 @@ repo-level shared Python package exists (tools must not import each other).
 import dataclasses
 import ipaddress
 import logging
+import math
 import os
 import re
 import tomllib
@@ -20,6 +21,7 @@ from typing import Any
 
 from browser_tool.config.confirm_categories import ALL_CATEGORIES, RETIRED_CATEGORIES
 from browser_tool.config.paths import DEFAULT_CONFIG_PATH, is_network_path, resolve_tool_path
+from browser_tool.config.pattern_safety import patterns_problem
 from browser_tool.config.settings import DuoSettings, Settings, VisitSettings
 
 logger = logging.getLogger(__name__)
@@ -49,12 +51,14 @@ def load_settings(path: Path | None = None) -> Settings:
 
     Raises:
         ConfigError: On a missing explicit file, invalid TOML, an unknown section or
-            key, a wrong type, a non-positive number, an invalid regex pattern, an
+            key, a wrong type, a non-positive number, an invalid or unsafe regex pattern
+            (more than 20, over 200 characters, or one that could backtrack forever), an
             unknown [gates] always_confirm category, a voice hub address that
             isn't a loopback IP and port, a [duo] site_names entry that isn't an
             exact hostname with a short plain name, an [uploads] root or [downloads]
-            folder on a network share or drive, or a [visit] login_host without its
-            login_credential and login_from_hosts.
+            folder on a network share or drive, a [visit] login_host without its
+            login_credential and login_from_hosts, or signin_hosts without sso_host and
+            school_domain.
     """
     if path is None:
         if not DEFAULT_CONFIG_PATH.is_file():
@@ -86,7 +90,7 @@ def settings_from_dict(data: dict[str, Any], source: str = "<settings>") -> Sett
             raise ConfigError(f"{source}: [{name}] must be a table")
         sections[name] = _build_section(section_types[name], table, f"{source}: [{name}]")
     settings = _drop_retired_categories(Settings(**sections), source)
-    _check_patterns_compile(settings.gates.patterns, source)
+    _check_patterns_safe(settings.gates.patterns, source)
     _check_categories(settings.gates.always_confirm, source)
     _check_hub_address(settings.duo, source)
     _check_site_names(settings.duo, source)
@@ -118,6 +122,14 @@ def _coerce(value: Any, expected: Any, where: str) -> Any:
         is_number = isinstance(value, int | float) and not isinstance(value, bool)
         if not is_number or (expected is int and not isinstance(value, int)) or value <= 0:
             raise ConfigError(f"{where} must be a positive {expected.__name__}")
+        # inf, nan (nan fails `<= 0` too, but not `> 0`) and ints too big for a float would
+        # crash later arithmetic and round(), so they stop here.
+        try:
+            finite = math.isfinite(value) and math.isfinite(expected(value))
+        except OverflowError:
+            finite = False
+        if not finite:
+            raise ConfigError(f"{where} must be a positive {expected.__name__}")
         return expected(value)
     if expected is str:
         if not isinstance(value, str) or not value:
@@ -137,12 +149,11 @@ def _coerce(value: Any, expected: Any, where: str) -> Any:
     return tuple(value)
 
 
-def _check_patterns_compile(patterns: tuple[str, ...], source: str) -> None:
-    for pattern in patterns:
-        try:
-            re.compile(pattern)
-        except re.error as error:
-            raise ConfigError(f"{source}: [gates] bad pattern {pattern!r}: {error}") from error
+def _check_patterns_safe(patterns: tuple[str, ...], source: str) -> None:
+    """Refuse patterns that don't compile or could freeze the server (see pattern_safety)."""
+    problem = patterns_problem(patterns)
+    if problem:
+        raise ConfigError(f"{source}: [gates] bad pattern {problem}")
 
 
 def _drop_retired_categories(settings: Settings, source: str) -> Settings:
@@ -220,7 +231,8 @@ def _check_cookie_file(cookie_file: str, source: str) -> None:
 
 
 def _check_visit_login(visit: VisitSettings, source: str) -> None:
-    """A login host needs the credential and the hosts it may be reached from.
+    """A login host needs the credential and the hosts it may be reached from, and
+    sign-in hosts need the school's SSO host and cookie domain.
 
     Without login_from_hosts no fill could pass the service check, so a config
     that sets only part of the login keys is a mistake, not a choice.
@@ -232,6 +244,9 @@ def _check_visit_login(visit: VisitSettings, source: str) -> None:
             f"{source}: [visit] login_host, login_credential and login_from_hosts "
             "go together: set all three or none"
         )
+    # Without them a sign-in launch would clear no cookies and miss the SSO page.
+    if visit.signin_hosts and not (visit.sso_host.strip(". ") and visit.school_domain.strip(". ")):
+        raise ConfigError(f"{source}: [visit] signin_hosts needs sso_host and school_domain")
 
 
 def _read_toml(path: Path) -> dict[str, Any]:
@@ -242,5 +257,7 @@ def _read_toml(path: Path) -> dict[str, Any]:
         raise ConfigError(f"config file not found: {path}") from error
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{path}: invalid TOML: {error}") from error
+    except RecursionError as error:
+        raise ConfigError(f"{path}: invalid TOML: nested too deeply") from error
     except OSError as error:
         raise ConfigError(f"cannot read config file {path}: {error}") from error

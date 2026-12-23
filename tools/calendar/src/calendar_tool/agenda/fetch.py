@@ -23,7 +23,7 @@ def fetch_agenda(
 
     Args:
         client: The API client.
-        now: A timezone-aware "now"; ongoing events are included.
+        now: A timezone-aware "now", or any other start; events under way then are included.
         days: How far ahead to look.
         zone: The zone for timed events; None means this PC's local time.
 

@@ -14,7 +14,9 @@ from analysis_chamber.security.common.edits import text_after_edit
 # Headless Windows sessions get PowerShell, not Bash (tool-isolation spike, section 2).
 SHELL_TOOLS = frozenset({"Bash", "PowerShell"})
 FILE_WRITE_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
-SCRIPT_SUFFIXES = frozenset({".py", ".ps1", ".psm1", ".sh", ".bash", ".bat", ".cmd", ".ipynb"})
+SCRIPT_SUFFIXES = frozenset(
+    {".py", ".ps1", ".psm1", ".sh", ".bash", ".zsh", ".bat", ".cmd", ".ipynb"}
+)
 # Scripts whose text is Python, not shell: no command lines, and `>` is a comparison.
 PYTHON_SUFFIXES = frozenset({".py", ".ipynb"})
 

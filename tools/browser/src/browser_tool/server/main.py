@@ -9,10 +9,15 @@ import logging
 import sys
 from pathlib import Path
 
-from browser_tool.config import ConfigError, load_settings
+from signal_jsonstate import StateFileError
+
+from browser_tool.config import ConfigError, Settings, load_settings
+from browser_tool.core_dumps import disable_core_dumps
 from browser_tool.gates import DialogConfirmer
+from browser_tool.rules import governed_settings
 from browser_tool.server.app import build_server
 from browser_tool.server.check import check_summary
+from browser_tool.server.live_gates import LiveGates
 from browser_tool.server.wiring import BACKEND_DOCKER, BACKEND_LOCAL, BACKENDS, build_context
 
 logger = logging.getLogger("browser_tool")
@@ -33,6 +38,7 @@ def main(argv: list[str] | None = None) -> None:
     Raises:
         SystemExit: With code 2 when the config is invalid, or --check's exit code.
     """
+    disable_core_dumps()
     args = _parse_args(argv)
     if args.check:
         code, summary = check_summary(args.config)
@@ -40,13 +46,27 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(code)
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format=LOG_FORMAT)
     try:
-        settings = load_settings(args.config)
+        settings = _governed(load_settings(args.config), args.config)
         confirmer = DialogConfirmer(settings.gates.confirm_timeout_s)
         ctx = build_context(args.backend, settings, confirmer, args.config)
     except (ConfigError, ValueError) as error:
         logger.error("browser-tool cannot start: %s", error)
         raise SystemExit(EXIT_CONFIG_ERROR) from None
-    build_server(ctx, is_docker=args.backend == BACKEND_DOCKER).run("stdio")
+    live = LiveGates(args.config, settings.gates)
+    build_server(ctx, is_docker=args.backend == BACKEND_DOCKER, live=live).run("stdio")
+
+
+def _governed(settings: Settings, config_path: Path | None) -> Settings:
+    """The settings to run with: the file's, held back to the approved record.
+
+    A missing record is adopted from the file here (trust on first use). If the record
+    can't be written the server still starts, with the file's settings.
+    """
+    try:
+        return governed_settings(settings, config_path, adopt=True).settings
+    except (StateFileError, OSError) as error:
+        logger.warning("could not check the approved-rules record: %s", error)
+        return settings
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:

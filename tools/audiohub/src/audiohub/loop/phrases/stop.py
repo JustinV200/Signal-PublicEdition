@@ -1,7 +1,7 @@
 """Spoken stop commands: "Claude, stop" and "Claude, cancel" interrupt Claude.
 
 Only a request that is nothing but a stop command counts, so "Claude, stop
-the music" still goes to the brain as an ordinary request.
+the music" is still an ordinary request (the fast path pauses the music).
 """
 
 from .tokens import words

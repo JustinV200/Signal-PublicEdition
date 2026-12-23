@@ -1,0 +1,42 @@
+# skills/imports
+
+Skill import, review and Approve (spec 7.5a, plan D9 and D13). An imported skill is untrusted until the owner allows it in a desktop dialog.
+
+## Flow
+
+1. **Import** (`sources/folder.py`, `sources/git.py`) reads the skill into memory, checks it and copies it into the quarantine, `tools/console/.state/skills-pending/<name>/` (`pending.py`). That folder is outside every agent's skills path, and project deny rules in `.claude/settings.json` keep agent Read, Edit and Write out of it.
+   - Folder: an absolute local path (UNC and device paths refused). Git: `https://` only, cloned shallow with `-c protocol.allow=never -c protocol.https.allow=always -c core.hooksPath=<null device>`, `--no-recurse-submodules`, no tags, LFS smudge off, `core.symlinks=false`, `core.longpaths=false` (whatever the user's config says) and no credential helper (`credential.helper=`, `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`), so nothing can prompt for a sign-in. Symlinks and submodules are refused from git's index; the clone is deleted once read.
+   - A link or a submodule is named in our escaping, and a failed clone or listing is said in our words: git's own are never shown.
+   - Both refuse symlinks, junctions and other reparse points, hardlinks and special files, and cap the size (5 MB) and file-and-folder count (300) (`snapshot.py`, `limits.py`).
+   - SKILL.md's frontmatter must be plain (`catalog.loose_name_reason`): opened and closed by exact `---` lines, only plain column-0 `key: value` lines with their indented continuations, and at most one `name:` key, and no line inside holding `---` (Claude Code ends the block there). SKILL.md must be UTF-8 text with no NUL byte. An indented block, a quoted or spaced key, `?`, flow or merge keys, or a second `name` is refused, because the CLI shows a skill command under frontmatter `name` (the folder name also works), so no reader of the file may take a different name from it. Approve runs the same check again.
+   - An import installs one skill and nothing Claude Code loads as something else (`refuse_more_than_a_skill` in `skills/imports/sources/names.py`, at import and at Approve, every source). Refused: any `.claude-plugin` or `.claude` folder at any depth, in any case (a plugin's hooks run in every session); a name to install under that isn't `[a-z][a-z0-9]*(-[a-z0-9]+)*` (up to 64), or is reserved: `synced` and `anthropic-skills` (Claude Code's), YAML's `true`, `false`, `null`, `yes`, `no`, `on`, `off`, `y`, `n`, and Windows device names; and a SKILL.md whose raw `name:` line, after any rename, holds anything but nothing or the checked name (bare or in one pair of quotes), or is followed by anything but empty lines before the next key.
+   - The name is the requested one, else SKILL.md's `name`, else the folder or repo name. A rename rewrites the `name:` line (the installed folder takes the new name too). The daemon is asked for main's commands (through the tree, never `ensure_main`, so a stopped main isn't restarted; the check is refused while main isn't running) every time, re-imports included (refused, not skipped, while it can't answer). A session command's name (`clear`, `compact`, their aliases...) is always refused. Otherwise installed skills are checked next, since the agent's command list also holds every loaded skill, and any other command or alias name is refused (`commands.py`). A repo or plugin skill's name must be renamed; the user's own skill of that name, or an import already waiting, can be replaced (`replace: true`).
+   - A name that can't be installed comes back as a clash (`isTaken: false`, `canReplace: false`) with a suggested name, and a command's name as a clash too, so the page offers the rename.
+   - Every write, into quarantine or into the skills folder, is read back (`snapshot.write_tree`): a different digest refuses it, which catches names this PC stores differently (only case apart, trailing dots and spaces, devices, the same path twice). On Windows a path too long, where it is written or where it is moved to, is refused before anything is written.
+   - No refusal carries the author's words or the operating system's (`words.py`): a file name is quoted, its hidden characters marked and long ones cut; a disk error is one of four sentences.
+   - A record's source and reviewed hash belong to the files beside it: one lock, shared by every `PendingStore`, covers reading, marking a review, the swap on save, and removal. `save` checks `replace` again under it, so two imports of one name can't both land.
+   - A replaced or removed import is renamed to `.old-<hex>/` first and deleted afterwards, so it is never left half deleted; a replaced one is put back if the new one can't be moved in.
+2. **Review** (`review.py`) hashes every file and records the snapshot hash as reviewed. Text files come back whole; binary files as name, size and hash, "binary, not shown". A re-import of an installed skill carries the diff (`diff.py`). One review compares at most 2,000 lines in all; a changed file past that, or whose installed copy is binary, is shown whole, with a note.
+3. **Approve** (`approve.py`) reads and hashes the quarantine again. If the hash isn't the reviewed one (or the page's), it returns the review again (`ChangedSinceReview`). It re-checks the frontmatter and the name, then shows the `packages/confirm` dialog naming the skill, source, file count and snapshot hash. Only Allow installs, from the bytes hashed before the dialog, into `~/.claude/skills/<name>/` (written and, for a replace, set aside in `~/.claude/signal-skill-work/<hex>/`, never in the skills folder, where Claude Code would load it; a failed swap puts the old copy back). An install folder that resolves inside the repo is refused. An installed copy whose paths are too long to move aside is refused before anything moves. A failed delete of the work folder still answers installed, with a `note` saying where it is. A linked `signal-skill-work` refuses the install. Checked with the real CLI (2.1.354) on a temporary config folder: a control skill in `skills/` loaded, and nothing in `signal-skill-work/` did. Deny, a timeout or a closed dialog installs nothing and the import stays waiting. After an install the waiting import is removed only if it still hashes to what was installed, so a newer one stays; a failed removal leaves it listed and still answers installed.
+
+## Public API (`signal_console.skills.imports`)
+
+- `ImportContext` (pending store, repo root, home, command source, dialog, git runner) and `default_context(daemon)`.
+- `ImportRequest(name=None, replace=False)`.
+- `import_folder(context, folder, request)`, `import_git(context, url, request)`: the pending summary `{name, source, fileCount, digest, replaces}`.
+- `open_review(context, name)`, `approve(context, name, digest)`, `list_pending(context)`, `discard(context, name)`.
+- `ImportRefused` (and `NameClash`, `ChangedSinceReview`): the reason in words; `payload()` is the routes' 409 body.
+- `os_error_words(error)`: a disk error in our words.
+- `admit(context, snapshot, source, fallback_name, request)` in `skills/imports/sources` is the shared last step; Make one with Claude (c05) imports its draft through `import_folder`.
+
+Routes: `server/routes/skills/import.py` and `approve.py` (door: local; the phone door never has them).
+
+## Known gaps
+
+- A console killed between a save's two renames leaves the import missing from Not approved, with the earlier one in `.state/skills-pending/.old-<hex>/` and the new one in `.incoming-<hex>/new/`. Importing it again works; nothing restores or sweeps them.
+- A console killed between an install's two renames leaves the skill's name missing and the old copy in `~/.claude/signal-skill-work/<hex>/old/`. The next import of the name works; nothing restores or sweeps the old copy.
+- The deny rules cover the CLI's file tools and the Bash commands that name the folder; a shell read that doesn't name it (or PowerShell) can still reach it, as `secret_rules.py` notes for `.state`. The hash check at Approve still stops a changed file from installing.
+- The dialog shares `packages/confirm`'s same-user limit: a determined local process can click a window.
+- A git clone is capped by time (120 s), not by download size; the size cap applies once it's on disk.
+
+Depends on `skills/catalog`, `actions` (`is_invisible`), `agents` (the daemon client) and `packages/confirm`.

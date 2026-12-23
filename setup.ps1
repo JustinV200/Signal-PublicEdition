@@ -17,5 +17,11 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 Set-Location $PSScriptRoot
 # The first run is silent for a while (uv may fetch Python and build the venv), so say so.
 Write-Host 'Getting setup ready (first run takes a minute)...'
-uv run --project tools/setup --frozen --quiet setup @args
+# --no-sync would make an empty venv, so build it here when setup's entry point is missing
+# (also repairs a half-built venv). $ErrorActionPreference doesn't catch a native exit code.
+if (-not (Test-Path tools/setup/.venv/Scripts/setup.exe)) {
+    uv sync --project tools/setup --frozen --quiet
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+uv run --project tools/setup --frozen --no-sync --quiet setup @args
 exit $LASTEXITCODE

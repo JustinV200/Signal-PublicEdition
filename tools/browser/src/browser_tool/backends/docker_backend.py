@@ -7,8 +7,7 @@ when the host gets a new IPv4 address (is_job_stale), or when its browser
 goes away. The next tool call starts a fresh job with a new id and token.
 Before each job: `docker info` (Docker Desktop must be running), the image must
 exist, and its Edge must be current (edge_version). Every safety control in
-the tool runs here on the host, on the context this returns. See
-refdocs/research/docker-browser.md.
+the tool runs here on the host, on the context this returns.
 """
 
 import asyncio
@@ -48,7 +47,7 @@ class _OpenJob:
 
 
 class DockerBackend:
-    """Runs each browser job in its own container (refdocs/research/docker-browser.md section 2)."""
+    """Runs each browser job in its own container."""
 
     # Docker jobs deny every download over CDP (remote_cdp), whatever [downloads] says.
     downloads_incoming: Path | None = None

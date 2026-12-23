@@ -25,7 +25,7 @@ TYPE_TEXT_NO_VAULT_DESCRIPTION = (
 )
 TYPE_TEXT_SECRET_FIELDS_DESCRIPTION = (
     "Replace the text in a field (by ref). Password/OTP fields are allowed here, only for "
-    "dedicated accounts this browser's job runner creates; the owner's real logins use "
+    "throwaway accounts this browser's job runner creates; the owner's real logins use "
     "fill_login." + _TYPE_TEXT_HOW
 )
 

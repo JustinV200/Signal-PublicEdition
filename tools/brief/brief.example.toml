@@ -1,0 +1,4 @@
+# Example brief config. Copy to tools/brief/brief.toml to change anything; without it these defaults apply.
+[stale]
+# Open waits untouched this many days move to the Stale list (not counted in "needs you"). 1-365.
+after_days = 14

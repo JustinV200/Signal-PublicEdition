@@ -1,0 +1,268 @@
+/* The review screen (ds2 3.2, 3.3): the facts, every file in full, and the sticky Approve
+   bar. State is in words (the banner, the status line); the colours only repeat it. */
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* long text wraps, it never widens the page */
+  gap: var(--sp-5);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-5);
+  max-width: var(--col);
+}
+
+.facts dt {
+  font-weight: 700;
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) 1ch;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.note {
+  color: var(--fg-2);
+}
+
+/* The design's 2px rule on a notice, drawn in the border width tokens so High contrast thickens it. */
+.banner {
+  display: flex;
+  gap: 1ch;
+  max-width: var(--col);
+  padding: var(--sp-4) 2ch;
+  font-weight: 600;
+  color: var(--warn);
+  overflow-wrap: anywhere;
+  background: var(--bg-2);
+  border-radius: var(--radius);
+  box-shadow: inset calc(2 * var(--border-width)) 0 0 var(--warn);
+}
+
+.files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.file {
+  border-bottom: var(--border-width) solid var(--rule);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) 1.5ch;
+  align-items: center;
+  padding: var(--sp-3) 0;
+  cursor: pointer;
+}
+
+/* display: flex drops the native marker, so draw one: ▸ closed, ▾ open (words in the summary say the rest). */
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.file > .summary::before {
+  content: "▸";
+  color: var(--fg-2);
+}
+
+.file[open] > .summary::before {
+  content: "▾";
+}
+
+/* A row with nothing to open (binary, removed: its summary is the only child) shows no marker. */
+.file > .summary:only-child::before {
+  content: none;
+}
+
+.static {
+  cursor: default;
+}
+
+/* A path or source sits in its own box, so words in it can't pass for the page's beside it.
+   One box however many lines it wraps to, in every theme, whatever the font and colour. */
+.path {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 0.6ch;
+  vertical-align: top;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  background: var(--bg-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+/* A name, source or path someone else chose, shown in its own order: no letters in it can
+   reorder it or what is around it. */
+.path,
+.ordered {
+  direction: ltr;
+  unicode-bidi: bidi-override;
+}
+
+.size {
+  color: var(--fg-2);
+}
+
+.change {
+  font-weight: 600;
+}
+
+.fileButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 1ch;
+  padding-bottom: var(--sp-3);
+}
+
+/* Code block type: mono, long lines wrap, no scroll box. */
+.code {
+  padding: var(--sp-4) 2ch;
+  margin-bottom: var(--sp-4);
+  font: var(--font-small) / var(--row) var(--font-mono);
+  tab-size: 2;
+  background: var(--bg-2);
+  border-radius: var(--radius);
+  counter-reset: line;
+}
+
+/* One block per real line, numbered: a wrapped part is indented and has no number, so text after
+   a long run of spaces can't pass for a line of its own. The order is the file's. bidi-override
+   isn't inherited by blocks, so it has to be here. */
+.line {
+  position: relative;
+  display: block;
+  min-height: var(--row);
+  padding-left: 10ch;
+  text-indent: -2ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: bidi-override;
+  counter-increment: line;
+}
+
+.line::before {
+  position: absolute;
+  left: 0;
+  width: 7ch;
+  text-align: right;
+  text-indent: 0;
+  color: var(--fg-2);
+  content: counter(line);
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+}
+
+/* A key's row is numbered with its line in SKILL.md, not its place in this list. */
+.line.keyLine::before {
+  content: attr(data-at);
+}
+
+/* One changed path a row. The padding keeps the markers inside the box, so a wrapped path is
+   indented under its marker and never looks like a row of its own. */
+.paths {
+  padding-left: 3ch;
+  list-style: disc outside;
+}
+
+/* The line after a changed reply: its button goes to the far end, also when it wraps, away
+   from the buttons below. */
+.unread {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) 1ch;
+  align-items: center;
+}
+
+.readButton {
+  margin-left: auto;
+}
+
+/* The bar is only its buttons, so its height never depends on any words. The space above it is
+   the words box's greatest height, so the box never covers the end of the skill. */
+.bar {
+  --words-room: 40dvh;
+
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+  margin-top: var(--words-room);
+  padding: var(--sp-4) 0;
+  background: var(--bg-2);
+}
+
+/* Every word of the bar, hung from its top edge and growing up over the page. Very long words
+   (a server's refusal) scroll inside it, so none is cut or out of reach. */
+.words {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+  max-height: var(--words-room);
+  padding: var(--sp-4) 1ch;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+}
+
+/* Each row keeps a button's height when its button is gone. */
+.slot,
+.buttons {
+  min-height: var(--control-height);
+}
+
+.slot {
+  display: flex;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) 1ch;
+  align-items: center;
+}
+
+.status {
+  display: flex;
+  gap: 0.8ch;
+  align-items: baseline;
+}
+
+.ok {
+  font-weight: 600;
+  color: var(--ok);
+}
+
+.working {
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.failed {
+  font-weight: 600;
+  color: var(--error);
+}

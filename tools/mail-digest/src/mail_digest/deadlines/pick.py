@@ -74,7 +74,7 @@ def _announcement(kind: str, todo: PlanTodo, status: str) -> Announcement | None
     """The item, or None if nothing keyable or speakable is left of it.
 
     The sentence puts the course and status before the name ("CHEM 120, due today at
-    10:00: Lab 3"), so the cut to MAX_SENTENCE_CHARS only ever shortens the name.
+    10:00: Lab 6"), so the cut to MAX_SENTENCE_CHARS only ever shortens the name.
     """
     slug = slugify(f"{todo.tag} {todo.name}")
     lead = f"{todo.tag.replace('-', ' ').upper()}, {status}" if todo.tag else status.capitalize()

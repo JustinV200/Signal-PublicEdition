@@ -12,6 +12,7 @@ from signal_console.server.security.sessions import (
     MAX_SESSIONS,
     SESSION_TOKEN_HEADER,
     SessionAuth,
+    secrets_match,
 )
 
 __all__ = [
@@ -23,5 +24,6 @@ __all__ = [
     "SessionAuth",
     "add_security_headers",
     "build_guard",
+    "secrets_match",
     "signed_out_body",
 ]

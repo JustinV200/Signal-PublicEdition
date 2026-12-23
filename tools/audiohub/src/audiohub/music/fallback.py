@@ -1,7 +1,7 @@
 """`FallbackController`: try the primary backend, drop to the fallback for transport controls.
 
-With backend "auto" the primary is Spotify and the fallback is the Windows
-media session. Play/pause/toggle/skip/now-playing fall back only when the
+With backend "auto" the primary is Spotify and the fallback is the system's
+media controls. Play/pause/toggle/skip/now-playing fall back only when the
 primary can't be used at all (see FALLBACK_REASONS), so pause and
 now-playing always read the same backend. Volume, search, Liked Songs
 and queue only exist on the primary, so they always go there and report its error

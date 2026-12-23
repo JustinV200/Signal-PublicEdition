@@ -2,9 +2,9 @@
 
 The front half of the voice loop. Each finished utterance is transcribed in an
 executor so the event loop keeps running while Whisper works. The `listen`
-command prints what comes out; the conversation routes it to the brain.
+command prints what comes out; the conversation routes it to main.
 Half-duplex control lives here too (`audio.barge_in` off): `pause()` while
-Claude speaks so the glasses mic doesn't hear the speaker, and `resume()`
+Claude speaks so the mic doesn't hear the speaker, and `resume()`
 afterwards. With barge-in on, the hub never pauses and every utterance is
 transcribed, Claude talking or not.
 """

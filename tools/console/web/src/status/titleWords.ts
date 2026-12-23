@@ -10,9 +10,10 @@ export function newWords(count: number): string | null {
   return count > 0 ? `${count} new` : null;
 }
 
-/** `1 needs you` (tasks waiting on the owner); null at 0. */
+/** `1 needs you`, `2 need you` (tasks waiting on the owner); null at 0. */
 export function needsYouWords(count: number): string | null {
-  return count > 0 ? `${count} needs you` : null;
+  if (count <= 0) return null;
+  return count === 1 ? "1 needs you" : `${count} need you`;
 }
 
 /**

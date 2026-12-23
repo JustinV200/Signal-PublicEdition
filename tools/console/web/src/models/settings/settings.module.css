@@ -1,0 +1,410 @@
+/* Settings > Models: one column of groups. A state is always a mark and words. */
+.page {
+  display: grid;
+  gap: var(--sp-7);
+  max-width: var(--col);
+}
+
+.group {
+  display: grid;
+  gap: var(--sp-4);
+  justify-items: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group > *,
+.group form {
+  max-width: 100%;
+}
+
+.group h3,
+.group legend {
+  margin: 0;
+  padding: 0;
+  font: 700 calc(var(--font-body) * 1.1) / var(--row) var(--font-display);
+}
+
+.group legend {
+  padding-bottom: var(--sp-4);
+}
+
+.hint,
+.says,
+.facts {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.says {
+  font-weight: 400;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1ch;
+  align-items: baseline;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.warn {
+  padding: var(--sp-4) var(--sp-5);
+  border: var(--border-width) solid var(--warn);
+  border-radius: var(--radius);
+}
+
+.warn b,
+.warn > svg {
+  color: var(--warn);
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1ch;
+  align-items: start;
+  padding-block: var(--sp-2);
+  cursor: pointer;
+}
+
+.choice input {
+  width: 1.15em;
+  height: 1.15em;
+  margin: calc((var(--row) - 1.15em) / 2) 0 0;
+  accent-color: var(--accent);
+}
+
+.choice .says {
+  display: block;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  width: 100%;
+}
+
+.source {
+  display: grid;
+  grid-template-columns: 12ch auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-2) 2ch;
+  width: 100%;
+  padding-top: var(--sp-4);
+  border-top: var(--border-width) solid var(--rule);
+}
+
+.source h4 {
+  margin: 0;
+  padding-top: calc((var(--control-height) - var(--row)) / 2);
+  font: 600 var(--font-body) / var(--row) var(--font-text);
+}
+
+.source h4 .says {
+  display: block;
+}
+
+.words {
+  display: grid;
+  gap: var(--sp-4);
+  justify-items: start;
+  min-width: 0;
+  padding-top: calc((var(--control-height) - var(--row)) / 2);
+}
+
+.address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1ch;
+  width: 100%;
+}
+
+.address > p,
+.quick {
+  flex-basis: 100%;
+}
+
+.quick,
+.capRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1ch;
+}
+
+.input {
+  box-sizing: border-box;
+  width: min(33ch, 100%);
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 1.2ch;
+  color: var(--fg);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  font: inherit;
+}
+
+.short {
+  width: 9ch;
+}
+
+.pick {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.two {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-3) 2ch;
+}
+
+.fold {
+  width: 100%;
+  border-top: var(--border-width) solid var(--rule);
+}
+
+.fold > summary {
+  min-height: var(--control-height);
+  padding-block: calc((var(--control-height) - var(--row)) / 2);
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.advanced > section,
+.advanced > fieldset {
+  margin-block: var(--sp-4) var(--sp-6);
+}
+
+.models {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.model {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-3) 2ch;
+  padding-block: var(--sp-4);
+  border-top: var(--border-width) solid var(--rule);
+}
+
+.model > p {
+  grid-column: 1 / -1;
+}
+
+.modelMain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) 1.5ch;
+  min-width: 0;
+}
+
+.modelName {
+  font: 700 var(--font-body) / var(--row) var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.tier {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.facts {
+  flex-basis: 100%;
+}
+
+.modelActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 1ch;
+  align-items: start;
+}
+
+.edit {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-3) 2ch;
+  align-items: center;
+  padding: var(--sp-5);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+}
+
+.full {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.buttons {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 1ch;
+}
+
+.roles {
+  display: grid;
+  gap: var(--sp-3);
+  width: 100%;
+}
+
+.role {
+  display: grid;
+  grid-template-columns: 24ch minmax(0, 1fr);
+  gap: var(--sp-3) 2ch;
+  align-items: start;
+}
+
+.role > label {
+  padding-top: calc((var(--control-height) - var(--row)) / 2);
+}
+
+.role > label .says {
+  display: block;
+}
+
+/* 720px and under: one column, and every control at least 48px high. */
+@media (max-width: 720px) {
+  .page button,
+  .page select,
+  .page input:not([type="radio"]) {
+    min-height: 48px;
+  }
+
+  .page button:not([role="switch"], [role="option"]) {
+    height: auto;
+    white-space: normal;
+  }
+
+  .choice {
+    min-height: 48px;
+    align-content: center;
+  }
+
+  .fold > summary {
+    min-height: 48px;
+    padding-block: calc((48px - var(--row)) / 2);
+  }
+
+  .source {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .source h4 {
+    align-self: center;
+    padding: 0;
+  }
+
+  .words {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+
+  .model,
+  .two,
+  .role,
+  .edit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .role > label {
+    padding-top: var(--sp-3);
+  }
+
+  .edit > * {
+    grid-column: 1;
+  }
+
+  /* The group shrinks to its content, which would hold Main's selects narrow. */
+  .pick {
+    justify-self: stretch;
+  }
+
+  .page .input:not(.short),
+  .page select,
+  .page [role="combobox"] {
+    width: 100%;
+  }
+}
+
+/* Abliterated models: the version choice, the file's pin and the questions that give more. */
+.variant {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) 2ch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.variant legend {
+  padding: 0;
+  font-weight: 600;
+  font-size: var(--font-small);
+}
+
+.variant > p {
+  flex-basis: 100%;
+}
+
+.variantOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+  min-height: var(--control-height);
+}
+
+.pinPart {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--sp-3);
+  justify-items: start;
+  min-width: 0;
+}
+
+.grant {
+  display: grid;
+  gap: var(--sp-3);
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--sp-4) var(--sp-5);
+  border: var(--border-width) solid var(--warn);
+  border-radius: var(--radius);
+}
+
+.grant p {
+  margin: 0;
+}
+
+.fileFacts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-2) 2ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fileFacts dd {
+  margin: 0;
+}
+
+@media (max-width: 719px) {
+  .variantOption {
+    min-height: 48px;
+  }
+}

@@ -10,11 +10,10 @@ import pytest
 from support.browser_helpers import ALLOWED_HOST, ref_for
 
 from browser_tool.actions import click, navigate, press_key, snapshot
-from browser_tool.actions.pointer.target import HOVER_SETTLE_MS
 
-# A click that doesn't navigate must not wait for a landing (only for its
-# fixed hover settle, which comes before the gate).
-MAX_NO_NAVIGATION_S = 0.3 + HOVER_SETTLE_MS / 1000
+# A click that doesn't navigate must not wait for a landing: under the slow
+# page's 1.2 s, above a normal click (up to 0.63 s on the Linux VM).
+MAX_NO_NAVIGATION_S = 1.0
 # A 204 answer must end the wait well before the 10 s test navigation timeout.
 MAX_NO_CONTENT_S = 2.0
 

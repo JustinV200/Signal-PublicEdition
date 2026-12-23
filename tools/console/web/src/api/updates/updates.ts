@@ -2,7 +2,7 @@
 // POST /api/updates/check (check now), GET /api/updates/prompt (the Hand to
 // Claude message) and the two streamed runs, POST /api/updates/apply and
 // /undo, read through the setup runner's NDJSON client. A 404 on /api/updates
-// means the private edition: the reader answers null and the page shows no
+// means a copy without the update route: the reader answers null and the page shows no
 // update surface at all.
 import { errorMessage, fetchOrExplain, rejectUnauthorized } from "../client";
 import { isDict, numberOrNull, stringOr } from "../parseFields";
@@ -84,7 +84,7 @@ async function readPayload(path: string, method: "GET" | "POST"): Promise<Update
   return parseUpdates(await response.json());
 }
 
-/** GET /api/updates; null on a 404 (the private edition). */
+/** GET /api/updates; null on a 404 (a copy without the update route). */
 export function getUpdates(): Promise<UpdatesPayload | null> {
   return readPayload(UPDATES_PATH, "GET");
 }

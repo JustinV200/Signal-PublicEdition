@@ -1,8 +1,10 @@
-"""POST to the running console server as a local process (the turn hook, `console open`).
+"""POST to the running console server as a local process.
+
+Used by `console open`, `console phone` and `console skills propose`.
 
 Local routes skip the page's session token and take the key in
-.state/local-key instead, sent as X-Console-Key. Stdlib plus psutil (about 20 ms
-to import, for server_port's liveness check), so the hook still starts fast.
+.state/local-key instead, sent as X-Console-Key. Stdlib plus psutil (for
+server_port's liveness check).
 """
 
 import json
@@ -15,13 +17,30 @@ from signal_console.paths import DAEMON_FILE, LOCAL_KEY_FILE, LOCAL_KEY_HEADER, 
 from signal_console.process_record import find_recorded_process
 from signal_console.state_files import read_json, read_secret
 
-HOOK_TURN_PATH = "/api/hook/turn"
 LOGIN_KEY_PATH = "/api/local/login-key"
+# `console phone`: pair, preview link, revoke, and re-reading remote.json (server/remote).
+PHONE_LOCAL_PATH = "/api/local/phone"
+# `console skills propose`: a skill folder goes under "Not approved" (routes/skills/propose.py).
+SKILLS_PROPOSE_PATH = "/api/local/skills/propose"
 # The server refuses a request body larger than this (413); senders keep under it.
 MAX_BODY_BYTES = 64 * 1024
 
 # Never route loopback calls through a system proxy.
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def refusal_words(error: OSError) -> str:
+    """The server's `{error}` words from a refusal, else the error's own text.
+
+    urllib's HTTPError is an OSError whose body is JSON.
+    """
+    reader = getattr(error, "read", None)
+    if reader is None:
+        return str(error)
+    try:
+        return str(json.loads(reader()).get("error", error))
+    except (ValueError, AttributeError):
+        return str(error)
 
 
 class ConsoleNotRunningError(RuntimeError):
@@ -33,7 +52,7 @@ def server_port(state_dir: Path) -> int | None:
 
     A server that crashed leaves daemon.json behind, and by then any program may
     hold its port. Checking that the recorded process (pid and start time) still
-    runs means the local key and the hook's replies never go to whatever answers
+    runs means the local key never goes to whatever answers
     there instead: while that server runs, the port is its own.
     """
     daemon = read_json(state_dir / DAEMON_FILE) or {}
@@ -52,7 +71,7 @@ def post_local(
 
     Args:
         state_dir: The console's .state folder (daemon.json and local-key).
-        path: The route, e.g. "/api/hook/turn".
+        path: The route, e.g. "/api/local/login-key".
         body: The JSON body.
         timeout_s: Connect and read timeout.
 

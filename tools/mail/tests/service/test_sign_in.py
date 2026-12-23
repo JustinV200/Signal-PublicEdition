@@ -57,9 +57,9 @@ def test_a_different_signed_in_account_saves_nothing(client_path: Path) -> None:
 
 def test_a_matching_account_is_saved_under_the_normalized_alias(client_path: Path) -> None:
     store = SavingStore()
-    sign_in, _hints = _sign_in(store, client_path, signed_in_as="owner@school.example.edu")
+    sign_in, _hints = _sign_in(store, client_path, signed_in_as="Owner@School.example.edu")
 
     record = sign_in.add("School", "owner@school.example.edu")
 
     assert store.records == {"school": record}
-    assert record.email == "owner@school.example.edu" and SECRET_REFRESH_TOKEN not in repr(record)
+    assert record.email == "Owner@School.example.edu" and SECRET_REFRESH_TOKEN not in repr(record)

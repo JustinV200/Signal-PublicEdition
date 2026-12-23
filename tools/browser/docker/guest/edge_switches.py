@@ -3,7 +3,7 @@
 Copied from Playwright 1.64.0's curated `chromiumSwitches` (coreBundle.js in the
 driver), so the container's Edge behaves like the one the local backend
 launches. Taken out, because they turn off protections an `allow_all` guest
-wants (refdocs/research/docker-browser.md section 3):
+wants:
 - --disable-background-networking, --disable-component-update,
   --disable-client-side-phishing-detection and --disable-popup-blocking;
 - "HttpsUpgrades" from the --disable-features list, so HTTPS upgrades stay on.

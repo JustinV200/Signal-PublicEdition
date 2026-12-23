@@ -26,7 +26,7 @@ def config_dir(short_tmp: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def test_lists_a_repos_sessions_newest_first_with_short_first_prompts(
     short_tmp: Path, config_dir: Path
 ) -> None:
-    repo = short_tmp / "OtherRepo"
+    repo = short_tmp / "webshop"
     other = short_tmp / "KeyForge"
     repo.mkdir()
     other.mkdir()
@@ -46,7 +46,7 @@ def test_lists_a_repos_sessions_newest_first_with_short_first_prompts(
 
 
 def test_finds_the_folder_a_session_ran_in(short_tmp: Path, config_dir: Path) -> None:
-    repo = short_tmp / "ExampleRepo"
+    repo = short_tmp / "blog"
     repo.mkdir()
     write_transcript(config_dir, repo, OLD_ID, "hello")
 

@@ -19,13 +19,20 @@ VOLUME_SPIKE = "volume_spike"
 NEWS_HIT = "news_hit"
 NEAR_STOP = "near_stop"
 NEAR_TARGET = "near_target"
+# Raised by the daemon from Finnhub earnings data (trading_desk.fundamentals), not by bars.
+EARNINGS_SOON = "earnings_soon"
+EARNINGS_REPORTED = "earnings_reported"
 
 # Priority 0-100 (the KG's scale), higher first. A stop about to fill matters most.
 BASE_PRIORITY = {
     NEAR_STOP: 80,
+    # A fresh report moves prices like little else; one coming up on a held stock matters
+    # (held only, so with the held bonus it sits at 60).
+    EARNINGS_REPORTED: 65,
     BIG_MOVE: 60,
     DAY_MOVE: 55,
     NEAR_TARGET: 50,
+    EARNINGS_SOON: 45,
     NEWS_HIT: 40,
     VOLUME_SPIKE: 30,
 }
@@ -41,7 +48,8 @@ class Flag:
 
     Attributes:
         symbol: The symbol (Alpaca's form).
-        kind: BIG_MOVE, DAY_MOVE, VOLUME_SPIKE, NEWS_HIT, NEAR_STOP or NEAR_TARGET.
+        kind: BIG_MOVE, DAY_MOVE, VOLUME_SPIKE, NEWS_HIT, NEAR_STOP, NEAR_TARGET,
+            EARNINGS_SOON or EARNINGS_REPORTED.
         detail: Code-written description (numbers only, no outside text).
         at: When the triggering bar, trade or news item happened.
         priority: 0-100, higher first.

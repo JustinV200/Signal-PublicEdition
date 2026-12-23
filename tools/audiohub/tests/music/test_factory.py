@@ -13,18 +13,23 @@ from audiohub.music import (
     SmtcController,
     SpotifyController,
     create_controller,
+    factory,
 )
+from audiohub.music.mpris import MprisController
 
 
 @pytest.mark.parametrize(
-    ("backend", "expected_type"),
+    ("platform", "backend", "expected_type"),
     [
-        (AUTO_BACKEND, FallbackController),
-        (SPOTIFY_BACKEND, SpotifyController),
-        (SMTC_BACKEND, SmtcController),
+        ("win32", AUTO_BACKEND, FallbackController),
+        ("win32", SPOTIFY_BACKEND, SpotifyController),
+        ("win32", SMTC_BACKEND, SmtcController),
+        ("linux", AUTO_BACKEND, FallbackController),
+        ("linux", SMTC_BACKEND, MprisController),
     ],
 )
-def test_backend_setting_picks_the_controller(backend, expected_type):
+def test_backend_setting_picks_the_controller(monkeypatch, platform, backend, expected_type):
+    monkeypatch.setattr(factory.sys, "platform", platform)
     settings = MusicSettings(backend=backend)
     assert isinstance(create_controller(settings), expected_type)
 

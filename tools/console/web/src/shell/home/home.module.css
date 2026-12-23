@@ -1,0 +1,111 @@
+/* Home (ds1 4.1): the tree beside the conversation sheet, both scrolling
+   inside, so the composer always shows. The sheet is frosted where the theme
+   sets the frost tokens; its three rows are the head, a body that scrolls as
+   one (the pinned stack above the log) and the composer. The stack is never
+   capped, so a card is never clipped; the log keeps a three-row floor. The
+   question dialog sits in the stack, and its foot sticks to the body's bottom
+   edge, above the composer. Under 860px the tree stacks above the sheet in a
+   quarter of the height (30% under 720px). Tokens only. */
+.home {
+  display: grid;
+  grid-template-columns: var(--side-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--sp-6);
+  height: 100%;
+  min-height: 0;
+  padding-block: var(--sp-4) var(--sp-5);
+}
+
+.sheet {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  background: color-mix(in srgb, var(--bg-2) var(--frost-fill), transparent);
+  backdrop-filter: var(--frost-blur);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sheet);
+}
+
+/* The pinned stack and the log scroll as one, so a long card or question is read by
+   scrolling, never clipped; the log keeps three rows plus its padding. */
+.body {
+  display: grid;
+  grid-template-rows: auto auto minmax(calc(3 * var(--row) + 2 * var(--sp-5)), 1fr);
+  min-height: 0;
+  overflow-y: auto;
+  /* Keeps a scrolled-to option or line clear of the question's sticky foot (as the dialog's own does). */
+  scroll-padding-bottom: calc(
+    var(--control-height) + var(--sp-3) + var(--sp-6) + var(--border-width) + var(--sp-3) + 1lh
+  );
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Waiting approvals, then the question, above the log whichever agent is shown. */
+.pinned {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-4);
+  padding-inline: var(--gutter);
+}
+
+/* Padding only while something waits: the question's live region (.sr-only) is always in the stack. */
+.pinned:has(> :not(:global(.sr-only))) {
+  padding-block: var(--sp-4) var(--sp-2);
+}
+
+/* Needs you, under the approvals and the question (those time out and block an agent; brief
+   waits don't). Padding only while it shows more than its empty live region. */
+.needs {
+  padding-inline: var(--gutter);
+}
+
+.needs:has(> :not(:global(.sr-only))) {
+  padding-block: var(--sp-2) var(--sp-4);
+}
+
+.log {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-5) var(--gutter);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+@media (max-width: 860px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 25%) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .home {
+    grid-template-rows: minmax(0, 30%) minmax(0, 1fr);
+  }
+  .pinned,
+  .needs,
+  .log {
+    padding-inline: var(--sp-5);
+  }
+}
+
+/* Stacked, the tree's share is too short for the New manager form: give it more while open. */
+@media (max-width: 860px) {
+  .home:has([data-new-manager]),
+  .home:has([data-model-menu]) {
+    grid-template-rows: minmax(0, 70%) minmax(0, 1fr);
+  }
+}
+
+/* The composer's slot takes no box of its own, so the composer is still the sheet's third row;
+   hidden (a transcript is open) it takes no room but keeps its draft. */
+.composerSlot {
+  display: contents;
+}
+
+.composerSlot[hidden] {
+  display: none;
+}

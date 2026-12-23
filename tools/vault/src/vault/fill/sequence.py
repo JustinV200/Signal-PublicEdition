@@ -125,7 +125,7 @@ async def _attempt(
     if not check.ok:
         return REASON_ORIGIN_MISMATCH
     if record.meta.policy.get(POLICY_CONFIRM_KEY) == POLICY_CONFIRM_NEVER:
-        # Owner turned the dialog off for this credential; Hello still gates it.
+        # Dialog turned off: only the unlock gates it, and on Linux a cached key asks nothing.
         origins.confirm = CONFIRM_AUTO
     else:
         request = ConfirmRequest(

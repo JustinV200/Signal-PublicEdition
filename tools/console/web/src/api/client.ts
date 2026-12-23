@@ -37,6 +37,20 @@ export class UnauthorizedError extends Error {
   }
 }
 
+/** A failed request (not a 401): the server's words, plus its JSON error body for callers that read more (a 409's `conflict`). */
+export class RequestError extends Error {
+  readonly body: Record<string, unknown> | null;
+  /** The HTTP status; 0 when the thrower didn't say. */
+  readonly status: number;
+
+  constructor(message: string, body: Record<string, unknown> | null, status = 0) {
+    super(message);
+    this.name = "RequestError";
+    this.body = body;
+    this.status = status;
+  }
+}
+
 /** The JSON body as a dict, or null when it is not a JSON object. */
 async function readBody(response: Response): Promise<Record<string, unknown> | null> {
   try {
@@ -84,8 +98,17 @@ export async function fetchOrExplain(path: string, init: RequestInit): Promise<R
   }
 }
 
-async function request(path: string, body?: unknown): Promise<unknown> {
-  const response = await fetchOrExplain(path, {
+/**
+ * A same-origin JSON request (GET without a body, else POST), shared with api's subfolders.
+ * Throws UnauthorizedError on a 401 and an Error with the server's words otherwise.
+ */
+export async function request(
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  return send(path, {
+    signal,
     method: body === undefined ? "GET" : "POST",
     credentials: "same-origin",
     headers: {
@@ -94,8 +117,27 @@ async function request(path: string, body?: unknown): Promise<unknown> {
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+
+/** POST a file's raw bytes (a route that streams its body, like the job hunt attachment). */
+export async function requestFile(path: string, file: File): Promise<unknown> {
+  return send(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { ...authHeaders(), "content-type": "application/octet-stream" },
+    body: file,
+  });
+}
+
+/** The shared tail of `request` and `requestFile`: the 401 and error handling, then the JSON. */
+async function send(path: string, init: RequestInit): Promise<unknown> {
+  const response = await fetchOrExplain(path, init);
   if (response.status === HTTP_UNAUTHORIZED) throw await signedOutError(response);
-  if (!response.ok) throw new Error(await errorMessage(path, response));
+  if (!response.ok) {
+    const copy = response.clone(); // errorMessage consumes the body; the copy keeps it for `body`
+    const words = await errorMessage(path, response);
+    throw new RequestError(words, await readBody(copy), response.status);
+  }
   return response.json();
 }
 
@@ -107,11 +149,6 @@ export async function login(key: string): Promise<void> {
 /** GET /api/state. Throws UnauthorizedError or a network/HTTP error. */
 export async function getState(): Promise<ServerState> {
   return parseServerState(await request("/api/state"));
-}
-
-/** POST /api/send. Resolves with the server's message id. */
-export async function sendText(text: string): Promise<{ id: string }> {
-  return parseIdReply(await request("/api/send", { text }));
 }
 
 /** POST /api/action. Resolves with the id of the action's echo message. */

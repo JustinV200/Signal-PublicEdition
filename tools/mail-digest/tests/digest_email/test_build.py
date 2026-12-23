@@ -16,15 +16,15 @@ Due format: (due YYYY-MM-DD HH:MM).
 
 ## Overdue
 - [ ] [hist-205] Practice quiz (was due 2026-10-15 17:00)
-- [x] [side-project] A01 Kickoff notes
+- [x] [side-project] A41 Poster
 
 ## Priorities
-1. [chem-120] A19 first, then - [ ] A22
+1. [chem-120] A59 first, then - [ ] A62
 
 ## CHEM 120
-  - [ ] [chem-120] A22 Hash Table Lookup (due 2026-10-21 23:59)
+  - [ ] [chem-120] A62 Reaction Rates (due 2026-10-21 23:59)
 """
-NEW_TODO = "- [ ] [chem-120] Reading 2 video (due 2026-10-24 23:59) (mail)"
+NEW_TODO = "- [ ] [chem-120] Lab 32 video (due 2026-10-24 23:59) (mail)"
 NEW_NOTE = "- 2026-10-20 [alt] Bank: statement ready (mail)"
 
 
@@ -37,7 +37,7 @@ def test_email_has_both_weeks_open_todos_and_the_runs_new_lines_only(tmp_path):
     life = tmp_path / "life"
     _write(life, "inbox.md", "# Inbox\n- 2026-10-19 [personal] Old note (mail)\n")
     _write(life, PLAN, PLAN_TEXT)
-    _write(life, NEXT_PLAN, "# Next week\n- [ ] [hist-205] Course Project Demo (due Mon)\n")
+    _write(life, NEXT_PLAN, "# Next week\n- [ ] [hist-205] Project Demo Draft (due Mon)\n")
     _write(life, "README.md", "- [ ] not a plan, so not listed\n")
     before = snapshot(life, EDITABLE)
     # The run adds a todo and an inbox note, and ticks nothing.
@@ -54,11 +54,11 @@ def test_email_has_both_weeks_open_todos_and_the_runs_new_lines_only(tmp_path):
         "",
         "Open this week (2026-10-19-to-10-25):",
         "- [ ] [hist-205] Practice quiz (was due 2026-10-15 17:00)",
-        "- [ ] [chem-120] A22 Hash Table Lookup (due 2026-10-21 23:59)",
+        "- [ ] [chem-120] A62 Reaction Rates (due 2026-10-21 23:59)",
         NEW_TODO,
         "",
         "Open next week (2026-10-26-to-11-01):",
-        "- [ ] [hist-205] Course Project Demo (due Mon)",
+        "- [ ] [hist-205] Project Demo Draft (due Mon)",
         "",
         "Added or changed by this run:",
         "inbox.md:",

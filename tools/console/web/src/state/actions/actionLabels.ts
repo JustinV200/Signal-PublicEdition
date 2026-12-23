@@ -1,7 +1,6 @@
 // Human text for an action while its row is still `sending`. The server's
 // echo replaces it with the canonical wording once the action is accepted, so
-// these use the same words as the server and the buttons. The palette's
-// Commands use them too, so a command reads like the row it leaves.
+// these use the same words as the server and the buttons.
 import type { ActionArgs, ActionName } from "../../api";
 
 // Characters a save name could hide behind: controls, bidi and other invisible
@@ -15,7 +14,7 @@ const HIDDEN_CHARACTERS =
 const HEX_DIGITS = 4;
 
 /** `\uXXXX` for each UTF-16 unit of `char` (an astral one becomes a pair, like JSON's). */
-function escapeUnits(char: string): string {
+export function escapeUnits(char: string): string {
   let escaped = "";
   for (let index = 0; index < char.length; index += 1) {
     escaped += `\\u${char.charCodeAt(index).toString(16).padStart(HEX_DIGITS, "0")}`;
@@ -51,7 +50,19 @@ export function actionLabel(action: ActionName, args?: ActionArgs): string {
       return "Realign whiteboard";
     case "board.calibrate":
       return "Full calibrate";
+    case "board.outline":
+      return "Show board outline";
+    case "board.fit":
+      return "Find board edges";
     case "board.update":
       return `Show live version: ${name}`;
+    case "board.stop":
+      return "Stop whiteboard";
+    case "sleep.on": {
+      const wakeAt = args?.wakeAt?.trim();
+      return wakeAt ? `Sleep now until ${wakeAt}` : "Sleep now";
+    }
+    case "sleep.off":
+      return "Wake";
   }
 }

@@ -12,7 +12,10 @@
       "level": "basic",
       "description": "How often the agenda cache refreshes",
       "hint": "minutes, e.g. 10",
-      "rerun": "schedule"
+      "rerun": "schedule",
+      "min": 1,
+      "max": 1440,
+      "unit": "minutes"
     }
   ]
 }

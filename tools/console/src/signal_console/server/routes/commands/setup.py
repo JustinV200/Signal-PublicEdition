@@ -3,7 +3,9 @@
 Like the buttons, these act directly on the owner's click in the logged-in page (the
 guard has checked Host, Origin and X-Console-Token), never on a message. /run runs one
 fixed setup CLI command (signal_console.setup_cli builds its argv) and streams its
-output as NDJSON: `{"line": "..."}` per output line, then `{"exit": <code>}`.
+output as NDJSON: `{"line": "..."}` per output line, then `{"exit": <code>}`. Status, list and
+the task list come from the console's snapshot cache (no process); a command that writes drops
+what it changed from the cache afterwards.
 """
 
 import json
@@ -12,15 +14,12 @@ from aiohttp import web
 
 from signal_console.paths import REPO_ROOT
 from signal_console.server.routes.commands.ndjson import close_ndjson, open_ndjson
+from signal_console.server.routes.commands.setup_cached import cached_lines, tools_of
 from signal_console.server.routes.json_body import bad_request, read_json_object
+from signal_console.server.routes.registry import LOCAL, RouteSpec
 from signal_console.server.services import SERVICES_KEY
 from signal_console.setup_cli import SetupBusy, SetupRequestError, build_call, open_terminal
-
-
-def add_setup_routes(app: web.Application) -> None:
-    """Register the setup wizard's routes."""
-    app.router.add_post("/api/setup/run", run_setup)
-    app.router.add_post("/api/setup/terminal", open_setup_terminal)
+from signal_console.setup_snapshot import status_cache_for
 
 
 async def run_setup(request: web.Request) -> web.StreamResponse:
@@ -34,7 +33,8 @@ async def run_setup(request: web.Request) -> web.StreamResponse:
     """
     runner = request.app[SERVICES_KEY].setup
     try:
-        call = build_call(await read_json_object(request))
+        body = await read_json_object(request)
+        call = build_call(body)
         if call.exclusive:
             runner.check_free()
     except SetupRequestError as error:
@@ -44,8 +44,16 @@ async def run_setup(request: web.Request) -> web.StreamResponse:
             text=json.dumps({"error": str(error)}), content_type="application/json"
         ) from error
     response, send = await open_ndjson(request)
+    answer = await cached_lines(runner, body)
     try:
-        code = await runner.run(call, lambda line: send({"line": line}))
+        if answer is not None:
+            for line in answer[0]:
+                await send({"line": line})
+            code = answer[1]
+        else:
+            code = await runner.run(call, lambda line: send({"line": line}))
+            if call.exclusive:  # any exit code: a failed write may still have changed things
+                status_cache_for(runner).invalidate(tools_of(body))
     except SetupBusy as error:  # lost a race with another click since check_free
         # Marked busy, so the page words it like a 409: nothing failed, nothing to hand off.
         await send({"line": str(error), "busy": True})
@@ -65,3 +73,9 @@ async def open_setup_terminal(request: web.Request) -> web.Response:
     except (SetupRequestError, OSError) as error:
         raise bad_request(str(error)) from error
     return web.json_response({"ok": True})
+
+
+ROUTES = (
+    RouteSpec("POST", "/api/setup/run", run_setup, LOCAL),
+    RouteSpec("POST", "/api/setup/terminal", open_setup_terminal, LOCAL),
+)

@@ -7,6 +7,7 @@ so no model is ever called.
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,7 @@ from trading_desk.agents.runtime import (
     UsageExhausted,
     detect_usage_out,
     run_agent,
+    runner,
 )
 
 HANG = "hang"
@@ -170,6 +172,7 @@ def test_transient_error_gets_one_retry(tmp_path: Path, first: list[Any]) -> Non
     # The CLI must run isolated, with nothing able to make it wait out a usage limit.
     options = fake.calls[0]
     assert options.tools == [] and options.setting_sources == [] and options.strict_mcp_config
+    assert options.verbatim_prompts is True  # no `@path` in news, web or filings attaches a file
     assert json.loads(options.settings) == {"autoContinueAtUsageLimit": False}
     assert "escalate (boolean)" in options.system_prompt
 
@@ -220,3 +223,34 @@ def test_decision_log_masks_secrets(tmp_path: Path) -> None:
     call, orders = _records(tmp_path)
     assert (call["kind"], call["packet_id"], call["orders_placed"]) == ("call", "pkt-1", None)
     assert (orders["kind"], orders["call_id"]) == ("orders", result.call_id)
+
+
+@pytest.mark.parametrize(
+    ("asked", "ceiling", "model", "words"),
+    [
+        ("opus", None, "opus", None),
+        ("opus", "sonnet", "sonnet", "asked for opus, capped at sonnet"),
+        ("haiku", "sonnet", "haiku", None),
+        ("default", None, None, None),
+    ],
+)
+def test_call_runs_on_its_capped_model(
+    tmp_path: Path,
+    monkeypatch,
+    asked: str,
+    ceiling: str | None,
+    model: str | None,
+    words: str | None,
+) -> None:
+    ceiling_file = tmp_path / "model-ceiling.json"
+    if ceiling:
+        ceiling_file.write_text(json.dumps({"version": 1, "highest": ceiling}), encoding="utf-8")
+    monkeypatch.setattr(runner, "CEILING_FILE", ceiling_file)
+    fake = FakeQuery([_result(GOOD_ANSWER, is_error=False)])
+    request = replace(_request(), model=asked)
+
+    asyncio.run(run_agent(request, DecisionLog(tmp_path / "logs", []), query=fake))
+
+    assert fake.calls[0].model == model
+    record = _records(tmp_path / "logs")[0]
+    assert (record["model"], record["model_capped"]) == (model or "default", words)

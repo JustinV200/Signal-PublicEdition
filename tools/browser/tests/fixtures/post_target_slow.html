@@ -1,0 +1,10 @@
+<!doctype html>
+<html>
+<head><title>Slow page with an empty target frame fixture</title></head>
+<body>
+  <form method="post" action="/posted" target="t"><button>Save note</button></form>
+  <iframe name="t" title="target frame"></iframe>
+  <!-- Holds the page's load event back. -->
+  <img alt="" src="/slow?ms=2500">
+</body>
+</html>

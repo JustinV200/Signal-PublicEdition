@@ -1,0 +1,94 @@
+/* The look switcher: the theme radios as a wrapping row of bordered options
+   (the one in use also says "in use" in words, and its radio is filled), then
+   the High contrast row, then one line for the save's outcome. Desktop and
+   phone share it; the phone's larger controls come from its own tokens. */
+.switcher {
+  display: grid;
+  gap: var(--sp-5);
+}
+
+.themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.label {
+  width: 100%;
+  margin-bottom: var(--sp-2);
+  padding: 0;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+  min-height: var(--control-height);
+  padding: 0 var(--sp-5);
+  color: var(--fg);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.themes:disabled .theme {
+  color: var(--fg-2);
+  cursor: progress;
+}
+
+.theme:hover {
+  background: var(--bg-3);
+}
+
+/* The one in use: a heavier name and a solid accent edge, beside its "in use" words. */
+.theme:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.theme input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.theme:has(input:checked) .themeName {
+  font-weight: 600;
+}
+
+.inUse {
+  white-space: nowrap;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.contrast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 2ch;
+}
+
+.contrast .label {
+  width: auto;
+  margin: 0;
+}
+
+.hint {
+  flex-basis: 100%;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* Kept even when empty, so a save's words don't shift the page. */
+.outcome {
+  min-height: var(--row);
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}

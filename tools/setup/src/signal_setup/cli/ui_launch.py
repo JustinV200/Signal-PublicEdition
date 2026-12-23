@@ -5,19 +5,21 @@ The wizard lives in the console's web app, so this first checks the programs it 
 progress like any other step, shown as "1/3 Installing" and so on), then runs
 `console open --view setup --port <port>`. A `--port` is stored first as the `port` answer,
 which the console's logon step registers on; without one the stored port (else 8790) is
-used, so a second checkout set up on 8791 stays there. When any of that can't work (not
-Windows, a missing program, a failed build, a console that didn't open) it says why in
+used, so a second checkout set up on 8791 stays there. When any of that can't work (a
+missing program, no display on Linux, a failed build, a console that didn't open) it says why in
 one line (for the last, who holds the port, cli/port_holder.py) and falls back to the
 terminal setup, or, without a terminal to prompt in (the setup skill's shell), exits 1
 so the skill carries on in chat.
 """
 
+import os
 import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
 
 from signal_setup import platforms, progress, registry
+from signal_setup.cli.browser import find_browser
 from signal_setup.cli.port_holder import port_holder_words
 from signal_setup.prereqs import PREREQS
 from signal_setup.registry import Tool
@@ -29,7 +31,11 @@ CONSOLE_ID = "console"
 # The console steps the window needs, in order, each with the word shown as it starts
 # ("1/3 Installing"). web-build also re-runs when dist is gone.
 BOOTSTRAP_STEPS = (("install", "Installing"), ("web-deps", "Packages"), ("web-build", "Building"))
+# How the user re-runs setup, per OS (shown when the port is taken).
+_SETUP_SCRIPT = r".\setup.cmd" if platforms.current() == platforms.WINDOWS else "./setup.sh"
 DIST_INDEX = Path("tools/console/web/dist/index.html")
+# A Linux session with neither can't show a window, though the browser "starts" all the same.
+DISPLAY_VARS = ("DISPLAY", "WAYLAND_DISPLAY")
 OPEN_COMMAND = (
     "uv", "run", "--project", "tools/console", "--frozen", "--no-sync",
     "console", "open", "--view", "setup",
@@ -49,19 +55,27 @@ def _check_programs(console: Tool) -> list[str]:
     Returns the names of the missing ones (empty when all are there).
     """
     lacking = []
-    for prereq in (PREREQS[name] for name in console.prereqs):
-        if prereq.is_present():
-            print(f"Checking {prereq.name}: found")
+    for name in console.prereqs:
+        prereq = PREREQS[name]
+        if prereq.is_present() or (name == "edge" and find_browser()):
+            print(f"Checking {prereq.shown_name()}: found")
             continue
-        print(f"Checking {prereq.name}: missing, {prereq.how_to_get()}")
-        lacking.append(prereq.name)
+        print(f"Checking {prereq.shown_name()}: missing, {prereq.how_to_get()}")
+        lacking.append(prereq.shown_name())
     return lacking
+
+
+def _has_display() -> bool:
+    """False only for a Linux session with no X or Wayland display."""
+    if platforms.current() != platforms.LINUX:
+        return True
+    return any(os.environ.get(name) for name in DISPLAY_VARS)
 
 
 def _bootstrap(root: Path) -> str:
     """Install and build the console. Returns '' when ready, else why it can't open."""
-    if platforms.current() != platforms.WINDOWS:
-        return "The setup window needs Windows (the console is Windows-only)."
+    if not _has_display():
+        return f"No window could be opened (no display here). Use {_SETUP_SCRIPT} --no-ui."
     console = registry.by_id(CONSOLE_ID)
     lacking = _check_programs(console)
     if lacking:
@@ -112,7 +126,7 @@ def _open_failure(root: Path, port: int) -> str:
         return "The setup window couldn't open: console open failed (its reason is above)."
     return (
         f"The setup window couldn't open: port {port} is used by {holder}. "
-        r"Close it, or run .\setup.cmd --port <a free port>."
+        f"Close it, or run {_SETUP_SCRIPT} --port <a free port>."
     )
 
 

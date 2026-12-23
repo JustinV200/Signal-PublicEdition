@@ -42,7 +42,7 @@ def _canonical_host(raw_host: str) -> str:
             "exactly as the browser's address bar shows them when copied"
         )
     host = raw_host.lower()
-    if not _HOSTNAME_PATTERN.match(host):
+    if not _HOSTNAME_PATTERN.fullmatch(host):
         raise OriginError("hostname has invalid characters")
     return host
 

@@ -6,6 +6,8 @@ even if the passphrase is weak. DPAPI alone is no gate against same-user code,
 which is why it's never used without the passphrase.
 """
 
+from __future__ import annotations
+
 import ctypes
 import functools
 from collections.abc import Callable

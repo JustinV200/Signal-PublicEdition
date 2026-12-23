@@ -2,7 +2,7 @@
  * The idle view (idle/idle.js): the board's default when nothing is drawn, drawn light on
  * black because the page is projected onto a whiteboard (black is no light). No filled
  * areas, thin strokes, HUD labels in mono like the Signal console, body text in the board
- * font. Lifted from refdocs/research/idle-board/mock.css; every rule is scoped to
+ * font. Every rule is scoped to
  * .idle-board so none touches the board page's items. Sizes are design pixels
  * (1112x720), scaled onto the board by idle.js.
  */

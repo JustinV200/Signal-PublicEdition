@@ -1,5 +1,4 @@
-"""Public API of signal_console.updates: the public edition's update button (spec
-refdocs/specs/public-update-button/spec.md).
+"""Public API of signal_console.updates: the public edition's update button.
 
 UpdateService checks, applies and undoes updates; run_update_checks is the
 server's 6-hour timer; ConsoleRestarter restarts the server after an update.

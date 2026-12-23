@@ -124,6 +124,16 @@ class VaultData:
             raise ValueError(f"credential {record.meta.id!r} already exists")
         return VaultData(header=self.header, records=(*self.records, record))
 
+    def with_replaced(self, record: CredentialRecord) -> "VaultData":
+        """Return a copy where the record with `record.meta.id` is replaced, order kept.
+
+        Raises KeyError if the id doesn't exist.
+        """
+        if self.find(record.meta.id) is None:
+            raise KeyError(record.meta.id)
+        swapped = tuple(record if old.meta.id == record.meta.id else old for old in self.records)
+        return VaultData(header=self.header, records=swapped)
+
     def without_record(self, credential_id: str) -> "VaultData":
         """Return a copy without `credential_id`. Raises KeyError if it doesn't exist."""
         if self.find(credential_id) is None:

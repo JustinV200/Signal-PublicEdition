@@ -1,0 +1,85 @@
+/* The Sleep mode page (ds6 spec 3). Tokens only; a state is a word and a Mark, the colours
+   only repeat them. */
+.view {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.stateBlock {
+  display: grid;
+  gap: var(--sp-1);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--rule);
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 0.5ch;
+  font-family: var(--font-display);
+  font-size: calc(var(--font-body) + 6px);
+  font-weight: 600;
+}
+
+.line {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.keeper {
+  font-size: var(--font-small);
+}
+
+.keeperHead {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--error);
+  font-weight: 600;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 2ch;
+}
+
+.sleepForm,
+.wakeRow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+}
+
+.wakeLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.wakeField {
+  width: 9ch;
+  height: var(--control-height);
+  padding: 0 1ch;
+  color: var(--fg);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: var(--font-small);
+}
+
+.caption {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+@media (max-width: 860px) {
+  .controls {
+    align-items: flex-start;
+  }
+}

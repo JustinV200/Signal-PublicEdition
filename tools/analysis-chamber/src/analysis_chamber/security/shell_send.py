@@ -13,18 +13,22 @@ Also denied: any absolute path under <repo_root>/tools or <repo_root>/packages o
 tools/analysis-chamber, so a tool can't be run by its full path.
 
 TODO: obfuscated code (base64, string concatenation, env-var indirection) and generic
-HTTP POSTs to hosts not in SHELL_SEND_RULES still get through. Risk recorded in the
-package README.
+HTTP POSTs to hosts not in SHELL_SEND_RULES still get through, and so does a pipe into
+an interpreter reading stdin behind an option that takes a value (`| python -X utf8`) or
+one not in the interpreter pipe rule (php, Rscript, lua). Risk recorded in the package
+README.
 """
 
 from typing import TYPE_CHECKING, Any
 
 from analysis_chamber.guard import is_under
 from analysis_chamber.security.common import (
+    MAX_PATH_CHARS,
     allow,
     code_text,
     collapse_escapes,
     deny,
+    drop_split_quotes,
     is_python_file,
     path_candidates,
     resolve_against,
@@ -38,10 +42,15 @@ _CHAMBER_DIR_NAME = "analysis-chamber"
 
 
 def _names_tool_path(text: str, ctx: "RunContext") -> bool:
-    """Whether text names a path under the repo's tools/ or packages/, outside the chamber."""
+    """Whether text names a path under the repo's tools/ or packages/, outside the chamber.
+
+    A path longer than MAX_PATH_CHARS counts as one (too slow to resolve).
+    """
     repo_root = ctx.config.repo_root
     chamber_dir = repo_root / "tools" / _CHAMBER_DIR_NAME
     for raw in path_candidates(text):
+        if len(raw) > MAX_PATH_CHARS:
+            return True
         path = resolve_against(raw.rstrip("\\/"), ctx.run_dir)
         in_tools = is_under(path, repo_root / "tools") or is_under(path, repo_root / "packages")
         if in_tools and not is_under(path, chamber_dir):
@@ -61,8 +70,10 @@ def shell_send_reason(code: str, ctx: "RunContext", *, is_python: bool = False) 
         The deny reason, or None.
     """
     text = collapse_escapes(code)
+    # Also read with split quotes dropped, so `~/'.ssh'/x` or `"$HOME"/bin/mail` match.
+    texts = (text, drop_split_quotes(text))
     for label, pattern in PYTHON_SEND_RULES if is_python else SHELL_SEND_RULES:
-        if pattern.search(text):
+        if any(pattern.search(each) for each in texts):
             return f"Blocked: this uses {label}, which can send or holds the user's credentials."
     if _names_tool_path(text, ctx):
         return "Blocked: this runs or reads a Signal tool or package, which can send."

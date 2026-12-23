@@ -41,6 +41,8 @@ def build_server(brief: BriefTools, away: AwayTools) -> MCPServer:
         ("brief_resolve", brief.brief_resolve, descriptions.BRIEF_RESOLVE, _IDEMPOTENT),
         ("brief_get", brief.brief_get, descriptions.BRIEF_GET, _READ_ONLY),
         ("brief_undo", brief.brief_undo, descriptions.BRIEF_UNDO, _READ_ONLY),
+        ("brief_stale", brief.brief_stale, descriptions.BRIEF_STALE, _READ_ONLY),
+        ("brief_tidy", brief.brief_tidy, descriptions.BRIEF_TIDY, _IDEMPOTENT),
         ("away_on", away.away_on, descriptions.AWAY_ON, _IDEMPOTENT),
         ("away_off", away.away_off, descriptions.AWAY_OFF, _IDEMPOTENT),
         ("away_status", away.away_status, descriptions.AWAY_STATUS, _READ_ONLY),

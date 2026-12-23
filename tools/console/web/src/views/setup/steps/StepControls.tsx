@@ -1,7 +1,7 @@
 // The controls for one step, chosen by its kind (tools/setup registry):
 // run/copy -> Run; confirm -> Yes / No (e.g. the browser auto-approve toggle);
-// manual -> the instructions and Mark done (the console's claim step instead
-// shows the live link, ClaimLink, and ticks itself); email/env -> a field and Save;
+// choice -> its options with the default preselected, and Save (ChoiceControls);
+// manual -> the instructions and Mark done; email/env -> a field and Save;
 // settings -> the schema form; samples -> the samples panel. A step that needs
 // the owner's own terminal gets Open a terminal instead. Optional steps can be
 // skipped. A step whose registry entry names a guide shows it inline,
@@ -18,8 +18,7 @@ import { SamplesPanel } from "../samples";
 import { SettingsForm } from "../settings";
 import styles from "../setup.module.css";
 import { useSetupDraft } from "../useSetupDraft";
-import { CONSOLE_ID } from "../wizardScreens";
-import { CLAIM_STEP_ID, ClaimLink } from "./ClaimLink";
+import { ChoiceControls } from "./ChoiceControls";
 import { StepGuide } from "./StepGuide";
 import { TerminalControls } from "./TerminalControls";
 
@@ -71,6 +70,16 @@ export function StepControls({ toolId, step, onChanged }: StepControlsProps) {
         {step.command && <code className={styles.note}>{step.command}</code>}
       </div>
     );
+  } else if (step.kind === "choice") {
+    body = (
+      <ChoiceControls
+        step={step}
+        draft={value}
+        setDraft={setValue}
+        onSave={(picked) => apply("save", { value: picked })}
+        saveLook={runner.button("save")}
+      />
+    );
   } else if (step.kind === "confirm") {
     const now = { done: "on (yes)", skipped: "off (no)", failed: "", "": "not chosen" }[
       step.status
@@ -99,8 +108,6 @@ export function StepControls({ toolId, step, onChanged }: StepControlsProps) {
         </div>
       </div>
     );
-  } else if (toolId === CONSOLE_ID && step.id === CLAIM_STEP_ID) {
-    body = <ClaimLink isClaimDone={step.status === "done"} onMarked={onChanged} />;
   } else if (step.kind === "manual") {
     body = (
       <div className={styles.form}>

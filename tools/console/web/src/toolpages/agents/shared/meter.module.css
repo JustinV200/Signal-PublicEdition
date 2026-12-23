@@ -1,0 +1,21 @@
+/* The agents pages' meter: `--meter-bg` track, `--meter-fg` fill. The number beside
+   it, in text, carries the value; this only repeats it. */
+.track {
+  width: 100%;
+  overflow: hidden;
+  background: var(--meter-bg);
+  border-radius: var(--radius-control);
+}
+
+.thick {
+  height: 8px;
+}
+
+.thin {
+  height: 2px;
+}
+
+.fill {
+  height: 100%;
+  background: var(--meter-fg);
+}

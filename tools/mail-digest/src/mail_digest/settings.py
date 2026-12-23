@@ -20,6 +20,9 @@ PROMPT_PATH: Path = ROUTINES_DIR / "mail-digest.md"
 SHARED_RULES_PATH: Path = ROUTINES_DIR / "kb-line-rules.md"
 # The job's own MCP config: only the mail server.
 MCP_CONFIG_PATH: Path = TOOL_ROOT / "mcp.json"
+# The owner's settings: [models] (models/), [triage] and [accounts] (mailbox/). Gitignored;
+# mail-digest.example.toml is the template.
+MODELS_PATH: Path = TOOL_ROOT / "mail-digest.toml"
 
 # Gitignored (tools/mail-digest/.state/). Only this runner writes here; the model can't.
 STATE_DIR: Path = TOOL_ROOT / ".state"
@@ -36,10 +39,6 @@ WRITER_PROMPT_PATH: Path = PROMPTS_DIR / "assignment-check-writer.md"
 REJECTED_DIR: Path = STATE_DIR / "rejected"
 LOG_MAX_BYTES = 1_000_000
 LOG_BACKUP_COUNT = 2
-
-# Mail tool aliases to digest (see tools/mail/SETUP.md). One missing from
-# `mail accounts` is skipped quietly; one that isn't `ok` is reported.
-ACCOUNT_ALIASES: tuple[str, ...] = ("personal", "alt", "school")
 
 # Claude run limits. The budget is a hard per-run stop (claude --max-budget-usd).
 MODEL = "sonnet"
@@ -63,6 +62,9 @@ BOARD_SYNC_TIMEOUT_S = 30
 NOTIFY_SOURCE = "mail-digest"
 NOTIFY_PRIORITY = "high"
 NOTIFY_TIMEOUT_S = 60
+# Heads-ups for the owner's brief (steps/brief_log.py), through its own CLI.
+BRIEF_PROJECT: Path = REPO_ROOT / "tools" / "brief"
+BRIEF_TIMEOUT_S = 30
 # Items spoken per run; the rest are summed up in one "plus N more" sentence.
 MAX_SPOKEN_ITEMS = 3
 # One spoken item from the model is cut (at a word break) to about this long.
@@ -119,10 +121,10 @@ MAX_ADDED_LINES_PER_FILE = 60
 # risky edit, so this stays small; the routine adds the rest to inbox.md instead.
 MAX_REMOVED_LINES_PER_FILE = 5
 
-# Checker v2 (assignment_check/, refdocs/research/checker-v2.md): an on-demand read of
+# Checker v2 (assignment_check/): an on-demand read of
 # the course sites. It shares the lock, the state file and the KB guard above.
 CHECK_DIR: Path = STATE_DIR / "assignment-check"
-# The owner's sites and courses (gitignored; setup copies assignment-check.example.toml).
+# The owner's sites and courses (assignment-check.example.toml is the template).
 CHECK_CONFIG_PATH: Path = TOOL_ROOT / "assignment-check.toml"
 CHECK_LOG_PATH: Path = CHECK_DIR / "assignment-check.log"
 # The validated items with their links, for the owner (links can't go into life/).

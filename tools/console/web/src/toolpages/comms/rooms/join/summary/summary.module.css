@@ -1,0 +1,5 @@
+/* The report ticks: a fieldset without its box. */
+.fields {
+  min-width: 0;
+  border: 0;
+}

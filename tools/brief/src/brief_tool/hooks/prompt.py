@@ -1,8 +1,8 @@
 """Claude Code UserPromptSubmit hook: away rules, session acks and the brief injection.
 
-Run as `<tools/brief venv>/Scripts/python.exe -I -m brief_tool.hooks.prompt`; -I
-keeps the cwd off sys.path, so a stray json.py there can't shadow the stdlib. Per
-prompt:
+Run as `<tools/brief venv>/Scripts/python.exe -I -m brief_tool.hooks.prompt` (`bin/python`
+on Linux); -I keeps the cwd off sys.path, so a stray json.py there can't shadow the
+stdlib. Per prompt:
 1. If the owner is away or asleep, add the away rules (every prompt, managed or not).
 2. Stop if this is a managed session, a subagent's prompt, a tag-wrapped turn (it
    starts with "<" once any leading IDE file/selection context is dropped: peer
@@ -50,7 +50,7 @@ class HookRun:
 
     paths: BriefPaths
     now: datetime
-    idle_ms: int | None  # None: GetLastInputInfo failed, so the owner counts as not present
+    idle_ms: int | None  # None: no idle source worked, so the owner counts as not present
     environ: Mapping[str, str]
 
 

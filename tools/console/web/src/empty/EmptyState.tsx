@@ -8,7 +8,7 @@ import styles from "./empty.module.css";
 interface EmptyStateProps {
   /** What is missing, in sentence case (the HUD label sets it in capitals). */
   label: string;
-  /** The line under it: what will show here, or how to start (Chat adds its claim help). */
+  /** The line under it: what will show here, or how to start. */
   children: ReactNode;
 }
 

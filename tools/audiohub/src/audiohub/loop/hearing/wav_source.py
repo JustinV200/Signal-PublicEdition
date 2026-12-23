@@ -1,7 +1,7 @@
 """`WavFrameSource`: plays a WAV file into the voice loop as if it came from the mic.
 
 Used by `audiohub run --input-wav FILE` and `audiohub listen --input-wav FILE`
-to test the whole pipeline without the glasses, and by tests. The file is
+to test the whole pipeline without a microphone, and by tests. The file is
 converted to mono 16 kHz once, then streamed in 512-sample frames paced in
 real time. After the file ends the source keeps yielding silence, so the
 segmenter sees the utterance end and the hub keeps running like a quiet mic.

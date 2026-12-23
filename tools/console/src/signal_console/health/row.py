@@ -27,8 +27,8 @@ class HealthRow:
     """One check's result.
 
     Attributes:
-        id: Stable id, e.g. "turn-hook".
-        name: What was checked, in words ("Turn hook").
+        id: Stable id, e.g. "web-build".
+        name: What was checked, in words ("Console page").
         level: ok, attention or fail.
         state: The state in a word or two ("running", "missing").
         words: One sentence on what was found.

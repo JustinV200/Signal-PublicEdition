@@ -13,11 +13,26 @@
   setup tour [topic]        the guided tour of GUIDE.md (--json: its sections, for the wizard)
   setup status              each tool's platform, status and placeholders left; a tool
                             found already set up by hand reads done, and says so
-                            (--json: each tool's health for the console's System tab)
+                            (--json: each tool's health for the console's System tab;
+                            --only a,b limits the tools, --jobs N the checks at once)
+  setup test-all [--scratch DIR]
+                            run every set-up tool's and package's tests; see cli/test_all.py
   setup config [tool]       change a tool's settings (--list, --set id=value for the agent)
   setup intro               the intro paragraph (the wizard's first screen)
   setup doc <tool> <step>   print the guide the registry names for a step (read-only;
                             the wizard shows it inline); see cli/doc.py
+  setup autostart [tool on|off] [--start|--stop]
+                            list the tools' scheduled tasks as JSON, or turn one on or
+                            off (Windows); see autostart/command.py
+  setup autostart <tool> check   read only: is its task registered (a verify check)
+  setup autostart <tool> remove
+                            delete the tool's task (not console, sessions or scheduler)
+  setup autostart <tool> set --when 07:00,19:00|15min
+                            change when the task runs; see autostart/edit.py
+  setup active <tool> on|off [--with-needs] [--with-dependents] [--json]
+                            switch a tool's Active on or off; see active/README.md
+  setup sync <name>|--all   bring a venv up to date with its uv.lock; never stops anything,
+                            and lists what holds it when files are held; see sync/command.py
 The rest (list, prereqs, choose, apply, mark, plan, wire, verify, samples) are the
 non-interactive commands the setup skill and the wizard call; see cli/agent.py.
 """
@@ -28,161 +43,104 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from signal_setup import detect, health, platforms, progress, registry, settings
+from signal_setup import active, autostart, detect, health, platforms, progress, registry, settings
 from signal_setup.cli import agent, config, doc, ui_launch
 from signal_setup.cli.auto import run_automatic
+from signal_setup.cli.parser import PORT_FLAG, build_parser, window_parser
+from signal_setup.cli.test_all import run_all
 from signal_setup.intro import intro_text
+from signal_setup.moved_away import MovedAwayError, refuse_if_away, turns_something_on
+from signal_setup.sync import behind_hint
+from signal_setup.sync.command import run_sync
 from signal_setup.ui import run_one_step, run_setup
-from signal_setup.ui.tour import run as run_tour
-from signal_setup.ui.tour import sections as tour_sections
-from signal_setup.wiring import WiringError
+from signal_setup.wiring import WiringError, skill_hint
+from signal_setup.wiring import skills as tool_skills
 
 NO_UI_FLAG = "--no-ui"
-PORT_FLAG = "--port"
 
 # tools/setup/src/signal_setup/cli/main.py -> the repo root is five folders up.
 REPO_ROOT = Path(__file__).resolve().parents[5]
 
 
-def _ids(text: str) -> list[str]:
-    """Comma-separated tool ids as a list."""
-    return [part.strip() for part in text.split(",") if part.strip()]
-
-
-def _port(text: str) -> int:
-    """A --port value as an int. Raises argparse.ArgumentTypeError outside MIN..MAX_PORT."""
-    try:
-        return progress.parse_port(text)
-    except ValueError as error:
-        # ArgumentTypeError, so argparse prints this reason rather than a generic one.
-        raise argparse.ArgumentTypeError(str(error)) from error
-
-
-def _add_port(parser: argparse.ArgumentParser) -> None:
-    """The window's --port: the console's port, stored as the `port` answer (None keeps it)."""
-    parser.add_argument(
-        PORT_FLAG,
-        type=_port,
-        help=f"the console's port, stored for its logon step "
-        f"(default: the stored one, else {progress.DEFAULT_PORT})",
-    )
-
-
-def _window_parser() -> argparse.ArgumentParser:
-    """The parser for a bare `setup` with options (only --port)."""
-    parser = argparse.ArgumentParser(prog="setup", description="Open the setup window.")
-    _add_port(parser)
-    return parser
-
-
-def _parser() -> argparse.ArgumentParser:
-    """The parser for every command except the bare `setup` and `setup <tool>`."""
-    parser = argparse.ArgumentParser(
-        prog="setup",
-        description="Set up Signal's tools.",
-        # A bare `setup` never reaches this parser, so its help names it here.
-        epilog="With no command, `setup [--port N]` opens the setup window; N is the "
-        "console's port, stored for its logon step (default: the stored one, else "
-        f"{progress.DEFAULT_PORT}). `setup --no-ui [tool]` and `setup <tool>` run the "
-        "terminal setup.",
-    )
-    sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("status").add_argument("--json", action="store_true")
-    ui = sub.add_parser("ui")
-    ui.add_argument("tool", nargs="?")
-    _add_port(ui)
-    sub.add_parser("intro")
-    guide = sub.add_parser("doc", help="print the guide the registry names for a step")
-    guide.add_argument("tool")
-    guide.add_argument("step")
-    one_step = sub.add_parser("step", help="run one step in the terminal, with no wiring")
-    one_step.add_argument("tool")
-    one_step.add_argument("step")
-    auto = sub.add_parser("auto", help="run the picks' automatic steps, asking nothing")
-    auto.add_argument("tools", nargs="?", type=_ids, default=[])
-    conf = sub.add_parser("config")
-    conf.add_argument("tool", nargs="?")
-    conf.add_argument("--list", action="store_true")
-    conf.add_argument("--set", action="append", default=[], metavar="ID=VALUE")
-    tour = sub.add_parser("tour")
-    tour.add_argument("topic", nargs="?", default="")
-    tour.add_argument("--json", action="store_true")
-    sub.add_parser("list")
-    sub.add_parser("prereqs").add_argument("--tools", type=_ids, default=[])
-    sub.add_parser("choose").add_argument("tools", type=_ids)
-    apply = sub.add_parser("apply")
-    apply.add_argument("tool")
-    apply.add_argument("step")
-    apply.add_argument("--answer", choices=("yes", "no"))
-    apply.add_argument("--value")
-    mark = sub.add_parser("mark")
-    mark.add_argument("tool")
-    mark.add_argument("step")
-    mark.add_argument("status", choices=(progress.DONE, progress.SKIPPED))
-    sub.add_parser("plan")
-    sub.add_parser("wire").add_argument("--yes", action="store_true")
-    sub.add_parser("verify").add_argument("tools", nargs="?", type=_ids, default=[])
-    samples = sub.add_parser("samples")
-    samples.add_argument("action", choices=("files", "paste", "mail", "keep", "count"))
-    samples.add_argument("args", nargs="*")
-    samples.add_argument("--kind", default="writing")
-    return parser
-
-
-def _status(root: Path, as_json: bool) -> int:
+def _status(root: Path, args: argparse.Namespace) -> int:
     """Print one line per tool: status, platform label, and any placeholders left.
 
     A tool setup has no record of that was found already set up (detect.py) reads `done`,
-    and its line says how setup knows. With `as_json`, each tool's health (active, down,
-    not set up) as JSON instead.
+    and its line says how setup knows. With `--json`, each tool's health (active, down,
+    not set up) as JSON instead; `--only` and `--jobs` (JSON only) limit which tools are
+    checked and how many checks run at once. Raises KeyError (exit 2) for them without
+    --json, or for an unknown tool id.
     """
-    if as_json:
-        print(json.dumps(health.health_rows(root), indent=2))
+    if (args.only or args.jobs) and not args.json:
+        raise KeyError("--only and --jobs go with --json")
+    if args.json:
+        rows = health.health_rows(root, only=frozenset(args.only) or None, jobs=args.jobs)
+        print(json.dumps(rows, indent=2))
         return 0
     platform = platforms.current()
-    data, found, _ = detect.find(root, progress.load(root))
+    data, found, _ = detect.find(root, progress.load(root), include_skipped=True)
+    inactive = active.inactive_tools(root)
     for tool in registry.load():
         status = progress.tool_status(data, tool, platform) or "not set up"
         left = settings.tool_leftovers(root, tool, data)
         note = f"  placeholders left: {', '.join(left)}" if left else ""
         if tool.id in found:
             note += f"  {detect.FOUND_WORDS}"
+        if hint := behind_hint(root, tool.id):
+            note += f"  {hint}"
+        is_wired_tool = status == progress.DONE and tool.id not in found and tool.id not in inactive
+        if is_wired_tool and (hint := skill_hint(root, tool, tool_skills.USER_SKILLS)):
+            note += f"  {hint}"
         print(f"{tool.id:12} {status:10} {platforms.label(tool)}{note}")
     return 0
 
 
-def _config(root: Path, args: argparse.Namespace) -> int:
-    """`setup config`: --list and --set need a tool; with neither it's interactive."""
-    if (args.list or args.set) and not args.tool:
-        raise KeyError("--list and --set need a tool id")
-    if args.list:
-        return config.list_settings(root, args.tool)
-    if args.set:
-        return config.set_settings(root, args.tool, args.set)
-    return config.interactive(root, args.tool)
+def _autostart(root: Path, args: argparse.Namespace) -> int:
+    """`setup autostart`: the task list, or one tool's task on or off
+    (Task Scheduler on Windows, systemd user units on Linux).
 
-
-def _tour(root: Path, topic: str, as_json: bool) -> int:
-    """The tour at the terminal, or with `as_json` every section as {heading, body}."""
-    if as_json:
-        rows = [{"heading": h, "body": b} for h, b in tour_sections(root)]
-        print(json.dumps(rows, indent=2))
-        return 0
-    run_tour(root, topic)
-    return 0
+    Exit 1 when Task Scheduler refused a change. Raises KeyError for a tool without its
+    state, or on an OS with neither (exit 2).
+    """
+    if args.tool is not None and args.state is None:
+        raise KeyError("say on, off, remove, set or check after the tool id")
+    if (args.state == "set") != (args.when is not None):
+        raise KeyError("set needs --when, and --when goes only with set")
+    if (args.stop and args.state != "off") or (args.start and args.state != "on"):
+        raise KeyError("--start goes with on, and --stop with off")
+    scheduler = autostart.default_scheduler()
+    try:
+        if args.tool is None:
+            return autostart.list_autostart(root, scheduler)
+        if args.state == "check":
+            return autostart.check_autostart(root, args.tool, scheduler)
+        if args.state == "remove":
+            return autostart.remove_autostart(root, args.tool, scheduler)
+        if args.state == "set":
+            return autostart.set_when(root, args.tool, args.when, scheduler)
+        if args.state == "on" and args.tool in active.state.inactive_tools(root):
+            raise autostart.AutostartRefused(
+                f"{args.tool} is switched off (Active): switch it on in Settings > Tools first"
+            )
+        change = autostart.Change(args.tool, args.state == "on", args.start, args.stop)
+        return autostart.set_autostart(root, change, autostart.Deps(scheduler))
+    except RuntimeError as error:  # Task Scheduler refused: its own words, no trace
+        print(f"setup autostart: {error}", file=sys.stderr)
+        return 1
 
 
 def _dispatch(root: Path, args: argparse.Namespace) -> int:
     """Run the parsed command."""
     commands = {
-        "status": lambda: _status(root, args.json),
+        "status": lambda: _status(root, args),
         "ui": lambda: ui_launch.launch(root, args.tool, args.port),
         "intro": lambda: print(intro_text()) or 0,
         "doc": lambda: doc.show_guide(root, args.tool, args.step),
         "step": lambda: run_one_step(root, args.tool, args.step),
         "auto": lambda: run_automatic(root, args.tools),
-        "config": lambda: _config(root, args),
-        "tour": lambda: _tour(root, args.topic, args.json),
+        "test-all": lambda: run_all(root, scratch=args.scratch),
+        "config": lambda: config.run_command(root, args),
+        "tour": lambda: doc.show_tour(root, args.topic, args.json),
         "list": lambda: agent.list_tools(root),
         "prereqs": lambda: agent.check_prereqs(args.tools),
         "choose": lambda: agent.choose(root, args.tools),
@@ -191,6 +149,13 @@ def _dispatch(root: Path, args: argparse.Namespace) -> int:
         "plan": lambda: agent.plan(root),
         "wire": lambda: agent.wire(root, args.yes),
         "verify": lambda: agent.verify_tools(root, args.tools),
+        "autostart": lambda: _autostart(root, args),
+        "active": lambda: active.run_active(
+            root,
+            active.Request(args.tool, args.state == "on", args.with_needs, args.with_dependents),
+            args.json,
+        ),
+        "sync": lambda: run_sync(root, args.name, args.all),
         "samples": lambda: agent.samples_command(root, args.action, args.args, args.kind),
     }
     return commands[args.command]()
@@ -206,13 +171,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     tool_ids = {t.id for t in registry.load()}
     try:
         if not argv or argv[0].startswith(PORT_FLAG):
-            args = _window_parser().parse_args(argv)
+            args = window_parser().parse_args(argv)
+            refuse_if_away(REPO_ROOT)
             return ui_launch.launch(REPO_ROOT, port=args.port)
         if argv[0] == NO_UI_FLAG or argv[0] in tool_ids:
             rest = argv[1:] if argv[0] == NO_UI_FLAG else argv
+            refuse_if_away(REPO_ROOT)
             run_setup(REPO_ROOT, rest[0] if rest else None)
             return 0
-        return _dispatch(REPO_ROOT, _parser().parse_args(argv))
+        args = build_parser().parse_args(argv)
+        if turns_something_on(args):
+            refuse_if_away(REPO_ROOT)
+        return _dispatch(REPO_ROOT, args)
+    except MovedAwayError as error:
+        print(f"setup: {error}", file=sys.stderr)
+        return 1
     except KeyError as error:
         print(f"setup: error: {error.args[0]}", file=sys.stderr)
         return 2

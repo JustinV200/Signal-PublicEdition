@@ -1,0 +1,212 @@
+/* The popover above the composer's box, shared by the Skills listbox, the `/`
+   menu and the `/model` list (ds2 4). Ported from the ds2 mockup; tokens only
+   (`ch` and `em` units as in the rest of the composer). */
+.pop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + var(--sp-2));
+  /* Over u05's question dialog (5) in the sheet's stacking context, ds2 4.2. */
+  z-index: 6;
+  padding: var(--sp-3) 1.2ch;
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sheet);
+}
+
+/* --pop-rows is set by usePopRows: 8 rows, fewer in a short window, never under 3. */
+.list {
+  max-height: calc(var(--pop-rows, 8) * (var(--row) + 2 * var(--sp-1)));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* The cursor column is the composer's glyph column, so a row's name sits on the typed text's x. */
+.item {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr) auto;
+  align-items: baseline;
+  padding: var(--sp-1) 0;
+  color: var(--fg-2);
+  cursor: pointer;
+}
+
+/* A Skills row with an explanation toggle: a fourth column for the chevron. */
+.hasToggle {
+  grid-template-columns: 2ch minmax(0, 1fr) auto auto;
+}
+
+/* The chevron: a real button with a 3ch target (44px on a phone), no hover-only reveal. */
+.chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3ch;
+  min-height: var(--row);
+  color: var(--fg-2);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.chev:hover {
+  color: var(--fg);
+}
+
+.caret {
+  display: inline-flex;
+  transition: transform var(--duration) var(--ease-out);
+}
+
+.chev[aria-expanded="true"] .caret {
+  transform: rotate(90deg);
+}
+
+/* The open explanation sits under the name, across the text columns. */
+.summary {
+  grid-column: 2 / -1;
+  padding-top: var(--sp-1);
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  white-space: normal;
+}
+
+/* The words say where it came from, not the colour. */
+.from {
+  color: var(--fg-3);
+}
+
+@media (max-width: 720px) {
+  /* A tool page's frame asks for 48px controls here; Home's stay at 44px. */
+  .chev {
+    min-width: 44px;
+    min-height: max(44px, var(--control-height));
+  }
+
+  .allLink {
+    min-height: max(44px, var(--control-height));
+  }
+
+  /* Too narrow for both: a sliver of the description beside what the pick does reads as noise. */
+  .desc:has(+ .act) {
+    display: none;
+  }
+}
+
+/* A box in a narrow pane (a room between two columns) is too narrow to hold the list, so
+   the list runs on over the send buttons. */
+@media (min-width: 720.02px) {
+  .pop {
+    min-width: 42ch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    transition: none;
+  }
+}
+
+.item:hover:not([aria-disabled="true"]) {
+  color: var(--fg);
+}
+
+.item[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.selected {
+  color: var(--fg);
+  background: var(--bg-3);
+}
+
+.cursor {
+  color: var(--accent);
+}
+
+.text {
+  display: flex;
+  gap: 1.5ch;
+  align-items: baseline;
+  min-width: 0;
+}
+
+/* The name's cell: a short name never breaks to make room for a long reason, and a very
+   long one still wraps. */
+.text > :first-child {
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.cmd {
+  color: var(--fg);
+  font-family: var(--font-mono);
+}
+
+/* A greyed row's name goes quiet; its reason stays on the row. */
+.off .name,
+.off .cmd {
+  color: var(--fg-3);
+}
+
+.desc {
+  /* Basis 0: the description only takes what the name and the reason leave. */
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.why {
+  /* Stays on the row; wraps only when it is wider than the whole row. */
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--fg-3);
+  /* A member's skill problem can be one long word, such as an address. */
+  overflow-wrap: anywhere;
+}
+
+/* What picking does instead of filling the box, at the row's end. */
+.act {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--fg);
+}
+
+.eyebrow {
+  padding: var(--sp-3) 0 var(--sp-1) 2ch;
+  color: var(--fg-2);
+  font: 600 var(--font-small) / var(--row) var(--font-text);
+  letter-spacing: var(--tracking-label);
+}
+
+/* The state, `+ N more` and `All skills…` lines under the list. */
+.line {
+  display: block;
+  padding: var(--sp-1) 0 var(--sp-1) 2ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.failed {
+  margin: 0 0 var(--sp-2);
+  font-weight: 600;
+}
+
+.allLink {
+  color: var(--accent);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

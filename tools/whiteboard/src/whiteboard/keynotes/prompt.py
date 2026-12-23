@@ -25,8 +25,8 @@ from whiteboard.todo import (
 from whiteboard.todo.source import read_plan
 
 SYSTEM_PROMPT = """\
-You write the day's keynotes for a student's projected whiteboard: 2 to 4 short lines
-saying what matters most today and why (a deadline, points at stake, something already
+You write the day's keynotes for the owner's projected whiteboard: 2 to 4 short lines
+saying what matters most today and why (a deadline, what's at stake, something already
 late, a clash). Each line at most 48 characters, plain text, no markdown or emoji, no
 greeting, and only facts found in the plan data. Prefer today's and tomorrow's hard
 deadlines, then recent overdue work.

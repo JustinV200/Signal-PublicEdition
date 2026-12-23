@@ -1,8 +1,9 @@
 """Serve the built frontend (tools/console/web/dist) with SPA fallback, or a placeholder.
 
 Any path that isn't a file in dist/ gets index.html, so client-side routes
-work. Until the frontend is built, every page path gets a short placeholder
-naming the build command (setup builds it; `console open` never does), with a
+work; index.html and mobile.html carry the saved look (page_look). Until
+the frontend is built, every page path gets a short placeholder naming the
+build command (setup builds it; `console open` never does), with a
 Copy button whose script this module serves too. The page itself is public (on
 loopback, behind the Host check); its data needs a session token.
 
@@ -19,6 +20,8 @@ from pathlib import Path
 from aiohttp import web
 
 from signal_console.health import SETUP_COMMAND
+from signal_console.server.routes.page_look import PAGE_NAMES, page_with_look
+from signal_console.server.services import SERVICES_KEY
 
 # Windows can map .js to text/plain in the registry, which nosniff then refuses to run.
 mimetypes.add_type("text/javascript", ".js")
@@ -65,7 +68,10 @@ def add_static_routes(app: web.Application, web_dir: Path) -> None:
         index = root / "index.html"
         if not index.is_file():
             return _placeholder(request.match_info["tail"])
-        return web.FileResponse(_file_in(root, request.match_info["tail"]) or index)
+        found = file_in_dist(root, request.match_info["tail"]) or index
+        if found.parent == root and found.name in PAGE_NAMES:
+            return page_with_look(found, request.app[SERVICES_KEY].appearance_path)
+        return web.FileResponse(found)
 
     app.router.add_get("/{tail:.*}", page)
 
@@ -77,7 +83,13 @@ def _placeholder(tail: str) -> web.Response:
     return web.Response(text=PLACEHOLDER_HTML, content_type="text/html")
 
 
-def _file_in(root: Path, tail: str) -> Path | None:
+def file_in_dist(root: Path, tail: str) -> Path | None:
+    """The file `tail` names inside `root`, or None: checked as text, then resolved and contained.
+
+    Args:
+        root: The resolved dist folder.
+        tail: The request path after the leading `/`.
+    """
     if not _is_plain_relative(tail):
         return None
     candidate = (root / tail).resolve()
@@ -92,3 +104,7 @@ def _is_plain_relative(tail: str) -> bool:
     if any(char in tail for char in UNSAFE_PATH_CHARS):
         return False
     return not tail.startswith("/") and PARENT_SEGMENT not in tail.split("/")
+
+
+# The catch-all needs the dist folder, so build_app adds it itself, last. (registry.py)
+ROUTES = ()

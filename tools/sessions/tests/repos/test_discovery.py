@@ -20,7 +20,7 @@ def _make_repo(path: Path, as_file: bool = False) -> Path:
 
 
 def test_finds_repos_within_depth_and_skips_dependency_folders(tmp_path: Path) -> None:
-    root = tmp_path / "the owner"
+    root = tmp_path / "src"
     _make_repo(root / "Signal")
     _make_repo(root / "Projects" / "KeyForge" / "inner")
     _make_repo(root / "Projects" / "worktree", as_file=True)
@@ -36,9 +36,9 @@ def test_finds_repos_within_depth_and_skips_dependency_folders(tmp_path: Path) -
 
 
 def test_adds_folders_claude_ran_in_but_only_under_the_roots(short_tmp: Path) -> None:
-    root = short_tmp / "the owner"
-    project = root / "Projects" / "OtherRepo"
-    _make_repo(project / "Otherrepo")
+    root = short_tmp / "src"
+    project = root / "Projects" / "webshop"
+    _make_repo(project / "Webshop")
     outside = short_tmp / "scratch"
     outside.mkdir()
     config_dir = short_tmp / "claude"
@@ -47,9 +47,9 @@ def test_adds_folders_claude_ran_in_but_only_under_the_roots(short_tmp: Path) ->
 
     repos = find_repos([root], max_depth=4, claude_projects_dir=config_dir / "projects")
 
-    assert [(repo.name, repo.is_git) for repo in repos] == [("OtherRepo", False), ("Otherrepo", True)]
+    assert [(repo.name, repo.is_git) for repo in repos] == [("webshop", False), ("Webshop", True)]
     # The exact spelling picks the folder the owner works in over its inner repo.
-    assert resolve_repo("OtherRepo", repos, [root]) == project.resolve()
+    assert resolve_repo("webshop", repos, [root]) == project.resolve()
 
 
 def test_resolve_repo_accepts_paths_and_unique_names_and_reports_ambiguity(tmp_path: Path) -> None:

@@ -2,7 +2,7 @@
 
 `fake_portaudio` replaces sounddevice's device queries with a small fixed
 table modelled on the real machine: a USB headset, plus the user's Bluetooth
-glasses as Windows really names them when connected (WASAPI and MME
+headset as Windows really names one when connected (WASAPI and MME
 `Headset (BT-Glasses-01)` input, `Headphones (BT-Glasses-01)` output; no Hands-Free
 output endpoint) and as raw WDM-KS resource-string entries.
 """
@@ -11,6 +11,8 @@ from typing import Any
 
 import pytest
 import sounddevice as sd
+
+from audiohub.audio import devices as device_module
 
 MME, WASAPI, WDM_KS = 0, 1, 2
 
@@ -52,6 +54,12 @@ FAKE_DEVICES: list[dict[str, Any]] = [
     }
     for index, (name, hostapi, inputs, outputs, rate) in enumerate(_FAKE_DEVICE_ROWS)
 ]
+
+
+@pytest.fixture(autouse=True)
+def portaudio_devices(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests use the PortAudio device path on every OS; PipeWire tests switch it back."""
+    monkeypatch.setattr(device_module, "USES_PIPEWIRE", False)
 
 
 @pytest.fixture

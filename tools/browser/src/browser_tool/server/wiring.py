@@ -2,7 +2,7 @@
 
 local (the default) is the desktop Edge profile with the vault, loaded lazily,
 and owns the saved cookies (cookie_store: session cookies survive restarts).
-docker runs each job in a throwaway container (refdocs/research/docker-browser.md):
+docker runs each job in a throwaway container:
 the vault is never imported (MissingVaultFiller), the policy gets the container
 block (the backend's guest block), and the password-field refusal and the
 signed-out note don't point at fill_login, which that server doesn't register.

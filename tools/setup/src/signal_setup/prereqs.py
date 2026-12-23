@@ -12,23 +12,38 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from signal_setup import platforms
+from signal_setup.cli.browser import LINUX_BROWSERS
 
 # Where Edge installs on Windows (the browser tool drives the installed Edge, not Playwright's).
 EDGE_PATHS = (
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
 )
+# Where Linux packages put docker's CLI plugins (the owner's ~/.docker is checked too).
+BUILDX_DIRS = (
+    "/usr/lib/docker/cli-plugins",
+    "/usr/libexec/docker/cli-plugins",
+    "/usr/local/lib/docker/cli-plugins",
+)
 
 
 @dataclass(frozen=True)
 class Prereq:
     """A program a tool needs: how to find it, where to get it, and (if there's one) the
-    Windows command that installs it ("" when there isn't)."""
+    Windows command that installs it ("" when there isn't). `linux_name` is what to call
+    it on Linux, where another program counts too ("" when the name is the same)."""
 
     name: str
     is_present: Callable[[], bool]
     hint: str
     install: str = ""
+    linux_name: str = ""
+
+    def shown_name(self) -> str:
+        """The name to print on this OS."""
+        if self.linux_name and platforms.current() == platforms.LINUX:
+            return self.linux_name
+        return self.name
 
     def how_to_get(self) -> str:
         """What to do when it's missing: the install command on Windows, else where to get it.
@@ -46,11 +61,29 @@ def _on_path(*names: str) -> Callable[[], bool]:
     return lambda: any(shutil.which(n) for n in names)
 
 
+def _on_linux_path(name: str) -> Callable[[], bool]:
+    """A check for a program only Linux needs: it passes on any other OS."""
+    return lambda: platforms.current() != platforms.LINUX or bool(shutil.which(name))
+
+
 def _has_edge() -> bool:
-    """True if Edge is installed (Windows paths, or microsoft-edge on PATH elsewhere)."""
+    """True if Edge is installed; outside Windows any Chromium-family browser counts."""
+    if platforms.current() != platforms.WINDOWS:
+        return any(shutil.which(name) for name in LINUX_BROWSERS)
     return any(Path(p).exists() for p in EDGE_PATHS) or bool(
         shutil.which("microsoft-edge") or shutil.which("msedge")
     )
+
+
+def _has_docker() -> bool:
+    """True if docker is on PATH; on Linux it also needs the buildx plugin, since the
+    legacy builder can't build the browser tool's Dockerfile."""
+    if not shutil.which("docker"):
+        return False
+    if platforms.current() != platforms.LINUX:
+        return True
+    folders = (*BUILDX_DIRS, str(Path.home() / ".docker" / "cli-plugins"))
+    return any(Path(folder, "docker-buildx").is_file() for folder in folders)
 
 
 def _has_claude() -> bool:
@@ -61,12 +94,27 @@ def _has_claude() -> bool:
 
 PREREQS: dict[str, Prereq] = {
     "uv": Prereq("uv", _on_path("uv"), "https://docs.astral.sh/uv/ (it brings Python 3.12)"),
+    # KeyForge on Linux: gcc builds pynput's evdev during install, wtype types.
+    "gcc": Prereq("gcc", _on_linux_path("gcc"), "pacman: sudo pacman -S --needed gcc"),
+    "wtype": Prereq("wtype", _on_linux_path("wtype"), "pacman: sudo pacman -S --needed wtype"),
+    # The vault on Linux keeps its key in the keyring for one login. Neither is required.
+    "secret-tool": Prereq(
+        "libsecret (without it the vault asks for its passphrase every time)",
+        _on_linux_path("secret-tool"),
+        "pacman: sudo pacman -S --needed libsecret",
+    ),
+    "gnome-keyring": Prereq(
+        "gnome-keyring (without it the vault asks for its passphrase every time)",
+        _on_linux_path("gnome-keyring-daemon"),
+        "pacman: sudo pacman -S --needed gnome-keyring",
+    ),
     # The setup window needs these two; winget ships with Windows 11.
     "edge": Prereq(
         "Microsoft Edge",
         _has_edge,
-        "https://www.microsoft.com/edge",
+        "https://www.microsoft.com/edge (on Linux, Chromium works too)",
         "winget install Microsoft.Edge",
+        "Chromium browser",
     ),
     "node": Prereq(
         "Node.js (npm)",
@@ -75,7 +123,10 @@ PREREQS: dict[str, Prereq] = {
         "winget install OpenJS.NodeJS.LTS",
     ),
     "docker": Prereq(
-        "Docker Desktop", _on_path("docker"), "https://www.docker.com/products/docker-desktop/"
+        "Docker Desktop",
+        _has_docker,
+        "https://www.docker.com/products/docker-desktop/ "
+        "(Arch: sudo pacman -S --needed docker docker-buildx)",
     ),
     "claude": Prereq(
         "Claude Code CLI", _has_claude, "https://docs.anthropic.com/en/docs/claude-code"

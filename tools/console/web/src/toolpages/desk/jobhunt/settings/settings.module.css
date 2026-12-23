@@ -1,0 +1,297 @@
+/* The job hunt page's notes box and run settings panel. Tokens only. Every state is a word and a
+   Mark (a day is "on" or "off", a problem has a cross); the colours only repeat them. Targets are
+   44px tall under 720px (the frame sets --control-height to 48px there). */
+.panel {
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.summaryRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) 2ch;
+  min-height: var(--control-height);
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer;
+}
+
+.summaryTitle {
+  font-weight: 600;
+}
+
+.form {
+  display: grid;
+  gap: var(--sp-4);
+  padding: var(--sp-3);
+  border-top: 1px solid var(--rule);
+}
+
+.fieldset {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.legend {
+  padding: 0 var(--sp-1);
+  font-weight: 600;
+}
+
+.group {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.groupHead {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.quiet {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.problem,
+.warning,
+.status {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75ch;
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.problem {
+  color: var(--error);
+}
+
+.warning {
+  color: var(--warn);
+}
+
+.modeRow,
+.addRow,
+.everyRow,
+.pauseRow,
+.saveBar,
+.dayRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+}
+
+.mode {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  min-height: var(--control-height);
+}
+
+.mode input {
+  flex: none;
+}
+
+.advanced summary {
+  min-height: var(--control-height);
+  cursor: pointer;
+}
+
+.timeList,
+.chipList,
+.noteList {
+  list-style: none;
+}
+
+.timeList {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.timeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+}
+
+.everyRow label,
+.addLabel,
+.pauseRow label {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.input,
+.textarea {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 1ch;
+  color: var(--fg);
+  font-size: var(--font-small);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.input {
+  height: var(--control-height);
+}
+
+.textarea {
+  width: 100%;
+  max-width: 60ch;
+  padding: var(--sp-2) 1ch;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.addRow .input {
+  flex: 1 1 24ch;
+  max-width: 40ch;
+}
+
+.fileInput {
+  max-width: 100%;
+  min-height: var(--control-height);
+  font-size: var(--font-small);
+}
+
+.day {
+  min-width: 6ch;
+  min-height: var(--control-height);
+  padding: 0 1.25ch;
+  color: var(--fg);
+  font-size: var(--font-small);
+  background: none;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.day[aria-pressed="true"] {
+  font-weight: 600;
+  background: var(--bg-2);
+}
+
+.day:disabled {
+  cursor: not-allowed;
+}
+
+.dayState {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+
+.chipList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  font-size: var(--font-small);
+}
+
+.chip > span:first-child {
+  padding: 0 var(--sp-1);
+  overflow-wrap: anywhere;
+}
+
+.chipRemove {
+  min-width: 2.25em;
+  height: 2em;
+  color: var(--fg-2);
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--rule);
+  cursor: pointer;
+}
+
+.chipRemove:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.noteList {
+  display: grid;
+}
+
+.note {
+  display: grid;
+  grid-template-columns: 14ch minmax(0, 1fr) auto;
+  gap: var(--sp-1) 1.5ch;
+  align-items: baseline;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--font-small);
+}
+
+.noteWhen {
+  color: var(--fg-2);
+}
+
+.noteText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.noteFile {
+  grid-column: 2;
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+
+.noteActs {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+@media (max-width: 720px) {
+  .chipRemove {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .day {
+    min-width: 44px;
+  }
+
+  .mode input,
+  .fileInput {
+    min-height: 44px;
+  }
+
+  .mode input {
+    width: 24px;
+    height: 24px;
+  }
+
+  .addRow .input,
+  .textarea {
+    max-width: none;
+  }
+
+  .note {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .noteFile,
+  .noteActs {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}

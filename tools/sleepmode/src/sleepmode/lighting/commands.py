@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from sleepmode.config import LIGHTING_COMMAND_TIMEOUT_S
 from sleepmode.lighting.backend import LightingReport
 from sleepmode.lighting.step_guard import StepGuard
+from sleepmode.shared import NO_WINDOW
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ def run_command(argv: Sequence[str], timeout_s: float) -> None:
         stderr=subprocess.DEVNULL,
         timeout=timeout_s,
         check=True,
-        creationflags=subprocess.CREATE_NO_WINDOW,
+        creationflags=NO_WINDOW,
     )
 
 
@@ -82,4 +83,6 @@ class CommandBackend:
                 continue
             ran += 1
             log.info("lighting: ran %s", argv[0])
-        return LightingReport((f"Ran {ran} of {len(commands)} lighting commands",), tuple(notes))
+        # Short of all of them: one failed, timed out or was skipped at the deadline.
+        line = f"Ran {ran} of {len(commands)} lighting commands"
+        return LightingReport((line,), tuple(notes), has_failed=ran < len(commands))

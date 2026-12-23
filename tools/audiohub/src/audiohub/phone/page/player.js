@@ -1,5 +1,5 @@
 // Speech from the hub, played gaplessly through WebAudio on whatever the phone outputs to
-// (the paired glasses). Each binary message is one chunk: an 8-byte header (uint32 id,
+// (a paired headset, for example). Each binary message is one chunk: an 8-byte header (uint32 id,
 // uint32 sample rate, little-endian) then int16 mono PCM; see audiohub/phone/protocol.py.
 
 const HEADER_BYTES = 8;

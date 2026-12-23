@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App colours. Only the launcher icon uses colour; no meaning rides on it. -->
+<resources>
+    <!-- Dark slate, so the white mic glyph stands out on light and dark home screens. -->
+    <color name="ic_launcher_background">#FF263238</color>
+</resources>

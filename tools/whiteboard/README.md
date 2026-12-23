@@ -8,14 +8,18 @@ There are three ways in:
 - **The board agent** is a Claude session inside the daemon. It reacts on its own when your ink changes.
 - **The `whiteboard` CLI** is for setup and quick checks.
 
-Windows 11, Python 3.12, uv. The board page runs in Edge (already installed). No Node.
+Windows 11 or Linux, Python 3.12, uv. No Node.
+
+- **Windows:** the board page runs in Edge (already installed).
+- **Linux:** needs Hyprland (with its Lua config) and a Chromium-family browser (Edge, Chrome, Chromium or Brave). Set the projector's scale so the page is 1280x720 (1.5 at 1080p). On Ubuntu GNOME the daemon runs but opens no kiosk: open the page by hand as `.state/daemon.log` says.
+- Linux window class, stable, for your own window rules: `signal-whiteboard`.
 
 ## Setup
 
-1. Install: `cd tools/whiteboard && uv sync`.
+1. Install: `setup sync whiteboard` (from the repo root).
 2. Optional config: copy `whiteboard.example.toml` to `whiteboard.toml` in the same folder and edit it. Every key is optional and the example shows the defaults. `[align] auto = false` turns off automatic re-aligning.
 3. Check the hardware:
-   - `uv run whiteboard displays` should mark the projector (`PROJ-1 TV`, matched by `[display] name_match`).
+   - `uv run whiteboard displays` should mark your projector (matched by `[display] name_match`; with no name set, the first non-primary display).
    - `uv run whiteboard cameras` should list your webcam. Set `[camera] index` if it isn't 0.
 4. Register the MCP server in the repo root's `.mcp.json`, next to `audiohub`. The key must be `whiteboard`:
 
@@ -74,7 +78,7 @@ If the markers aren't found, the camera can't see the projected area: aim it at 
 uv run whiteboard fit --quad 140,60,1140,60,1140,560,140,560   # TL, TR, BR, BL in projector px
 ```
 
-`whiteboard fit` re-detects the outline and `whiteboard fit clear` removes the fit. Claude can do the same with `board_look(raw=True)` and `board_fit(quad=[...])`.
+`whiteboard fit` re-detects the outline (on a failure it prints `couldn't fit the board: <why>`) and `whiteboard fit clear` removes the fit. Claude can do the same with `board_look(raw=True)` and `board_fit(quad=[...])`.
 
 Coordinates: everything Claude draws is in **board pixels**, the same space as `board_look` images. Without a fit that's the projector's 1280x720. With a fit it's the logical board, `fit_height` (720) tall and as wide as the board's aspect ratio. `GET /api/status` reports the size.
 
@@ -102,9 +106,13 @@ Claude has the same as `board_save`, `board_load`, `board_saves` and `board_dele
 
 A save can name a `refresher`, what redraws it from live data: `tasks` (the task grid, `board_tasks_show`) or `todo` (the to-do list). It's a fixed choice, never a command, and an unknown one is refused when saving and when reading `meta.json`. The Signal console shows an Update button on saves that have one, which redraws the board (`whiteboard tasks show` or `todo show`) rather than loading the old save.
 
+## Layout designer
+
+`skills/whiteboard-design/` is a tool skill: setup installs it into `~/.claude/skills/` while the whiteboard is wired (see `tools/setup/README.md`, Tool skills). It interviews you one question at a time, drafts a layout on the board, checks it with `board_look`, takes changes by chat or by marker, then saves it with `board_save`. A layout is a save whose description starts `Layout:` and says what each item id holds and how to fill it; an agent fills one by loading it with `include_ink=false`, removing any `saved-ink-*` item and redrawing every item from fresh data. The skill also lists and edits saved layouts.
+
 ## The task grid
 
-`board_tasks_show` (CLI `whiteboard tasks show`) clears the board and draws every task the orchestrator reports (the console's `tools/console/.state/tasks.json`, written with `console tasks set`), plus the usage line from tools/usage. It's the "agent-task-grid" layout coded once (`src/whiteboard/tasks_grid/`): boxes ordered by % done, queued and done grouped in the last boxes, a bold white status number in each box (1 review, 2 building, 3 needs you, 4 queued, 5 done) with the key in the header, and `YOU:` in a box that waits on the owner. It never loads a save, so no stale snapshot or ghost ink comes back. It hides the TODO view first if it's up.
+`board_tasks_show` (CLI `whiteboard tasks show`) clears the board and draws every manager's task (the console's `tools/console/.state/tasks.json`, its mirror of the sessions daemon's tasks), plus the usage line from tools/usage. It's the "agent-task-grid" layout coded once (`src/whiteboard/tasks_grid/`): boxes ordered by % done, queued and done grouped in the last boxes, a bold white status number in each box (1 review, 2 building, 3 needs you, 4 queued, 5 done) with the key in the header, and `YOU:` in a box that waits on the owner. It never loads a save, so no stale snapshot or ghost ink comes back. It hides the TODO view first if it's up.
 
 ## The TODO view
 
@@ -115,7 +123,7 @@ The board can show the owner's TODO list instead of the projected items, read li
 - **Today**, **Tomorrow** and **This week** (the rest of the 7 days ahead), sorted by time (untimed items last on their day). This week's rows show the day and time ("Wed 14:30").
 - **Work items of note**: items under a `## Of note` section that are due later or have no date.
 
-Each row has its tag as a coloured chip (a course keeps its colour), a short title, and the due time or date. The title is cut down by code, never a model: struck-through done parts, long parentheticals (file lists, status notes) and trailing source tags like `(site)` or `(mail)` are dropped, and a title still over 40 characters is cut at its first comma, semicolon, colon or dash that keeps at least 20 characters, else at a word near 40 with `…` (`todo/view/titles.py`). Claude still gets the full text from `board_todo_show`. Undated items outside `## Of note` aren't shown. It reads this week's plan and next week's if it exists. Due notes can be `(due 2026-10-21 08:30)`, `(due 2026-10-21)`, `(was due ...)` or `(due Thu)` (that day of the plan's week).
+Each row has its tag as a coloured chip (a tag keeps its colour), a short title, and the due time or date. The title is cut down by code, never a model: struck-through done parts, long parentheticals (file lists, status notes) and trailing source tags like `(site)` or `(mail)` are dropped, and a title still over 40 characters is cut at its first comma, semicolon, colon or dash that keeps at least 20 characters, else at a word near 40 with `…` (`todo/view/titles.py`). Claude still gets the full text from `board_todo_show`. Undated items outside `## Of note` aren't shown. It reads this week's plan and next week's if it exists. Due notes can be `(due 2026-10-21 08:30)`, `(due 2026-10-21)`, `(was due ...)` or `(due Thu)` (that day of the plan's week).
 
 Switching:
 
@@ -126,17 +134,17 @@ Switching:
 | Re-read `life/` without switching | `board_todo_sync` | `whiteboard todo sync` |
 | Tick / untick an item | `board_todo_done(item)`, `board_todo_undone(item)` | `whiteboard todo done ITEM`, `todo undone ITEM` |
 
-Your items are only hidden, never touched, so switching back is instant. Drawing, moving or loading a board also switches back. The view survives a daemon restart. `item` is an id (sync and show list them) or a piece of the text only one item has, e.g. `A19`.
+Your items are only hidden, never touched, so switching back is instant. Drawing, moving or loading a board also switches back. The view survives a daemon restart. `item` is an id (sync and show list them) or a piece of the text only one item has, e.g. `Report 3`.
 
 When an item gets ticked in `life/`, the next sync crosses it out with a short animation and dims it, with a check mark in its box and "✓ done" in place of its due text. It stays there, in place, for the rest of the day (so a marker line on the board keeps lining up with it); the next day's sync drops it. A daily sync runs at 06:00 as a scheduled task, right after the keynotes: see [schedule/README.md](schedule/README.md). It only refreshes a running daemon. A daemon also syncs when it starts.
 
-**Crossing out on the real board.** While the list shows, draw a line through an item with a marker. When the change watcher next takes a clean photo, the daemon looks for new ink running through the middle of a row across most of its text. If it finds some, the daemon takes one more photo with the list projected, and a quick `[agent] triage_model` check looks at the before and after photos with the rows boxed, plus that projected one. An item counts only when the new line visibly runs through its own projected words, so a slightly-off calibration is unlikely to tick the row next to the one you crossed out. If it confirms, the item's checkbox is ticked in its week plan and the board animates it. If it isn't sure, the row shows a dashed `done?` instead and nothing changes; say "done" to Claude (`board_todo_done`) to confirm. A row next to one with the same text (say `Quiz 3` under two courses) only ever gets the hint, since a slightly-off line can't tell the two apart.
+**Crossing out on the real board.** While the list shows, draw a line through an item with a marker. When the change watcher next takes a clean photo, the daemon looks for new ink running through the middle of a row across most of its text. If it finds some, the daemon takes one more photo with the list projected, and a quick `[agent] triage_model` check looks at the before and after photos with the rows boxed, plus that projected one. An item counts only when the new line visibly runs through its own projected words, so a slightly-off calibration is unlikely to tick the row next to the one you crossed out. If it confirms, the item's checkbox is ticked in its week plan and the board animates it. If it isn't sure, the row shows a dashed `done?` instead and nothing changes; say "done" to Claude (`board_todo_done`) to confirm. A row next to one with the same text (say `Report 3` under two projects) only ever gets the hint, since a slightly-off line can't tell the two apart.
 
 A change is only checked when the list showed, with the same rows in the same places and the same alignment, both in the photo before you drew and in the one after; when the change erased next to no ink near the rows (the photo's outer edge flickers, so it's ignored); and, with `[align] auto` on, when the drift check didn't find the board moved in that photo. Anything else goes to the board agent and ticks nothing: a sync that moved rows (from any session, or a plan edit), switching to the list from the items, a re-align, or a camera bump (old ink shifts, so ink is erased; the board's frame may slide into view). So that the first line you draw after showing the list still has a "before", showing it takes one clean photo straight away (a brief blank flash). After a daemon restart with the list already up, a re-align, or a sync that moved rows, there's no such photo, so the first change after it only becomes the "before" and your cross-out needs redrawing or `board_todo_done`. The daemon log says why each change wasn't checked or found nothing (`TODO cross-out check: ...; passing it on`).
 
 What's left is unlikely, not impossible. If the alignment is off by most of a row without the drift check noticing, and the model misreads the projected words, the row next to yours can be ticked. A line started in the split second between a photo and a sync that moves the rows is matched against the new rows. Each tick is logged to `.state/todo.log`; undo a wrong one with `board_todo_undone`.
 
-That's the owner's call: a confirmed cross-out greys out and saves to `life/` straight away, and if the wrong row greys out the owner tells the voice agent, which undoes it with `board_todo_undone` (its reply names the item). The owner accepts that small risk of a wrong tick rather than confirming every cross-out.
+By design, a confirmed cross-out saves to `life/` straight away; undo a wrong one with `board_todo_undone`.
 
 That ticking is the whiteboard's only write to `life/`:
 
@@ -168,7 +176,7 @@ When nothing is drawn, the board shows a calm dashboard instead of black: a dial
   - keynotes: today's `.state/keynotes.json` (above), in the priorities' place; without them,
   - priorities: the first 3 lines of this week's `## Priorities` that aren't past due, with struck-through done parts dropped (a line that's all done is skipped);
   - agents: the console's task list and the usage line, as on the task grid;
-  - weather: Open-Meteo (keyless, °F) for the PC's place, found by an IP lookup at start and every `[idle] locate_hours` (else Springfield, IL); cached 30 min in `.state/idle/`, an older reading up to 6 h shows "as of", then "Weather unavailable";
+  - weather: Open-Meteo (keyless, `[idle] units`) for the PC's place, found by an IP lookup at start and every `[idle] locate_hours` (else `[idle] place`; with none set the card asks for it); cached 30 min in `.state/idle/`, an older reading up to 6 h shows "as of", then "Weather unavailable";
   - news: the first 6 headlines from the last 24 h of `[idle] news_feed` (AllSides by default; RSS 2.0 or Atom, switchable in config), titles only, cleaned and shown as plain text, scrolling right to left along the footer like a TV news crawl at `[idle] ticker_px_s` (75 design px a second), with the source name fixed beside it. New headlines join where the list starts over, so it never jumps. The camera's motion check leaves the ticker's band out, so its scrolling never counts as someone drawing or keeps the drift monitor from seeing the board idle; ink drawn over it still shows up in the next photo.
 - Files are re-read when they change (checked every 15 s); weather and news refresh every 30 min in the background. The page is only sent new data when something changed, just after the minute turns (with the clock's flip), so the camera's checks still get their quiet time. A source that fails keeps what it showed and is logged once.
 

@@ -3,7 +3,7 @@
 import pytest
 
 from signal_console.open_hint import open_command
-from signal_console.paths import TOOL_ROOT
+from signal_console.paths import DESKTOP_KEY_HEADER, TOOL_ROOT
 from signal_console.server import SESSION_TOKEN_HEADER
 
 OWN, EVIL = "own", "evil"
@@ -24,6 +24,10 @@ def _headers(console, host: str, origin: str | None, credential: str | None) -> 
         headers[SESSION_TOKEN_HEADER] = console.token
     elif credential in ("key", "bad-key"):
         headers["X-Console-Key"] = console.services.local_key if credential == "key" else "nope"
+    elif credential in ("desktop", "bad-desktop"):
+        key = console.services.desktop_key
+        key.enable()
+        headers[DESKTOP_KEY_HEADER] = key.path.read_text() if credential == "desktop" else "nope"
     return headers
 
 
@@ -43,10 +47,33 @@ def _headers(console, host: str, origin: str | None, credential: str | None) -> 
         ("POST", "/api/action", OWN, OWN, None, 401),
         ("POST", "/api/action", OWN, EVIL, "token", 403),
         ("POST", "/api/login", OWN, None, None, 403),
-        # Admitted: 400 only because {"text": "hi"} isn't a turn report.
-        ("POST", "/api/hook/turn", OWN, None, "key", 400),
-        ("POST", "/api/hook/turn", OWN, None, "bad-key", 403),
-        ("POST", "/api/hook/turn", OWN, EVIL, "key", 403),
+        # `console open`'s login-key route takes the local key, with no Origin.
+        ("POST", "/api/local/login-key", OWN, None, "key", 200),
+        ("POST", "/api/local/login-key", OWN, None, "bad-key", 403),
+        ("POST", "/api/local/login-key", OWN, EVIL, "key", 403),
+        # `console phone`'s route (pair, links, revoke, reload) takes the local key only.
+        ("POST", "/api/local/phone", OWN, OWN, "token", 403),
+        ("POST", "/api/local/phone", OWN, None, "bad-key", 403),
+        ("POST", "/api/local/phone", OWN, EVIL, "key", 403),
+        ("POST", "/api/local/phone", OWN, None, "key", 409),  # admitted: the test app has no door
+        # `console skills propose` takes the local key only; a page token is refused.
+        ("POST", "/api/local/skills/propose", OWN, OWN, "token", 403),
+        ("POST", "/api/local/skills/propose", OWN, None, "bad-key", 403),
+        ("POST", "/api/local/skills/propose", OWN, EVIL, "key", 403),
+        ("POST", "/api/local/skills/propose", OWN, None, "key", 400),  # admitted: no folder
+        # A desktop shell's routes take its own key only, and that key opens nothing else.
+        ("GET", "/api/desktop/needs-you", OWN, None, "desktop", 200),
+        ("GET", "/api/desktop/needs-you", OWN, None, "bad-desktop", 403),
+        ("GET", "/api/desktop/needs-you", OWN, OWN, "token", 403),
+        ("GET", "/api/desktop/needs-you", OWN, None, "key", 403),
+        ("GET", "/api/desktop/needs-you", EVIL, None, "desktop", 403),
+        ("POST", "/api/desktop/send", OWN, None, "desktop", 202),
+        ("POST", "/api/desktop/send", OWN, EVIL, "desktop", 403),
+        ("POST", "/api/desktop/full-auto", OWN, None, "desktop", 405),
+        ("POST", "/api/send", OWN, OWN, "desktop", 401),
+        ("POST", "/api/full-auto", OWN, OWN, "desktop", 401),
+        ("GET", "/api/state", OWN, None, "desktop", 401),
+        ("POST", "/api/local/login-key", OWN, None, "desktop", 403),
         # The camera proxy and the Away/Here toggle sit behind the same login.
         ("GET", "/api/camera/stream", OWN, None, None, 401),
         ("GET", "/api/devices", OWN, None, None, 401),
@@ -90,7 +117,7 @@ async def test_signed_out_body_is_the_reason_and_open_command_only(console, path
     ("method", "path", "header", "expected"),
     [
         ("GET", "/api/state", b"X-Console-Token", 401),
-        ("POST", "/api/hook/turn", b"X-Console-Key", 403),
+        ("POST", "/api/local/login-key", b"X-Console-Key", 403),
     ],
 )
 async def test_credential_that_isnt_utf8_is_refused_not_a_crash(

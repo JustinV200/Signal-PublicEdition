@@ -14,7 +14,8 @@ factor. Full revocation would need the unlock factor rotated too.
 import dataclasses
 from collections.abc import Callable, Sequence
 
-from vault.crypto import generate_key, open_sealed, seal, wipe
+from vault.crypto import generate_key, seal, wipe
+from vault.store.keys import open_dek
 from vault.store.schema import CredentialMeta, CredentialRecord, VaultData, VaultHeader
 from vault.store.sealing import open_credential, seal_credential
 from vault.unlock import Unlocker
@@ -68,10 +69,9 @@ async def rotate_records(
         TamperedRecordError: A remaining record doesn't verify (nothing is changed).
     """
     header = data.header
-    kek = await unlocker.derive_kek(header.challenge, header.unlock_params)
-    old_dek, new_dek = None, generate_key()
+    kek, old_dek = await open_dek(header, unlocker)
+    new_dek = generate_key()
     try:
-        old_dek = bytearray(open_sealed(kek, header.wrapped_dek, header.aad()))
         new_header = dataclasses.replace(header, wrapped_dek=seal(kek, new_dek, header.aad()))
         records = tuple(
             _resealed(old_dek, new_dek, new_header, record, edit_meta) for record in records

@@ -1,6 +1,6 @@
 """Message and decision types shared by every part of the kernel.
 
-An `OutboundMessage` is anything bound for the user's ears: a brain reply or a
+An `OutboundMessage` is anything bound for the user's ears: a reply from main or a
 notification from another agent. The dispatcher turns
 pending messages into `Decision`s (deliver, hold or drop).
 """

@@ -1,0 +1,29 @@
+/* Someone else's markdown, over the look of markdown.module.css: list markers are in the text
+   (as they were typed), and nothing is upper-cased or drawn as a heading. */
+div.outside ul,
+div.outside ol {
+  list-style: none;
+  padding-left: 0;
+}
+
+div.outside li ul,
+div.outside li ol {
+  padding-left: 2ch;
+}
+
+.heading {
+  font-weight: 600;
+}
+
+/* A code block's language or info line. */
+.outside small {
+  display: block;
+  font-size: var(--font-small);
+  color: var(--fg-2);
+}
+
+/* Shown as typed. */
+.plain {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

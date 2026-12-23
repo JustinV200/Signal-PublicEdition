@@ -46,3 +46,10 @@ def test_skipped_and_unclassified_watches_dont_block_others():
 
     assert [hit.proposal.proposal_id for hit in scan.hits] == ["code-exit-4-0"]
     assert scan.unclassified == (unknown,)
+
+
+def test_crypto_exit_uses_pair_symbol():
+    # Alpaca's positions say "ETHUSD" but its orders only accept "ETH/USD".
+    watch = Watch("ETHUSD", D(1), 5, D(90), D(120), is_adopted=False)
+    (hit,) = breached_exits([watch], {"ETHUSD": D(80)}, {5: "crypto"}).hits
+    assert hit.proposal.symbol == "ETH/USD"

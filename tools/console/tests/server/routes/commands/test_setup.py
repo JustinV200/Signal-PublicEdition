@@ -4,10 +4,15 @@ The fixture's runner runs tests/fakes/fake_setup_cli.py, which echoes its argv a
 """
 
 import json
+import sys
+from pathlib import Path
 
 import pytest
 
 from signal_console.setup_cli import terminal_command
+from signal_console.setup_snapshot import status_cache_for
+
+FAKE_SWITCHES = str(Path(__file__).parents[3] / "fakes" / "fake_setup_switches.py")
 
 
 async def _run(console, body):
@@ -22,7 +27,6 @@ async def _run(console, body):
 @pytest.mark.parametrize(
     ("body", "args", "stdin", "exit_code"),
     [
-        ({"command": "status"}, ["status", "--json"], None, 0),
         (
             {"command": "choose", "tools": ["mail", "calendar"]},
             ["choose", "mail,calendar"],
@@ -30,6 +34,12 @@ async def _run(console, body):
             0,
         ),
         ({"command": "auto", "tools": ["mail", "brief"]}, ["auto", "mail,brief"], None, 0),
+        (
+            {"command": "autostart", "tool": "trading-desk", "state": "off"},
+            ["autostart", "trading-desk", "off"],
+            None,
+            0,
+        ),
         (
             {"command": "apply", "tool": "mail", "step": "email", "value": "exit=3"},
             ["apply", "mail", "email", "--value=exit=3"],
@@ -81,6 +91,8 @@ async def test_run_streams_the_fixed_command(console, body, args, stdin, exit_co
         {"command": "samples", "action": "files", "paths": ["--kind=code"]},
         {"command": "samples", "action": "keep", "numbers": [1, True]},
         {"command": "samples", "action": "paste", "text": "x" * 60_001},
+        # autostart takes on or off only: never --start or --stop from the page.
+        {"command": "autostart", "tool": "rcs", "state": "--stop"},
     ],
 )
 async def test_run_refuses_anything_else(console, body):
@@ -144,3 +156,28 @@ async def test_terminal_refuses_an_unchecked_id(console, body):
         "/api/setup/terminal", json=body, headers=console.page_headers()
     )
     assert response.status == 400
+
+
+async def test_status_list_and_task_reads_come_from_the_cache_and_a_write_invalidates_its_tool(
+    console, monkeypatch
+):
+    monkeypatch.setattr(console.services.setup, "_prefix", [sys.executable, FAKE_SWITCHES])
+    folder = console.state_dir
+    (folder / "status.json").write_text(json.dumps([{"id": "mail", "state": "active"}]))
+    (folder / "list.json").write_text(json.dumps([{"id": "mail", "needs": []}]))
+    (folder / "autostart.json").write_text("[]")
+    await _run(console, {"command": "status"})  # the first read fills the cache
+    await _run(console, {"command": "list"})
+    calls = folder / "calls.jsonl"
+    calls.write_text("")
+
+    for command in ("status", "list", "autostart"):
+        _, records = await _run(console, {"command": command})
+        assert records[-1] == {"exit": 0}
+    assert calls.read_text() == ""  # served from the cache: no setup process
+
+    write = {"command": "mark", "tool": "mail", "step": "signin", "status": "done"}
+    assert (await _run(console, write))[0] == 200
+    await status_cache_for(console.services.setup).settled()
+    ran = [json.loads(line) for line in calls.read_text().splitlines()]
+    assert ["status", "--json", "--jobs", "3", "--only", "mail"] in ran

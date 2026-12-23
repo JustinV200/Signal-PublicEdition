@@ -4,15 +4,22 @@ from datetime import datetime
 
 from sleepmode.control.machine import SleepStatus
 from sleepmode.control.state import SleepState
-from sleepmode.screens import BLACK_WINDOW, DDC_OFF, NIGHT_SKY, MonitorResult
+from sleepmode.screens import BLACK_WINDOW, DDC_OFF, DPMS_OFF, NIGHT_SKY, MonitorResult
 
 _METHOD_TEXT = {
     DDC_OFF: "powered off over DDC/CI",
     BLACK_WINDOW: "black window",
     NIGHT_SKY: "night sky",
+    DPMS_OFF: "turned off",
 }
 _TIME_FORMAT = "%H:%M %a %d %b"
 WAKE_HINT = "say good morning, run `sleepmode wake`, or touch the mouse or keyboard"
+INTERRUPTED = (
+    "Sleep mode was interrupted or is still starting: its keeper isn't running, so input "
+    "won't wake the screens and the PC isn't held awake. Run `sleepmode wake`, then sleep "
+    "again if you like."
+)
+LIGHTS_NOTE = "the lights may still be off; run `sleepmode wake` again."
 
 
 def describe_sleep(state: SleepState) -> str:
@@ -41,14 +48,13 @@ def describe_status(status: SleepStatus) -> str:
     if not state.is_asleep:
         woke = f" since {_when(state.woke_at)}" if state.woke_at else ""
         by = f", woken by {state.woke_by}" if state.woke_by else ""
-        return "\n".join([f"Sleep mode is off{woke}{by}.", *_note_lines(state.notes)])
-    lines = [describe_sleep(state)]
+        notes = (*state.notes, LIGHTS_NOTE) if state.lights_off else state.notes
+        return "\n".join([f"Sleep mode is off{woke}{by}.", *_note_lines(notes)])
     if not status.is_keeper_running:
-        lines.append(
-            "Warning: the keeper process isn't running, so the PC isn't held awake and input "
-            "won't wake the screens. Run `sleepmode wake`, then sleep again if you like."
-        )
-    return "\n".join(lines)
+        # No "on until" line: nothing may be there to keep it.
+        lines = [INTERRUPTED, *_monitor_lines(state.monitors), *_note_lines(state.notes)]
+        return "\n".join(lines)
+    return describe_sleep(state)
 
 
 def _monitor_lines(monitors: tuple[MonitorResult, ...]) -> list[str]:

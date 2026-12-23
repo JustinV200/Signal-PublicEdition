@@ -193,8 +193,8 @@ class IdleController:
             "keynotes": len(regions["keynotes"]),
             "agents_active": len(agents["active"]) if agents else 0,
             "upcoming": len(regions["upcoming"]),
-            "weather": weather["word"] if weather else None,
-            "place": weather["place"] if weather else None,
+            "weather": weather.get("word") if weather else None,
+            "place": weather.get("place") if weather else None,
             "headline": regions["news"] is not None,
         }
 

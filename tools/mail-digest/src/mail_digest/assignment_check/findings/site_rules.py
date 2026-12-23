@@ -143,7 +143,7 @@ def _key(line: str) -> str:
 
     Playwright single-quotes a whole key that holds ": ", " #", "{", "}" or a
     backtick (`- 'link "Lab 3: Arrays" [ref=e4]':`), doubling any ' inside. That
-    becomes `- link "lab 3: threads" [ref=e4]:` here, so every matcher sees one form.
+    becomes `- link "lab 3: arrays" [ref=e4]:` here, so every matcher sees one form.
     A quote that never closes is left as it is, so nothing matches it.
     """
     stripped = line.strip()

@@ -15,7 +15,8 @@ MAX_CADENCE_MINUTES = 240
 SCHEMA: OutputSchema = {"escalate": bool, "reason": str, "cadence": list, "kg_writes": list}
 
 SYSTEM_PROMPT = f"""You are the triage desk for a small trading bot. You get a batch of flags \
-raised by code (big moves, day moves, volume spikes, news hits, price near a stop or target).
+raised by code (big moves, day moves, volume spikes, news hits, price near a stop or target, \
+a held stock reporting earnings soon, a fresh earnings report with its surprise).
 Decide whether the batch is worth waking the expensive trade decider now.
 - escalate: true only if something plausibly needs a trade decision; reason: one short sentence.
 - cadence: optional list of {{"symbol": "...", "minutes": N}} asking to stream a symbol for \

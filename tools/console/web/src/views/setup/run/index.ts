@@ -2,7 +2,7 @@
 // running state, its live log (the CLI's JSON shown as its words), the
 // hand-off, where a batch install stopped, and adding the finished tools to
 // Claude Code.
-export { HandToClaude, handOffPrompt, useHandOff } from "./HandToClaude";
+export { HandToClaude, handOffPrompt } from "./HandToClaude";
 export { exitLook, hasRunFailed, OutputLog } from "./OutputLog";
 export { needsYouWords, readableLines } from "./readableLog";
 export { AddResult } from "./AddResult";

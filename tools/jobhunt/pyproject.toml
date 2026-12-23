@@ -1,0 +1,61 @@
+[project]
+name = "jobhunt"
+version = "0.1.0"
+description = "The job runner's settings, owner notes and run context, behind the `jobhunt` CLI the console page and run.ps1 call."
+authors = [
+    { email = "owner@example.com" }
+]
+requires-python = "==3.12.*"
+license = "PolyForm-Noncommercial-1.0.0"
+dependencies = [
+    # The brief: questions reach Home as waits.
+    "signal-brief",
+    # Lock and atomic write for questions.jsonl and profile.md.
+    "signal-jsonstate",
+    # The brief's own dependency; listed here as analysis-chamber does.
+    "signal-untrusted",
+    # Linux only: seals job-site passwords (Windows uses DPAPI from account.ps1).
+    "cryptography==50.0.2; sys_platform != 'win32'",
+    # Linux only: edits the resume's XML and keeps its namespaces (Windows uses Word).
+    "lxml==6.2.1; sys_platform != 'win32'",
+]
+
+[tool.uv.sources]
+signal-brief = { path = "../../packages/brief", editable = true }
+signal-jsonstate = { path = "../../packages/jsonstate", editable = true }
+signal-untrusted = { path = "../../packages/untrusted", editable = true }
+
+[project.scripts]
+jobhunt = "jobhunt_tool.cli.main:main"
+
+[build-system]
+requires = ["uv_build==0.12.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "jobhunt_tool"
+
+[dependency-groups]
+dev = [
+    "pytest==9.1.1",
+    "ruff==0.17.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# importlib mode lets test files share basenames with other projects' tests
+# without needing __init__.py files in tests/.
+addopts = ["--import-mode=importlib"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# The run context text is prose the run reads; wrapping it would change the file it writes.
+"src/jobhunt_tool/run_context.py" = ["E501"]
+# One case per line keeps the action table readable.
+"tests/test_contract.py" = ["E501"]

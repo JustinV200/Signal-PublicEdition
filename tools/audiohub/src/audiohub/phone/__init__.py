@@ -1,6 +1,6 @@
 """Public API of audiohub.phone: the phone bridge for `audiohub run --phone`.
 
-The owner's glasses pair with the phone; a page on the phone streams its mic
+Bluetooth headsets pair with the phone; a page on the phone streams its mic
 to the hub and plays the hub's speech, over Tailscale HTTPS to a loopback
 server here. `RemoteFrameSource` and `RemoteSpeaker` stand in for the local
 mic and speaker in the voice loop, so everything else runs unchanged.

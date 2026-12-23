@@ -27,6 +27,8 @@ dependencies = [
     "signal-jsonstate",
     # Keyless weather and IP location for the idle view (packages/weather, stdlib only).
     "signal-weather",
+    # Monitor listing and projector picking, on Windows and Hyprland (packages/displays).
+    "signal-displays",
 ]
 
 [project.scripts]
@@ -63,3 +65,4 @@ signal-confirm = { path = "../../packages/confirm", editable = true }
 signal-tasks = { path = "../../packages/tasks", editable = true }
 signal-jsonstate = { path = "../../packages/jsonstate", editable = true }
 signal-weather = { path = "../../packages/weather", editable = true }
+signal-displays = { path = "../../packages/displays", editable = true }

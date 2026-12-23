@@ -6,11 +6,12 @@ neutral name the caller builds, so no sender text reaches the model unwrapped
 through the path. safe_file_name still cleans the name first, so bidi and
 zero-width characters can't disguise the extension ("lab<RLO>fdp.exe"). The
 name rules are copied from tools/browser's downloads/file_names.py (tools stay
-standalone). Saved files get Windows' mark of the web, so Office opens them in
+standalone). On Windows, saved files get the mark of the web, so Office opens them in
 Protected View. Nothing here opens or runs a file.
 """
 
 import logging
+import os
 import re
 import unicodedata
 from collections.abc import Sequence
@@ -115,7 +116,9 @@ def save_new_file(folder: Path, name: str, data: bytes) -> Path:
 
 
 def _mark_from_internet(path: Path) -> None:
-    """Add the mark of the web (NTFS only); a failure is logged, the file is still saved."""
+    """Add the mark of the web (Windows/NTFS only); a failure is logged, the file is still saved."""
+    if os.name != "nt":
+        return  # elsewhere ":Zone.Identifier" would just make a second file with that name
     try:
         Path(str(path) + ZONE_STREAM).write_text(ZONE_TEXT, encoding="ascii")
     except OSError as error:

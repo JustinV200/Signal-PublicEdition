@@ -2,8 +2,8 @@
 
 - Weather: signal_weather, for the PC's place. With [idle] locate on, the place comes
   from an IP lookup on the first refresh after daemon start and every [idle] locate_hours;
-  a failed lookup uses the last place found, else [idle] place/lat/lon. The forecast's
-  own cache rule (fresh 30 min, stale fallback up to 6 h) lives in signal_weather.
+  a failed lookup uses the last place found, else [idle] place/lat/lon (if set).
+  The forecast's own cache rule (fresh 30 min, stale fallback up to 6 h) lives in signal_weather.
 - News: one https RSS 2.0 or Atom feed ([idle] news_feed), fetched with aiohttp, FETCH_TIMEOUT_S and
   a size cap, parsed by whiteboard.idle.parse_headlines. A failed fetch keeps the last
   headlines up to NEWS_KEEP, then shows none. Kept in memory only: a restarted daemon
@@ -19,6 +19,7 @@ from typing import Any
 
 import aiohttp
 from signal_weather import (
+    FAHRENHEIT,
     Place,
     Reading,
     Weather,
@@ -72,7 +73,7 @@ class Lookups:
     """The network calls, swappable in tests. Signatures as in signal_weather and fetch_feed."""
 
     place: Callable[[], Place] = lookup_place
-    forecast: Callable[[Place, datetime], Weather] = fetch_forecast
+    forecast: Callable[[Place, datetime, str], Weather] = fetch_forecast
     feed: Callable[[str], Awaitable[bytes]] = fetch_feed
 
 
@@ -96,13 +97,14 @@ class NetworkSources:
         self._files = files
         self._outages = outages
         self._lookups = lookups
-        self._place = Place(settings.place, settings.lat, settings.lon)
+        self._place = _configured_place(settings)
         self._located_at: datetime | None = None
         self._news: dict[str, Any] | None = None
         self._news_at: datetime | None = None
 
     async def weather(self, now: datetime) -> dict[str, Any] | None:
-        """The WEATHER region now, or None for "Weather unavailable".
+        """The WEATHER region now, None for "Weather unavailable", or {"unset": True}
+        when there's no place to ask about.
 
         Args:
             now: Local time now (aware).
@@ -113,6 +115,8 @@ class NetworkSources:
         ):
             self._located_at = now
             await asyncio.to_thread(self._locate)
+        if self._place is None:
+            return {"unset": True}
         fresh_for = timedelta(minutes=self._settings.weather_min)
         reading = await asyncio.to_thread(
             current_weather,
@@ -121,6 +125,7 @@ class NetworkSources:
             now,
             fresh_for,
             self._lookups.forecast,
+            self._settings.units,
         )
         if reading.error:
             self._outages.failed("weather", reading.error)
@@ -154,14 +159,22 @@ class NetworkSources:
 
     def _locate(self) -> None:
         """Look the place up (worker thread); a failure keeps the cached or configured place."""
-        fallback = Place(self._settings.place, self._settings.lat, self._settings.lon)
         self._place, error = locate(
-            self._files.cache_dir / LOCATION_CACHE, fallback, self._lookups.place
+            self._files.cache_dir / LOCATION_CACHE,
+            _configured_place(self._settings),
+            self._lookups.place,
         )
         if error:
             self._outages.failed("location lookup", error)
         else:
             self._outages.ok("location lookup")
+
+
+def _configured_place(settings: IdleSettings) -> Place | None:
+    """[idle] place/lat/lon, or None when the place or the coordinates aren't set."""
+    if not settings.place or settings.lat == settings.lon == 0:
+        return None
+    return Place(settings.place, settings.lat, settings.lon)
 
 
 def _weather_region(reading: Reading, place: Place) -> dict[str, Any] | None:
@@ -173,9 +186,10 @@ def _weather_region(reading: Reading, place: Place) -> dict[str, Any] | None:
     return {
         "code": weather.code,
         "is_day": weather.is_day,
-        "temp": weather.temp_f,
-        "hi": weather.high_f,
-        "lo": weather.low_f,
+        "temp": weather.temp,
+        "unit": "F" if weather.units == FAHRENHEIT else "C",
+        "hi": weather.high,
+        "lo": weather.low,
         "rain": weather.rain_pct,
         "word": weather.word,
         "place": place.name,

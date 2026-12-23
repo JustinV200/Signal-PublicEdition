@@ -12,7 +12,7 @@ The saved-cookies file: the desktop browser saves its cookies on a clean close a
 
 ## Rules
 
-- File: `[browser] cookie_file` (default `tools/browser/.state/cookies.bin`, gitignored). JSON `{"version": 1, "cookies": [...]}`, encrypted with DPAPI (CurrentUser, with `DPAPI_ENTROPY`), written atomically through a temp file locked to the current user with `icacls` before the bytes go in. A failed ACL refuses the write.
+- File: `[browser] cookie_file` (default `tools/browser/.state/cookies.bin`, gitignored). JSON `{"version": 1, "cookies": [...]}`, sealed for this user with `DPAPI_ENTROPY` bound in (Windows: DPAPI, CurrentUser; Linux: AES-256-GCM under the 0600 key `~/.local/share/signal/browser-cookies.key`, no keyring), written atomically through a temp file locked to the current user before the bytes go in (`icacls`; on Linux `mkstemp`'s 0600). A failed ACL refuses the write.
 - Saved: Playwright's cookie fields that `add_cookies` takes. Partitioned (CHIPS) cookies are left out, since restoring one would drop its partition.
 - Restored: only from a file whose every cookie has the right fields and types (else the whole file is ignored), only unexpired ones, and only for a host the loading browser's own policy allows. A domain cookie (`.google.com`) also counts when an allowlisted host sits under it (`accounts.google.com`), because that host is sent it; for a `*.example.com` pattern the probe is `a.example.com`.
 - Never logged: cookie names, values and domains. Log lines give counts and error types only.
@@ -20,8 +20,8 @@ The saved-cookies file: the desktop browser saves its cookies on a clean close a
 
 ## Files
 
-`keeper.py` (the modes, restore and save), `cookie_filter.py` (pure: the saved shape and the restore filter), `secret_file.py` (owner-only atomic write), `dpapi.py` (ctypes DPAPI, copied from `packages/googleauth`, since tools stay standalone).
+`keeper.py` (the modes, restore and save), `cookie_filter.py` (pure: the saved shape and the restore filter), `secret_file.py` (owner-only atomic write), `sealing.py` (the platform choice), `errors.py` (`SealError`), `dpapi.py` (ctypes DPAPI) and, on Linux, `linux_seal.py` and `linux_key.py` (both copies from `packages/googleauth`, since tools stay standalone).
 
 ## Dependencies
 
-`browser_tool.policy` (`HostPolicy`), `playwright`, and Windows (`crypt32`, `icacls`).
+`browser_tool.policy` (`HostPolicy`), `playwright`, and Windows (`crypt32`, `icacls`) or, on Linux, `cryptography`.

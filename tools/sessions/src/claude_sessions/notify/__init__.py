@@ -6,6 +6,9 @@ says what the owner hears.
 
 from claude_sessions.notify.messages import (
     approval_needed_note,
+    private_approval_note,
+    private_failed_note,
+    private_finished_note,
     session_failed_note,
     source_for,
     turn_finished_note,
@@ -13,6 +16,9 @@ from claude_sessions.notify.messages import (
 
 __all__ = [
     "approval_needed_note",
+    "private_approval_note",
+    "private_failed_note",
+    "private_finished_note",
     "session_failed_note",
     "source_for",
     "turn_finished_note",

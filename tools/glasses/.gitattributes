@@ -1,0 +1,3 @@
+# The wrapper jar is binary, and cmd needs CRLF in batch files (the root file says LF).
+*.jar binary
+*.bat text eol=crlf

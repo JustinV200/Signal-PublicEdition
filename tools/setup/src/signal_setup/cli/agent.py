@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from signal_setup import (
+    active,
     detect,
     platforms,
     prereqs,
@@ -63,7 +64,7 @@ def list_tools(root: Path) -> int:
     """
     saved, platform = progress.load(root), platforms.current()
     tools = registry.load()
-    data, found, _ = detect.find(root, saved)
+    data, found, _ = detect.find(root, saved, include_skipped=True)
     wired = wiring.wired_tools(root, tools, data, platform)
     _print(
         [
@@ -93,11 +94,17 @@ def list_tools(root: Path) -> int:
                         "text": s.text,
                         "doc": s.doc,
                         "group": s.group,
-                        "command": " ".join(s.argv),
+                        "command": " ".join(s.argv_for(platform)),
+                        # A choice step's options, preselected value and saved pick ("").
+                        "options": list(s.options),
+                        "default_option": s.default_option,
+                        "answer": saved["answers"].get(s.key, "") if s.kind == "choice" else "",
                         "status": progress.step_status(saved, t.id, s.id),
                     }
                     for s in progress.applicable_steps(t, platform)
                 ],
+                # Steps with no command on this OS, named instead of dropped silently.
+                "unavailable": [s.id for s in progress.unavailable_steps(t, platform)],
             }
             for t in tools
         ]
@@ -179,7 +186,9 @@ def _placeholders_left(root: Path, tool_id: str, step: registry.Step) -> list[st
 
 def plan(root: Path) -> int:
     """Print the permissions summary the user confirms before `wire --yes`."""
-    built = wiring.build_plan(registry.load(), progress.load(root), platforms.current())
+    built = wiring.build_plan(
+        registry.load(), progress.load(root), platforms.current(), active.inactive_tools(root)
+    )
     print("\n".join(wiring.summary_lines(built)))
     return 0
 
@@ -194,7 +203,11 @@ def wire(root: Path, confirmed: bool) -> int:
         print("Show the user `setup plan`, get their OK, then run `setup wire --yes`.")
         return 3
     platform = platforms.current()
-    plan = wiring.build_plan(registry.load(), progress.load(root), platform)
+    inactive = active.inactive_tools(root)  # switched off: wire never adds them back
+    data = progress.load(root)
+    plan = wiring.wire_plan(
+        root, data, platform, inactive, lambda: detect.find(root, data).progress
+    )
     notes = wiring.apply_plan(root, plan, platform)
     _print({"written": [".mcp.json", ".claude/settings.local.json"], "notes": notes})
     return 0

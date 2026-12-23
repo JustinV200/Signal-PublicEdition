@@ -11,17 +11,30 @@ CREATE_NO_WINDOW the daemon owns a hidden console that its children share.
 CREATE_BREAKAWAY_FROM_JOB is tried first so the daemon leaves the starter's job
 object (which may kill the whole tree when the starter exits); jobs that
 forbid breakaway refuse it, and then the daemon starts without it.
+
+On POSIX the daemon starts in its own session (start_new_session), which is
+the same independence: it outlives the starter and leads its own process group.
+On Linux, when this checkout's signal-sessions.service is installed, systemd
+starts the daemon instead (unit_start.py), so there is only ever one.
 """
 
 import asyncio
 import logging
+import os
 import subprocess
 import sys
 import time
 from collections.abc import Callable
 from typing import Any
 
-from claude_sessions.config import TOOL_ROOT, Settings, daemon_log_file, daemon_token_file
+from claude_sessions.config import (
+    REPO_ROOT,
+    TOOL_ROOT,
+    Settings,
+    daemon_log_file,
+    daemon_token_file,
+)
+from claude_sessions.config.paths import DEFAULT_DAEMON_PORT
 from claude_sessions.ipc.client import (
     DaemonEndpoint,
     DaemonNotRunningError,
@@ -29,6 +42,8 @@ from claude_sessions.ipc.client import (
     call_daemon,
 )
 from claude_sessions.ipc.protocol import ProtocolError
+from claude_sessions.ipc.unit_start import start_installed
+from claude_sessions.moved_away import away_words
 from claude_sessions.tokens import read_token
 
 logger = logging.getLogger(__name__)
@@ -56,12 +71,15 @@ async def ensure_daemon(settings: Settings, spawn: SpawnDaemon | None = None) ->
         spawn: Starts the daemon process; tests pass a fake. Default spawn_daemon.
 
     Raises:
-        DaemonStartError: The daemon didn't answer within STARTUP_TIMEOUT_S, or
-            the port answers but refuses our token (see is_daemon_running).
+        DaemonStartError: The daemon didn't answer within STARTUP_TIMEOUT_S, the
+            port answers but refuses our token (see is_daemon_running), or Signal
+            is off on this PC (see moved_away).
         OSError: The daemon process couldn't be started.
     """
     if await is_daemon_running(settings):
         return
+    if words := away_words(REPO_ROOT):
+        raise DaemonStartError(words)
     logger.info("Starting the sessions daemon on port %d", settings.daemon_port)
     (spawn or spawn_daemon)(settings)
     deadline = time.monotonic() + STARTUP_TIMEOUT_S
@@ -158,15 +176,18 @@ async def is_daemon_running(settings: Settings) -> bool:
 
 
 def spawn_daemon(settings: Settings) -> None:
-    """Start `python -m claude_sessions serve` in the background, logging to the state folder.
+    """Start the daemon: through its systemd unit, else `serve` logging to the state folder.
 
     Args:
         settings: Supplies the port and state folder. Other settings come from
             the inherited environment, as for any other run.
 
     Raises:
-        OSError: The process couldn't be started.
+        OSError: The process or the unit couldn't be started.
     """
+    if settings.daemon_port == DEFAULT_DAEMON_PORT and start_installed():
+        logger.info("Asked systemd to start the sessions daemon; see its journal")
+        return
     log_path = daemon_log_file(settings.state_dir)
     log_path.parent.mkdir(parents=True, exist_ok=True)
     command = [
@@ -187,6 +208,24 @@ def spawn_daemon(settings: Settings) -> None:
     logger.info("Sessions daemon starting; log at %s", log_path)
 
 
+def popen_platform_kwargs(creation_flags: int, is_windows: bool | None = None) -> dict[str, Any]:
+    """The Popen arguments that detach the daemon from its starter on this OS.
+
+    Args:
+        creation_flags: Windows process creation flags (ignored on POSIX).
+        is_windows: Override for tests; default is the running OS.
+
+    Returns:
+        {"creationflags": ...} on Windows, {"start_new_session": True} on POSIX,
+        where a nonzero creationflags would raise ValueError.
+    """
+    if is_windows is None:
+        is_windows = os.name == "nt"
+    if is_windows:
+        return {"creationflags": creation_flags}
+    return {"start_new_session": True}
+
+
 def _popen(command: list[str], log_file: object, creation_flags: int) -> None:
     """Start the daemon process with its output appended to log_file."""
     # A fixed command: our own interpreter running our own module.
@@ -196,6 +235,6 @@ def _popen(command: list[str], log_file: object, creation_flags: int) -> None:
         stdin=subprocess.DEVNULL,
         stdout=log_file,
         stderr=subprocess.STDOUT,
-        creationflags=creation_flags,
         close_fds=True,
+        **popen_platform_kwargs(creation_flags),
     )

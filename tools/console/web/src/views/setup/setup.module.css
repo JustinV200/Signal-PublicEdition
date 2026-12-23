@@ -5,7 +5,7 @@
    repeats it. */
 .problem {
   color: var(--warn);
-  padding: 4px 0;
+  padding: var(--sp-2) 0;
 }
 
 .note {
@@ -18,7 +18,7 @@
 .subhead {
   font-size: 15px;
   font-weight: 600;
-  padding: 8px 0 6px;
+  padding: var(--sp-4) 0 var(--sp-3);
 }
 
 .subhead {
@@ -28,7 +28,7 @@
 .screen {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-4);
 }
 
 .prose {
@@ -44,8 +44,8 @@
   display: flex;
   justify-content: space-between;
   gap: 1ch;
-  margin-top: 16px;
-  padding-top: 10px;
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-4);
   border-top: 1px solid var(--rule);
 }
 
@@ -53,19 +53,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 1ch;
+  gap: var(--sp-3) 1ch;
 }
 
 .list,
 .steps {
   list-style: none;
   border: 1px solid var(--rule);
-  border-radius: 3px;
+  border-radius: var(--radius);
 }
 
 .row,
 .step {
-  padding: 6px 1ch;
+  padding: var(--sp-3) 1ch;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -96,7 +96,7 @@
 
 /* "Add Gmail too" under "! not picked", lined up with the row's text. */
 .pickExtra {
-  padding: 4px 0 0 3.5ch;
+  padding: var(--sp-2) 0 0 3.5ch;
 }
 
 .stepTitle {
@@ -129,8 +129,8 @@
   color: var(--fg-3);
 }
 
-/* "○ to do" says what's next, so it stays off the faintest grey (fg-2: 6.2:1
-   or more on every surface, both themes). */
+/* "○ to do" says what's next, so it stays off the faintest grey (fg-2: 4.5:1
+   or more on every surface, checked per theme by tests/styles). */
 .status_todo {
   color: var(--fg-2);
 }
@@ -138,20 +138,20 @@
 .stepBody {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 6px 0 4px 12ch;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0 var(--sp-2) 12ch;
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-3);
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-1);
 }
 
 .fieldLabel {
@@ -175,14 +175,24 @@
   gap: 1ch;
 }
 
+/* A fieldset of checkboxes (a list setting with fixed choices): no frame, boxes in a row. */
+.checkGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5ch 2ch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .input,
 .area {
   max-width: 60ch;
-  padding: 2px 1ch;
+  padding: var(--sp-1) 1ch;
   color: var(--fg);
   background: var(--bg-2);
   border: 1px solid var(--fg-3);
-  border-radius: 3px;
+  border-radius: var(--radius);
 }
 
 .input {
@@ -202,7 +212,7 @@
 .output {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-2);
 }
 
 .outputHead {
@@ -213,7 +223,7 @@
 .consent {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-2);
   max-width: 80ch;
   list-style: none;
 }

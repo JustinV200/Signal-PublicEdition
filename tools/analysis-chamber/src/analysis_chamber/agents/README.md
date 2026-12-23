@@ -16,6 +16,7 @@ Builds the Agent SDK sessions a chamber run uses, and runs them.
 - `security.disallowed_tools(role)` and `security.build_hooks(ctx, role)`. The spikes showed both hold under bypass and reach sub-agents (Task/Agent), so the lead may spawn sub-agents. `allowed_tools` restricts nothing under bypass, so it isn't used for isolation.
 - `setting_sources=[]`: no CLAUDE.md or AGENTS.md (the repo's orchestrator rules would have the lead delegate and commit), no user hooks, no plugins. The playbook is named in the system prompt, and its folder is in `add_dirs`.
 - `strict_mcp_config=True` with explicit servers, plus `ENABLE_CLAUDEAI_MCP_SERVERS=false`. Without these the claude.ai Gmail and Calendar connectors load.
+- `verbatim_prompts=True` (nested sessions too): prompts quote page and mail text, and the CLI must not expand `@path` and the like in it.
 - `env`: `kit.run_env(...)` plus `nested.SESSION_ENV` (`ENABLE_CLAUDEAI_MCP_SERVERS=false`, `SIGNAL_BRIEF_SURFACE=managed`), the env nested sessions get too.
 
 ## Roles

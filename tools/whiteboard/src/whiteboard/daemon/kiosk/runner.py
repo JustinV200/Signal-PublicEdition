@@ -48,7 +48,7 @@ def find_projector_monitor(display: DisplaySettings) -> Monitor | None:
 def projector_size(monitor: Monitor | None) -> tuple[int, int]:
     """The stage size: the projector's logical (CSS) pixels, or the default without one.
 
-    Logical, not physical: the S2-TEK reports 1920x1080 at 150% scale, and the
+    Logical, not physical: a 1080p projector reports 1920x1080 at 150% scale, and the
     kiosk page is 1280x720 CSS pixels, so a 1280x720 stage maps 1:1 onto it.
     """
     return monitor.logical_size if monitor is not None else DEFAULT_PROJECTOR_SIZE

@@ -5,12 +5,14 @@ so the call_soon_threadsafe hand-off to asyncio is exercised for real.
 """
 
 import asyncio
+import threading
 
 import numpy as np
 import pytest
 import sounddevice as sd
 
 from audiohub.audio import AudioStreamError, Microphone
+from audiohub.audio import devices as device_module
 from audiohub.audio import microphone as microphone_module
 
 BLOCK_SAMPLES = 480
@@ -19,6 +21,10 @@ BLOCK_SAMPLES = 480
 class FakeInputStream:
     # Tests monkeypatch this to make start() fail.
     start_error: Exception | None = None
+    is_list_stale = False
+    other_open = False  # pretend the speaker holds a stream open
+    gate: threading.Event | None = None  # when set, opening blocks until it is released
+    scans = 0
 
     def __init__(self, callback, samplerate: float, device_spec) -> None:
         self.callback = callback
@@ -47,11 +53,24 @@ def streams(monkeypatch: pytest.MonkeyPatch) -> list[FakeInputStream]:
 
     def open_fake(kind, device_spec, callback, finished_callback=None):
         assert kind == "input"
+        if not FakeInputStream.is_list_stale:  # opening beside another stream sees the old list
+            FakeInputStream.scans += 1
         stream = FakeInputStream(callback, samplerate=48000.0, device_spec=device_spec)
         opened.append(stream)
+        if FakeInputStream.gate is not None and len(opened) > 1:
+            FakeInputStream.gate.wait(2.0)
         return stream
 
     monkeypatch.setattr(microphone_module, "open_mono_stream", open_fake)
+    # No endpoint changes unless a test says so (None would also skip the follower).
+    monkeypatch.setattr(microphone_module, "endpoint_fingerprint", lambda: frozenset({"a"}))
+    monkeypatch.setattr(microphone_module, "DEVICE_RECHECK_S", 0.01)
+    monkeypatch.setattr(microphone_module, "rescan_count", lambda: FakeInputStream.scans)
+    monkeypatch.setattr(FakeInputStream, "is_list_stale", False)
+    monkeypatch.setattr(FakeInputStream, "other_open", False)
+    monkeypatch.setattr(
+        microphone_module, "open_stream_count", lambda: 1 + FakeInputStream.other_open
+    )
     return opened
 
 
@@ -108,3 +127,99 @@ async def test_failed_start_closes_the_stream_and_raises(streams, monkeypatch):
         async with Microphone():
             pytest.fail("the body must not run")
     assert streams[0].is_closed
+
+
+@pytest.mark.asyncio
+async def test_follower_reopens_only_on_a_change_and_survives_a_failed_reopen(streams, monkeypatch):
+    fingerprint = {"now": frozenset({"a"})}
+    monkeypatch.setattr(microphone_module, "endpoint_fingerprint", lambda: fingerprint["now"])
+    mic = Microphone(frame_samples=480, target_rate=48000)
+    async with mic:
+        await asyncio.sleep(0.1)
+        assert len(streams) == 1  # unchanged: no reopen
+
+        monkeypatch.setattr(FakeInputStream, "start_error", sd.PortAudioError("busy"))
+        fingerprint["now"] = frozenset({"a", "headset"})
+        await asyncio.sleep(0.1)  # the reopen fails, and keeps being retried
+        monkeypatch.setattr(FakeInputStream, "start_error", None)
+        # While the speaker holds a stream open the mic is left alone.
+        monkeypatch.setattr(FakeInputStream, "other_open", True)
+        await asyncio.sleep(0.1)
+        held_count = len(streams)
+        await asyncio.sleep(0.1)
+        assert len(streams) == held_count
+        monkeypatch.setattr(FakeInputStream, "other_open", False)
+        # A chime that opens mid-swap leaves a stale list: the change is retried.
+        monkeypatch.setattr(FakeInputStream, "is_list_stale", True)
+        await asyncio.sleep(0.1)
+        stale_count = len(streams)
+        await asyncio.sleep(0.1)
+        assert len(streams) > stale_count
+        monkeypatch.setattr(FakeInputStream, "is_list_stale", False)
+        await asyncio.sleep(0.1)
+        assert streams[0].is_closed and streams[-1].is_started and not streams[-1].is_closed
+        count = len(streams)
+        await asyncio.sleep(0.1)
+        assert len(streams) == count  # recovered, so no more reopens
+
+
+@pytest.mark.asyncio
+async def test_exit_during_a_reopen_closes_the_new_stream(streams, monkeypatch):
+    fingerprint = {"now": frozenset({"a"})}
+    monkeypatch.setattr(microphone_module, "endpoint_fingerprint", lambda: fingerprint["now"])
+    gate = threading.Event()
+    monkeypatch.setattr(FakeInputStream, "gate", gate)
+    async with Microphone(frame_samples=480, target_rate=48000):
+        await asyncio.sleep(0.05)  # let the follower note the starting endpoints
+        fingerprint["now"] = frozenset({"a", "headset"})
+        while len(streams) < 2:  # the swap is now stuck opening the new stream
+            await asyncio.sleep(0.005)
+        asyncio.get_running_loop().call_later(0.05, gate.set)
+    assert len(streams) == 2 and all(stream.is_closed for stream in streams)
+
+
+@pytest.mark.asyncio
+async def test_a_failed_first_endpoint_check_does_not_stop_the_follower(streams, monkeypatch):
+    # Regression: the first check raising was taken for "not Windows" and ended the follower.
+    calls = {"count": 0}
+
+    def flaky_fingerprint():
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise OSError("COM hiccup")
+        return frozenset({"a"}) if calls["count"] < 5 else frozenset({"a", "headset"})
+
+    monkeypatch.setattr(microphone_module, "endpoint_fingerprint", flaky_fingerprint)
+    async with Microphone(frame_samples=480, target_rate=48000):
+        await asyncio.sleep(0.2)
+    assert len(streams) == 2 and streams[0].is_closed
+
+
+@pytest.mark.asyncio
+async def test_a_persistent_follower_failure_logs_once_then_reports_recovery(
+    streams, monkeypatch, caplog
+):
+    fingerprint = {"now": frozenset({"a"})}
+    monkeypatch.setattr(microphone_module, "endpoint_fingerprint", lambda: fingerprint["now"])
+    caplog.set_level("INFO")
+    async with Microphone(frame_samples=480, target_rate=48000):
+        await asyncio.sleep(0.05)
+        monkeypatch.setattr(FakeInputStream, "start_error", sd.PortAudioError("service down"))
+        fingerprint["now"] = frozenset({"a", "headset"})
+        await asyncio.sleep(0.15)  # many failing polls
+        errors = [r for r in caplog.records if r.levelname == "ERROR"]
+        assert len(errors) == 1
+        monkeypatch.setattr(FakeInputStream, "start_error", None)
+        await asyncio.sleep(0.1)
+    assert any("recovered" in r.message for r in caplog.records)
+
+
+@pytest.mark.asyncio
+async def test_an_auto_mic_on_pipewire_has_no_device_follower(streams, monkeypatch):
+    # The sound server moves the stream itself, so polling would only cause gaps.
+    checks: list[int] = []
+    monkeypatch.setattr(microphone_module, "endpoint_fingerprint", lambda: checks.append(1))
+    monkeypatch.setattr(device_module, "USES_PIPEWIRE", True)
+    async with Microphone("auto"):
+        await asyncio.sleep(0.05)
+    assert checks == [] and len(streams) == 1

@@ -1,0 +1,58 @@
+/* The brief page (ds4 comms spec 5): the You line, a section head with its count, an entry's
+   ref and two-line title (three on the phone), and Got it's row. Tokens only. */
+.you {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1.5ch;
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--font-small);
+}
+
+.head {
+  margin-top: var(--sp-3);
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+
+.ref {
+  font-size: var(--font-small);
+}
+
+/* Two lines (three at phone width), then an ellipsis; the full title is the tooltip. */
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.detail {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.gotIt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+  margin-top: var(--sp-3);
+}
+
+.marked {
+  justify-content: center;
+  text-align: center;
+}
+
+/* At phone width a title wraps to three lines before its ellipsis (ds4 comms spec, reading
+   width). 720px is the frame's phone width (frame.module.css), where controls go to 48px. */
+@media (max-width: 720px) {
+  .title {
+    -webkit-line-clamp: 3;
+  }
+}

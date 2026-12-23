@@ -1,14 +1,16 @@
 """Shared fixtures: fake Hello signer, fake confirmer, a ready-made vault, a headless browser.
 
 The browser is Playwright's Chromium driven through the installed Microsoft
-Edge (channel "msedge"), so no browser download is needed. Pages are served by
-`page.route`, which lets tests use real https origins with no server.
+Edge (channel "msedge") on Windows, so no browser download is needed there, and
+Playwright's own Chromium elsewhere. Pages are served by `page.route`, which
+lets tests use real https origins with no server.
 """
 
 import asyncio
 import hashlib
 import hmac
 import re
+import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,6 +46,7 @@ EDGE_TEST_ARGS = [
     "--disable-features=msSmartScreenProtection,msEdgeTyposquattingChecker",
     "--disable-background-networking",
 ]
+BROWSER_CHANNEL = "msedge" if sys.platform == "win32" else None
 # Every http(s) request, including iframes and form posts.
 HTTP_URL_PATTERN = re.compile(r"^https?://")
 
@@ -152,14 +155,14 @@ async def fill_env(tmp_path: Path) -> FillEnv:
 
 @pytest_asyncio.fixture
 async def page() -> AsyncIterator[Page]:
-    """A headless Edge page; skips the test if Edge can't be launched."""
+    """A headless browser page; skips the test if the browser can't be launched."""
     async with async_playwright() as playwright:
         try:
             browser = await playwright.chromium.launch(
-                channel="msedge", headless=True, args=EDGE_TEST_ARGS
+                channel=BROWSER_CHANNEL, headless=True, args=EDGE_TEST_ARGS
             )
         except Exception:
-            pytest.skip("Microsoft Edge is not available to Playwright")
+            pytest.skip("the test browser is not available to Playwright")
         context = await browser.new_context()
         yield await context.new_page()
         await browser.close()

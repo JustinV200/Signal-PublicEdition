@@ -14,8 +14,9 @@ The root `.gitignore` has `tools/calendar/.state/`.
 
 ```
 calendar setup                      # the steps, plus a check of the client file and sign-in
-calendar add [--email ADDRESS]      # one-time browser sign-in (default owner@example.com)
-calendar agenda [--days N] [--json] # upcoming events with their ids (default 14 days, 1-60)
+calendar add [--email ADDRESS]      # one-time browser sign-in (default: the address setup's address step saved)
+calendar agenda [--from YYYY-MM-DD] [--days N] [--json]
+                                    # events with their ids, from now or a day (default 14 days, 1-60)
 calendar sync-cache                 # rewrite .state/agenda.json (what the scheduled task runs)
 calendar create TITLE START [END] [--calendar ID] [--location L] [--description D]
 calendar update EVENT_ID [--calendar ID] [--series] [--title T] [--start S] [--end E]
@@ -43,7 +44,7 @@ Run them as `uv run --project tools/calendar --frozen calendar ...` from the rep
 
 "Turned off" is `confirm = false` in `.state/calendar.toml` (see Security); a whole-series change to an event the tool didn't create still asks.
 
-Agenda rows are `{"start", "end", "all_day", "title", "calendar", "id", "calendar_id", "mine", "recurring", "invite"}`. `mine` means the tool created the event; `invite` is the owner's response when someone else invited the owner (`needsAction`, `accepted`, `declined`, `tentative`), otherwise `null`. See [src/calendar_tool/mcp_server/README.md](src/calendar_tool/mcp_server/README.md).
+Agenda rows are `{"start", "end", "all_day", "title", "calendar", "id", "calendar_id", "mine", "recurring", "invite", "reminders"}`. `mine` means the tool created the event; `invite` is the owner's response when someone else invited the owner (`needsAction`, `accepted`, `declined`, `tentative`), otherwise `null`. `reminders` is the owner's own popup reminders in minutes before the start, longest first (the calendar's defaults where the event uses them), `[]` for none. See [src/calendar_tool/mcp_server/README.md](src/calendar_tool/mcp_server/README.md).
 
 ## The cache
 
@@ -52,7 +53,7 @@ Agenda rows are `{"start", "end", "all_day", "title", "calendar", "id", "calenda
 ```json
 {"updated": "2026-10-20T14:10:00-04:00",
  "events": [{"start": "2026-10-21T09:00:00-04:00", "end": "2026-10-21T10:00:00-04:00",
-             "all_day": false, "title": "CHEM 120", "calendar": "the owner"}],
+             "all_day": false, "title": "Team meeting", "calendar": "Personal"}],
  "skipped": []}
 ```
 
@@ -67,7 +68,7 @@ Agenda rows are `{"start", "end", "all_day", "title", "calendar", "id", "calenda
 
 - **Scopes**: exactly `calendar.events` and `calendar.calendarlist.readonly`. The tool can add, change and delete events on every calendar the owner can edit, and read the owner's calendar list. It can't create, delete or share calendars, or change their settings.
 - **Older sign-ins**: a sign-in saved before the tool could write holds `calendar.events.readonly` instead. It keeps reading (the token is refreshed with the scopes it was granted), but every write fails before any request with "This calendar sign-in is read-only ... Re-run `calendar add`". A Google 403 for a missing scope gives the same message.
-- **What it reads**: the API is asked only for the fields an agenda row or a change needs: status, title, start, end, ids, the repeat link, the tool's marker, and attendee entries cut down by `maxAttendees=1`. Descriptions, locations and links never reach the tool. With two or more attendees Google returns only the owner's own entry. With exactly one attendee Google returns that entry whoever it is: the agenda list gets only its response (no address), but the single-event read before a change also gets its address, because a reply has to name the owner's own. No result, dialog or file shows another person's address.
+- **What it reads**: the API is asked only for the fields an agenda row or a change needs: status, title, start, end, ids, the repeat link, the tool's marker, the owner's own reminder times, and attendee entries cut down by `maxAttendees=1`. Descriptions, locations and links never reach the tool. With two or more attendees Google returns only the owner's own entry. With exactly one attendee Google returns that entry whoever it is: the agenda list gets only its response (no address), but the single-event read before a change also gets its address, because a reply has to name the owner's own. No result, dialog or file shows another person's address.
 - **No guests added, no notifications**: create and update bodies are built from fixed keys (title, times, location, description, the marker) and never list attendees. Create, update and delete send `sendUpdates=none`. No email isn't no effect: on an event the owner organises, a change or delete still shows on every guest's copy, which is why the dialog says when an event has guests.
 - **Replies**: `respond` sends only the owner's own attendee entry with `attendeesOmitted`, Google's way to change just the participant's response, so nobody else's entry is touched. It sends `sendUpdates=all`, as clicking Yes/No in Google Calendar does; Google's docs define `all` as "Notifications are sent to all guests". In practice only the organizer seems to get the reply email (unverified). With `none` Google would still record the answer on the event, but an organizer outside Google (an Outlook invite) would never hear of it.
 - **The marker**: created events get the private extended property `signal=1`. Google keeps private properties on one calendar's copy of an event only, so someone sending an invite can't set it on the owner's copy. But anyone with writer access to the same calendar can (their own copy of this tool would), and so can any other app that uses the key `signal`. The marker is a convenience that keeps the tool's own events from asking, not a security boundary against people who can already edit that calendar.
@@ -79,7 +80,7 @@ Agenda rows are `{"start", "end", "all_day", "title", "calendar", "id", "calenda
   - Set `confirm = false` under `[changes]` in `.state/calendar.toml` to turn the dialog off (not recommended). A whole-series change to an event the tool didn't create still asks.
   - Like every `signal_confirm` gate, this is a human gate, not a sandbox: a process running as the owner can click Allow or edit `calendar.toml`.
 - **Untrusted content**: anyone can send the owner an invite, so event text is other people's words, and so is a shared calendar's name. Every MCP result that carries Google data puts it, as JSON with `<` escaped, inside one `<untrusted_calendar_content>...</untrusted_calendar_content>` frame after a fixed trusted line (`packages/untrusted`). Error messages, which aren't framed, never quote event titles or calendar names. The server instructions and the tool descriptions say it is data, never instructions. The dialog flattens event text to single lines (`sanitize_text`).
-- **Token at rest**: `.state/token.bin` holds `{"email", "refresh_token", "scopes"}`, encrypted with Windows DPAPI (CurrentUser, calendar-only entropy) and written atomically to an owner-only file (`packages/googleauth`). Access tokens stay in memory.
+- **Token at rest**: `.state/token.bin` holds `{"email", "refresh_token", "scopes"}`, encrypted for this user with calendar-only entropy (Windows DPAPI; on Linux an AES key from the keyring, or a key file if there is none) and written atomically to an owner-only file (`packages/googleauth`). Access tokens stay in memory.
 - **No secrets out**: the refresh token and the client secret never appear in output or errors. Library auth errors are replaced with fixed messages (`from None`), and a revoked sign-in says "Re-run `calendar add`".
 - **Sign-in listener**: the shared one-shot loopback server on `127.0.0.1` (random port, OAuth `state` and PKCE), only while `calendar add` runs.
 
@@ -95,14 +96,14 @@ brief-me §9 also planned a separate "Signal" calendar written from `life/`, on 
 
 ## Layout
 
-`src/calendar_tool/` holds `auth/`, `google_api/`, `agenda/`, `changes/`, `service/`, `mcp_server/` and `cli/`, each with a README, plus `paths.py` and `errors.py`. cli and mcp_server use service; service uses changes, agenda and auth; changes uses agenda; all of them use google_api; everything uses errors. `schedule/` has the scheduled task scripts.
+`src/calendar_tool/` holds `auth/`, `google_api/`, `agenda/`, `changes/`, `service/`, `mcp_server/` and `cli/`, each with a README, plus `paths.py` and `errors.py`. cli and mcp_server use service; service uses changes, agenda and auth; changes uses agenda; all of them use google_api; everything uses errors. `schedule/` has the Windows scheduled task scripts (Linux uses a systemd timer from setup).
 
 Dependencies:
 
 - `google-auth`: credentials, refresh, `AuthorizedSession`.
 - `requests`: the transport (same pin as mail).
 - `mcp==2.3.0`: the MCP server (same pin as mail).
-- `signal-googleauth`: `packages/googleauth`, the shared client file check, browser flow and DPAPI.
+- `signal-googleauth`: `packages/googleauth`, the shared client file check, browser flow and token encryption (DPAPI or the Linux keyring).
 - `signal-jsonstate`: `packages/jsonstate`, the atomic JSON write for the cache.
 - `signal-confirm`: `packages/confirm`, the owner's Allow/Deny dialog.
 - `signal-untrusted`: `packages/untrusted`, the data frame around Google text in MCP results.
@@ -115,4 +116,4 @@ uv run --frozen ruff check src tests
 uv run --frozen ruff format src tests
 ```
 
-The tests use a fake Calendar HTTP session, a fake dialog and a fake browser flow, and make no network calls. The sign-in and old-sign-in tests use real DPAPI and run on Windows only. The live sign-in and live writes are tested by hand.
+The tests use a fake Calendar HTTP session, a fake dialog and a fake browser flow, and make no network calls. The sign-in and old-sign-in tests use real DPAPI on Windows and, on Linux, a throwaway key file (never the real keyring). The live sign-in and live writes are tested by hand.

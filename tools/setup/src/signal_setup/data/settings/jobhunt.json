@@ -9,26 +9,116 @@
       "example": "tools/jobhunt/templates/profile.example.md"
     },
     {
-      "path": "tools/jobhunt/schedule.psd1"
+      "path": "tools/jobhunt/config.toml",
+      "example": "tools/jobhunt/config.example.toml"
     }
   ],
   "settings": [
     {
-      "key": "RunTimes",
-      "file": "tools/jobhunt/schedule.psd1",
-      "type": "times",
+      "key": "applicant.account_email",
+      "file": "tools/jobhunt/config.toml",
+      "type": "str",
       "level": "basic",
-      "description": "When the job-application run starts each day",
-      "hint": "24-hour local times, comma-separated, e.g. 07:00, 18:00",
-      "rerun": "schedule"
+      "required": true,
+      "description": "The email address new job-site accounts use (a run stops until it's set)",
+      "hint": "an email address"
     },
     {
-      "key": "Applications per run",
-      "file": "life/areas/job-search/runbook.md",
+      "key": "applicant.base_resume",
+      "file": "tools/jobhunt/config.toml",
+      "type": "str",
+      "level": "basic",
+      "required": true,
+      "description": "Your base resume (a run stops until it's set)",
+      "hint": "a .docx file name in life/areas/job-search/resume/, with its PDF under the same name",
+      "choices_from": "jobhunt/resume-files"
+    },
+    {
+      "key": "run.field",
+      "file": "tools/jobhunt/config.toml",
+      "type": "str",
+      "level": "basic",
+      "required": true,
+      "description": "Your line of work (a run stops until it's set)",
+      "hint": "a few words, e.g. nursing, accounting or web development"
+    },
+    {
+      "key": "run.level",
+      "file": "tools/jobhunt/config.toml",
+      "type": "str",
+      "level": "basic",
+      "required": true,
+      "description": "Your experience level (a run stops until it's set)",
+      "hint": "internship, new_grad (new graduate or entry level), mid, senior or any",
+      "choices": [
+        "internship",
+        "new_grad",
+        "mid",
+        "senior",
+        "any"
+      ]
+    },
+    {
+      "key": "run.sources",
+      "file": "tools/jobhunt/config.toml",
+      "type": "list",
+      "level": "basic",
+      "required": true,
+      "description": "Where to find jobs (a run stops until it's set)",
+      "hint": "1 to 10, comma separated: web-search (searches the web; any field, any country), company-boards (scans the companies in boards.csv; the starter list, off unless your runbook turns it on, is mostly US tech), tech-sites (software and startup jobs, mostly US), runbook (the sources in your runbook), or any site you name, such as NHS Jobs or jobs.example.org"
+    },
+    {
+      "key": "run.locations",
+      "file": "tools/jobhunt/config.toml",
+      "type": "list",
+      "level": "basic",
+      "required": true,
+      "description": "Where you want to work (a run stops until it's set)",
+      "hint": "1 to 10 places, most wanted first, comma separated (no comma inside a place), e.g. Springfield, remote"
+    },
+    {
+      "key": "run.roles",
+      "file": "tools/jobhunt/config.toml",
+      "type": "list",
+      "level": "basic",
+      "required": true,
+      "description": "The roles a run searches for (a run stops until it's set)",
+      "hint": "1 to 10 job titles, most wanted first, comma separated"
+    },
+    {
+      "key": "run.per_run",
+      "file": "tools/jobhunt/config.toml",
       "type": "int",
       "level": "basic",
       "description": "The most applications one run submits",
-      "hint": "a whole number, e.g. 5"
+      "hint": "a whole number from 1 to 10",
+      "min": 1,
+      "max": 10,
+      "unit": "applications"
+    },
+    {
+      "key": "scan.title_words",
+      "file": "tools/jobhunt/config.toml",
+      "type": "list",
+      "level": "advanced",
+      "description": "Board scan: a job title must contain one of these",
+      "hint": "up to 30, comma separated; 3 letters or digits or fewer match a whole word; none = made from your roles"
+    },
+    {
+      "key": "scan.exclude_words",
+      "file": "tools/jobhunt/config.toml",
+      "type": "list",
+      "level": "advanced",
+      "description": "Board scan: drop titles holding one of these words",
+      "hint": "up to 30, comma separated, or none"
+    },
+    {
+      "key": "scan.searches",
+      "file": "tools/jobhunt/config.toml",
+      "type": "list",
+      "level": "advanced",
+      "description": "Board scan: what is typed into Workday's search box",
+      "hint": "up to 10, comma separated; {grad_year} is filled in; none = made from your roles and level"
     },
     {
       "key": "Digest email every N applications",
@@ -36,7 +126,10 @@
       "type": "int",
       "level": "basic",
       "description": "Draft a digest email after this many new applications",
-      "hint": "a whole number, e.g. 10"
+      "hint": "a whole number, e.g. 10",
+      "min": 1,
+      "max": 500,
+      "unit": "applications"
     },
     {
       "key": "Stop after jobs attempted",
@@ -44,7 +137,10 @@
       "type": "int",
       "level": "advanced",
       "description": "A run stops starting new applications after this many jobs",
-      "hint": "a whole number"
+      "hint": "a whole number",
+      "min": 1,
+      "max": 500,
+      "unit": "jobs"
     },
     {
       "key": "Stop after minutes",
@@ -52,14 +148,17 @@
       "type": "int",
       "level": "advanced",
       "description": "A run stops starting new applications after this many minutes",
-      "hint": "a whole number"
+      "hint": "a whole number",
+      "min": 1,
+      "max": 1440,
+      "unit": "minutes"
     },
     {
       "key": "Tailor resume",
       "file": "life/areas/job-search/runbook.md",
       "type": "bool",
       "level": "basic",
-      "description": "Tailor your resume to each posting (Windows only: needs Microsoft Word, and your profile's Resume Word file)",
+      "description": "Tailor your resume to each posting (needs your profile's Resume Word file; it needs Microsoft Word on Windows; on Arch `sudo pacman -S libreoffice-fresh poppler ttf-liberation`)",
       "hint": "yes or no. A read-only subagent edits a copy of your resume from your resume, websites, GitHub and LinkedIn; a reviewer blocks anything invented; any failure uploads your base resume"
     },
     {
@@ -68,7 +167,15 @@
       "type": "str",
       "level": "advanced",
       "description": "The model the resume tailor runs on",
-      "hint": "fable, opus, sonnet or haiku (default fable)"
+      "hint": "Fable recommended: it edits your resume, where an invented line costs most. Applies from the next run.",
+      "is_model": true,
+      "recommended": "fable",
+      "choices": [
+        "fable",
+        "opus",
+        "sonnet",
+        "haiku"
+      ]
     },
     {
       "key": "Tailor effort",
@@ -76,15 +183,14 @@
       "type": "str",
       "level": "advanced",
       "description": "The reasoning effort the resume tailor runs at",
-      "hint": "low, medium, high, xhigh or max (default high)"
-    },
-    {
-      "key": "Locations in priority order",
-      "file": "life/areas/job-search/runbook.md",
-      "type": "list",
-      "level": "basic",
-      "description": "Where runs look for jobs, most wanted first (the board scan and searches use this order)",
-      "hint": "comma-separated, most wanted first; each is a case-insensitive pattern with | between alternatives and no commas, e.g. New York|NYC|Brooklyn, Washington\\W*DC|D\\.C\\., Remote (plain Remote also matches non-US remote jobs; US-only: Remote(?!\\W+(?!US\\b|USA\\b|United States)[a-z])); the last can be a whole country, e.g. United States|USA"
+      "hint": "low, medium, high, xhigh or max (default high)",
+      "choices": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
     },
     {
       "key": "Resume Word file",
@@ -92,7 +198,8 @@
       "type": "str",
       "level": "basic",
       "description": "The .docx your resume PDF was made from, in life/areas/job-search/resume/ (for resume tailoring)",
-      "hint": "a file name such as resume.docx, or none"
+      "hint": "a file name such as resume.docx, or none",
+      "choices_from": "jobhunt/resume-files"
     },
     {
       "key": "Name",
@@ -121,23 +228,7 @@
       "type": "str",
       "level": "basic",
       "description": "Your city for current-location fields",
-      "hint": "e.g. Chicago, IL"
-    },
-    {
-      "key": "Target roles",
-      "file": "life/areas/job-search/profile.md",
-      "type": "str",
-      "level": "basic",
-      "description": "The roles to apply for",
-      "hint": "e.g. backend software engineer, new grad"
-    },
-    {
-      "key": "Location preference",
-      "file": "life/areas/job-search/profile.md",
-      "type": "str",
-      "level": "basic",
-      "description": "Where you want to work",
-      "hint": "e.g. New York City or remote"
+      "hint": "City, country"
     },
     {
       "key": "Salary field required",

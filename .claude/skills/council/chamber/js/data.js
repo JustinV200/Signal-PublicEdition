@@ -2,7 +2,7 @@
    Static replay: the transcript is baked into the page by show.py (TRANSCRIPT).
    Live: the page polls show.py's local server and posts remarks to its floor,
    proving itself with the per-run LIVE_TOKEN. Also the gallery's label,
-   CITIZEN_NAME, which show.py fills from the user's name. */
+   CITIZEN_NAME, which show.py fills from the owner's name. */
 (function (C) {
   "use strict";
 

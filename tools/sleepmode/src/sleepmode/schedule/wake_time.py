@@ -39,9 +39,18 @@ def parse_wake_time(text: str, now: datetime) -> datetime:
         ) from error
     if wake.tzinfo is not None:
         wake = wake.astimezone().replace(tzinfo=None)
+    require_future(wake, now)
+    return wake
+
+
+def require_future(wake: datetime, now: datetime) -> None:
+    """Refuse a wake time that has passed (also one parsed before a wait).
+
+    Raises:
+        ValueError: wake isn't after now.
+    """
     if wake <= now:
         raise ValueError(f"the wake time {wake:%Y-%m-%d %H:%M} has already passed")
-    return wake
 
 
 def _clock_hour_minute(clock: re.Match[str]) -> tuple[int, int]:

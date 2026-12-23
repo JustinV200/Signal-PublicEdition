@@ -1,0 +1,91 @@
+/* The Allow/Deny card, after the Quiet Desk direction: warm, rounded,
+   impossible to miss. Colours and sizes are contract tokens. */
+.approval {
+  display: grid;
+  gap: var(--sp-4);
+  max-width: var(--col);
+  margin-block: var(--sp-4);
+  padding: var(--sp-6);
+  border: var(--border-width) solid var(--attn-border);
+  border-radius: var(--radius-panel);
+  background: var(--attn-fill);
+  color: var(--attn-ink);
+  /* Raised on the theme's hard panel shadow, if it has one. */
+  box-shadow: var(--shadow-panel-hard);
+}
+
+.approvalHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-5);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-5);
+  margin: 0;
+}
+
+.facts dt {
+  font-weight: 700;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.preview {
+  margin: 0;
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.hint {
+  font-size: var(--font-small);
+}
+
+.cardError {
+  margin: 0;
+  color: var(--attn-ink);
+  font-weight: 600;
+}
+
+.summary {
+  display: none;
+  margin: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Phone widths: a one-line summary (who asks and what) comes first, then Allow
+   and Deny, so both are always in the card's first visible rows; the full
+   head, the tool and the preview follow and scroll with the card. */
+@media (max-width: 720px) {
+  .approval {
+    gap: var(--sp-3);
+    margin-block: 0;
+    padding: var(--sp-5);
+  }
+  .summary {
+    display: block;
+    order: -2;
+  }
+  .actions {
+    order: -1;
+  }
+}

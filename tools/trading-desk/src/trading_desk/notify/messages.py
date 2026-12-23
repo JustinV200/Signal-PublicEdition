@@ -40,11 +40,16 @@ class Trade:
     price: Decimal | None
 
 
-def trade_text(trade: Trade) -> str:
-    """One trade as a short text."""
+def order_phrase(trade: Trade) -> str:
+    """The order part of a trade's text: "BUY 10 shares XYZ at market"."""
     t = trade
     at = "market" if t.price is None else money(t.price)
-    return f"[{t.book}] Trade {t.status}: {t.side.upper()} {t.size} {t.symbol} at {at}."
+    return f"{t.side.upper()} {t.size} {t.symbol} at {at}"
+
+
+def trade_text(trade: Trade) -> str:
+    """One trade as a short text."""
+    return f"[{trade.book}] Trade {trade.status}: {order_phrase(trade)}."
 
 
 def limit_trip_text(trip: LimitTrip) -> str:

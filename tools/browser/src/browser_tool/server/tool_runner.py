@@ -2,6 +2,8 @@
 
 Every tool goes through ToolRunner.run, which guarantees:
 - one action at a time (no click racing a snapshot);
+- before each action, the ask rules are re-read if the config file or the approved
+  record changed (live_gates; never [policy], which Edge was launched with);
 - before each action, a backend job that must end (docker: the host has a new
   address) is closed, so the action starts a fresh one; after each, the idle
   timer restarts (docker: the job ends after [browser] idle_close_min quiet);
@@ -51,6 +53,7 @@ from browser_tool.actions import (
 )
 from browser_tool.backends import BackendError
 from browser_tool.server.idle_close import IdleClose
+from browser_tool.server.live_gates import LiveGates
 from browser_tool.session import run_unless_dialog
 
 logger = logging.getLogger(__name__)
@@ -71,9 +74,13 @@ Action = Callable[..., Awaitable[str]]
 class ToolRunner:
     """Executes actions on behalf of the MCP tools."""
 
-    def __init__(self, ctx: ActionContext):
-        """Args: ctx: The shared action context."""
+    def __init__(self, ctx: ActionContext, live: LiveGates | None = None):
+        """Args:
+        ctx: The shared action context.
+        live: Re-reads the ask rules before each action (None: rules fixed at start).
+        """
         self._ctx = ctx
+        self._live = live
         self._one_at_a_time = asyncio.Lock()
         self._idle_close = IdleClose(
             ctx.session.idle_close_s, self._one_at_a_time, ctx.session.close
@@ -88,6 +95,8 @@ class ToolRunner:
         async with self._one_at_a_time:
             self._idle_close.cancel()
             try:
+                if self._live:
+                    self._live.refresh(self._ctx)
                 downloads_before = self._ctx.session.downloads.started
                 text, is_failure = await self._invoke(tool_name, action, args)
                 notes = await download_notes(self._ctx, downloads_before)

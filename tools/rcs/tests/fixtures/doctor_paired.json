@@ -1,0 +1,33 @@
+{
+  "auth_mode": "gaia",
+  "account": "account-redacted",
+  "health": {
+    "process_heartbeat_ms": 1794579900000,
+    "transport": "observed",
+    "transport_observed_ms": 1794578400000,
+    "protocol_evidence_ms": 1794579840000,
+    "data_evidence_ms": 1794579600000,
+    "phone_response_ms": 1794579840000,
+    "phone": "responding",
+    "snapshot_verified_ms": 1794578405000,
+    "archive_state": "observed",
+    "contacts_snapshot_empty": false,
+    "conversations_snapshot_empty": false
+  },
+  "health_status": "recently_verified",
+  "pairing_mode": "gaia",
+  "store_root": "C:\\store\\gmcli",
+  "session_exists": true,
+  "session_path": "C:\\store\\gmcli\\session.json",
+  "paired": true,
+  "store_opens": true,
+  "schema_version": 4,
+  "conversations": 2,
+  "messages": 3,
+  "contacts": 3,
+  "last_event_time": "2026-11-12T18:00:00.000-05:00",
+  "last_connect_time": "2026-11-13T09:00:00-05:00",
+  "last_sync_activity_time": "2026-11-13T09:25:00-05:00",
+  "send_settings_cached": false,
+  "send_settings_updated_at": "0001-01-01T00:00:00Z"
+}

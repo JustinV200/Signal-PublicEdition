@@ -2,9 +2,11 @@
 
 from mail_digest.claude.command import build_command, edit_rules
 from mail_digest.claude.context import build_context, target_lines
+from mail_digest.claude.deny_retry import run_denying_unknown
 from mail_digest.claude.fields import clean_sentence, slugify
 from mail_digest.claude.init_check import init_problems
 from mail_digest.claude.launcher import (
+    CLAUDE_NAME,
     ClaudeNotFoundError,
     ClaudeRun,
     LaunchOptions,
@@ -28,6 +30,7 @@ from mail_digest.claude.result import (
 from mail_digest.claude.schema import array_of, closed_object, output_schema
 
 __all__ = [
+    "CLAUDE_NAME",
     "DIGEST_LOCKDOWN",
     "DISALLOWED_TOOLS",
     "ClaudeNotFoundError",
@@ -50,6 +53,7 @@ __all__ = [
     "read_events",
     "run_claude",
     "run_cost",
+    "run_denying_unknown",
     "slugify",
     "structured_output",
     "target_lines",

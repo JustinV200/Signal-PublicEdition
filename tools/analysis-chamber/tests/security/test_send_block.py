@@ -38,6 +38,7 @@ OUTBOUND = [
     "mcp__brief__brief_log",
     "mcp__brief__brief_resolve",
     "mcp__brief__brief_ack",
+    "mcp__brief__brief_tidy",
     "mcp__brief__brief_me",
     "mcp__brief__away_on",
     "mcp__sessions__start_session",

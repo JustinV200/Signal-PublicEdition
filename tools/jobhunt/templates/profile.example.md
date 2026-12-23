@@ -14,7 +14,7 @@ Setup copies this file to `life/areas/job-search/profile.md` (gitignored, never 
 - GitHub: TODO(owner) (or "none")
 
 ## Resume
-Put your resume PDF in `resume/`; runs upload it. Resume tailoring (the runbook's `Tailor resume` setting, Windows only) also needs the Word (.docx) file it was made from, in `resume/` too: give its file name below, or "none". Tailoring reads your website(s), GitHub and LinkedIn above for real facts to use.
+Put your resume PDF in `resume/`; runs upload it. Resume tailoring (the runbook's `Tailor resume` setting; needs Microsoft Word on Windows, LibreOffice on Linux) also needs the Word (.docx) file it was made from, in `resume/` too: give its file name below, or "none". Tailoring reads your website(s), GitHub and LinkedIn above for real facts to use.
 - Resume Word file: none
 
 ## Education
@@ -23,30 +23,28 @@ Put your resume PDF in `resume/`; runs upload it. Resume tailoring (the runbook'
 - GPA (only if you want it given): TODO(owner)
 
 ## Work eligibility
-- Authorized to work in: TODO(owner)
-- Requires visa sponsorship now or in the future: TODO(owner)
+- Authorized to work in: TODO(owner) (the countries, and on what basis, e.g. citizen or work permit)
+- Requires visa sponsorship now or in the future: TODO(owner) (a work permit or visa an employer would have to support)
 - Non-compete or similar agreements: TODO(owner)
 - Relatives or close contacts at the company: TODO(owner)
 
 ## Availability and location
 - Earliest start date: TODO(owner)
-- Target roles: TODO(owner) (e.g. "backend software engineer, new grad")
-- Location preference: TODO(owner) (e.g. "New York City or remote")
 - Willing to relocate: TODO(owner)
 - Travel OK up to: TODO(owner)
 - In office 5 days a week OK: TODO(owner)
 
 ## Pay
-- Salary field required: TODO(owner) (a range, and one number for single-value fields)
+- Salary field required: TODO(owner) (a range, and one number for single-value fields, with the currency and whether it is per year or per hour)
 - Salary field optional: leave blank.
 
 ## Short answers
 - Short-answer and essay questions: TODO(owner) "draft" (the run drafts a truthful answer from the resume and this file, reviewed by a fresh subagent) or "skip" (log `needs-info`). Default: skip.
 - A question or attestation this file doesn't answer: log the job `needs-info`. Never give a false answer or tick a statement that isn't true.
 
-## EEO and demographics
+## Equal opportunity (EEO) and demographics
 Answer only what you list here. Every other demographic question gets the decline option.
-- EEO answers: TODO(owner) (e.g. "Veteran status: not a protected veteran", or "none")
+- EEO answers: TODO(owner) (e.g. "Gender: woman", or "none")
 
 ## Accounts
 - Create job-site accounts when a site requires one: TODO(owner) "yes" or "no". Default: no (the job is logged `skipped-needs-account`). Only say yes if the sites' terms allow it.

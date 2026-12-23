@@ -4,7 +4,7 @@ The `whiteboard serve` process. It wires display, camera and agent together in o
 
 ## Public API
 
-- `run_daemon(settings, state_dir=STATE_DIR)` runs until Ctrl+C or `POST /api/shutdown` (`whiteboard stop`).
+- `run_daemon(settings, state_dir=STATE_DIR)` runs until Ctrl+C, `POST /api/shutdown` (`whiteboard stop`), or SIGTERM on Linux.
 
 ## What it does
 

@@ -7,6 +7,7 @@ atomically (a temp file, then os.replace) and never left half-written.
 import json
 import logging
 import os
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -19,6 +20,8 @@ log = logging.getLogger(__name__)
 
 REPLACE_ATTEMPTS = 5
 REPLACE_RETRY_S = 0.05
+READ_ATTEMPTS = 10
+READ_RETRY_S = 0.1
 
 
 class StateFileError(ValueError):
@@ -42,6 +45,8 @@ class SleepState:
         woke_by: Why: "request", "schedule", "input", ...
         lighting: What the last sleep did to the RGB lights, one line per backend.
         notes: Problems worth telling the owner (e.g. the wake task couldn't be set).
+        lights_off: A sleep turned (or is about to turn) the lights off and no restore has
+            worked since.
     """
 
     is_asleep: bool
@@ -55,6 +60,7 @@ class SleepState:
     woke_by: str | None = None
     lighting: tuple[str, ...] = ()
     notes: tuple[str, ...] = field(default=())
+    lights_off: bool = False
 
 
 def save_state(path: Path, state: SleepState) -> None:
@@ -72,8 +78,8 @@ def save_state(path: Path, state: SleepState) -> None:
         value = getattr(state, key)
         payload[key] = value.isoformat(timespec="seconds") if value else None
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Per-process temp name: the keeper and the wake task may both write at once.
-    temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    # A temp name per thread: a wake that didn't get the lock may write at the same time.
+    temp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     temp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     for attempt in range(REPLACE_ATTEMPTS):
         try:
@@ -109,13 +115,32 @@ def load_state(path: Path) -> SleepState | None:
         raise StateFileError(f"{path} is malformed: {error}") from error
 
 
+def load_state_patiently(path: Path) -> SleepState | None:
+    """load_state, retrying a read that fails for the moment.
+
+    Returns:
+        The state, or None if there's no file.
+
+    Raises:
+        StateFileError: The file is malformed (not retried).
+        OSError: It still couldn't be read after READ_ATTEMPTS tries.
+    """
+    for attempt in range(1, READ_ATTEMPTS):
+        try:
+            return load_state(path)
+        except OSError as error:
+            log.debug("state file busy (try %d): %s", attempt, error)
+            time.sleep(READ_RETRY_S)
+    return load_state(path)
+
+
 def load_state_quietly(path: Path) -> SleepState | None:
     """The state file, or None when it's missing or can't be read (logged, never raised).
 
     For sleep and wake, which carry on without it rather than fail.
     """
     try:
-        return load_state(path)
+        return load_state_patiently(path)
     except (StateFileError, OSError) as error:
         log.warning("ignoring an unreadable state file: %s", error)
         return None
@@ -125,8 +150,9 @@ def _parse_state(payload: Any) -> SleepState:
     """Build a SleepState from the decoded JSON, checking every field's type."""
     if not isinstance(payload, dict):
         raise TypeError("the state isn't an object")
+    is_asleep = _require(payload, "is_asleep", bool)
     return SleepState(
-        is_asleep=_require(payload, "is_asleep", bool),
+        is_asleep=is_asleep,
         session_id=_require(payload, "session_id", str),
         since=_parse_time(payload.get("since")),
         wake_at=_parse_time(payload.get("wake_at")),
@@ -137,6 +163,8 @@ def _parse_state(payload: Any) -> SleepState:
         woke_by=_optional(payload, "woke_by", str),
         lighting=tuple(str(line) for line in payload.get("lighting", [])),
         notes=tuple(str(note) for note in payload.get("notes", [])),
+        # A file from before the flag: the lights are off exactly while it was asleep.
+        lights_off=_require(payload, "lights_off", bool) if "lights_off" in payload else is_asleep,
     )
 
 

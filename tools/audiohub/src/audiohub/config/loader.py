@@ -1,10 +1,13 @@
 """Load `Settings` from an optional TOML file, falling back to the code defaults.
 
 The file has one [table] per Settings section (audio, ducking, stt, ...).
-Validation of each table is delegated to validation.build_section.
+Validation of each table is delegated to validation.build_section. A retired
+section (one an older audiohub had) is ignored with a logged warning, so an
+old config file still loads.
 """
 
 import dataclasses
+import logging
 import tomllib
 import typing
 from pathlib import Path
@@ -13,6 +16,11 @@ from typing import Any
 from audiohub.config.paths import DEFAULT_CONFIG_PATH
 from audiohub.config.settings import Settings
 from audiohub.config.validation import ConfigError, build_section
+
+logger = logging.getLogger(__name__)
+
+# [brain] configured the voice brain, gone since speech goes to main (spec 7.6).
+RETIRED_SECTIONS = frozenset({"brain"})
 
 
 def load_settings(path: Path | None = None) -> Settings:
@@ -50,6 +58,9 @@ def settings_from_dict(data: dict[str, Any], source: str = "<settings>") -> Sett
     Raises:
         ConfigError: On an unknown section, a non-table section, or a bad key/value.
     """
+    for name in sorted(RETIRED_SECTIONS & set(data)):
+        logger.warning("%s: [%s] is no longer used and is ignored", source, name)
+    data = {name: table for name, table in data.items() if name not in RETIRED_SECTIONS}
     section_classes = typing.get_type_hints(Settings)
     section_names = [field.name for field in dataclasses.fields(Settings)]
     unknown_sections = sorted(set(data) - set(section_names))

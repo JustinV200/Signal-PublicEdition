@@ -7,7 +7,7 @@ needs a wake phrase, the follow-up window, or `wake.require_wake` off.
 
 The follow-up window opens once Claude's audio ends (or after a bare wake
 phrase) and closes as soon as a request is accepted, or a stop or barge-in
-cuts Claude off, so side chatter during the next turn doesn't reach the brain.
+cuts Claude off, so side chatter during the next turn doesn't reach main.
 A window opened by an audio end starts there: chatter begun while it was
 shut, say while Claude was thinking, stays outside it however late Whisper
 routes it.
@@ -31,7 +31,7 @@ from .speech_window import SpeechHistory
 
 
 class ConversationState:
-    """Tracks brain turns, speech and the follow-up window, and routes transcripts.
+    """Tracks main's turns, speech and the follow-up window, and routes transcripts.
 
     Times are `time.monotonic()` seconds, passed in so tests control them.
     """
@@ -84,12 +84,12 @@ class ConversationState:
         return Phase.LISTENING
 
     def turn_started(self) -> None:
-        """A request went to the brain. Closes the follow-up window."""
+        """A request went to main. Closes the follow-up window."""
         self._open_turns += 1
         self.close_follow_up()
 
     def turn_finished(self) -> None:
-        """The brain finished (or abandoned) a request."""
+        """Main finished (or abandoned) a request."""
         self._open_turns = max(0, self._open_turns - 1)
 
     def speech_started(self) -> None:

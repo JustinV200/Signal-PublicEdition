@@ -1,42 +1,43 @@
 ---
 name: council
 description: >
-  Convene a council on any question or decision the user asks. A Fable President
+  Convene a council on any question or decision the owner asks. A Fable President
   picks a congress of 3, 5 or 7 Opus members with sharply different philosophies for
   that question; they give opening statements, debate, propose, vote by
   instant-runoff, and the President signs or vetoes (up to 3 vetoes, then an
   executive ruling). Saves a transcript and ruling under life/councils/. Use on
   "/council", "convene the council on X", "ask the council", "put it to the council".
 argument-hint: "<question> [--show]"
+summary: Puts a question to a panel of agents with different views, who debate it, vote and hand back a ruling.
 ---
 
 # Council
 
 A congress with a president, for any question or decision.
 
-**Runs top-level, writes its own records.** The running session spawns every agent with the Agent tool and writes the transcript and ruling itself. These are records, not code: they're an exception to AGENTS.md section 3 and need no reviewer pass before commit. Doesn't commit unless the user asks.
+**Runs top-level, writes its own records.** The running session spawns every agent with the Agent tool and writes the transcript and ruling itself. These are records, not code: they're an exception to the review rule (`refdocs/agents/managing.md`) and need no reviewer pass before commit. Doesn't commit unless the owner asks.
 
-**Cost.** Each session is about 1 + 3n + 1 agent calls for n members (President pick, then opening, debate and vote per member, then the President's decision). Later sessions skip the pick. With 5 members and no veto that's 17 calls; three vetoed sessions is about 49. Add 1 per Fable tiebreak (see Tally). Say so up front if the user asks for 7 members.
+**Cost.** Each session is about 1 + 3n + 1 agent calls for n members (President pick, then opening, debate and vote per member, then the President's decision). Later sessions skip the pick. With 5 members and no veto that's 17 calls; three vetoed sessions is about 49. Add 1 per Fable tiebreak (see Tally). Say so up front if the owner asks for 7 members.
 
 ## 0. Start
 
 1. Take the question from the arguments. Strip `--show` and remember it. If there's no question, ask for one.
-2. Collect context: files, links or notes the user pointed at. Pass paths, not pasted contents, unless it's short text from chat.
-3. If the user named a member count, round it to the nearest of 3, 5 or 7 (an even count rounds up, capped at 7). Otherwise default 5. The count is always odd so a two-proposal final round can't tie (absences can make it even; the tiebreak handles that). The user never votes or breaks ties; they only make remarks (section 0.5).
+2. Collect context: files, links or notes the owner pointed at. Pass paths, not pasted contents, unless it's short text from chat.
+3. If the owner named a member count, round it to the nearest of 3, 5 or 7 (an even count rounds up, capped at 7). Otherwise default 5. The count is always odd so a two-proposal final round can't tie (absences can make it even; the tiebreak handles that). The owner never votes or breaks ties; they only make remarks (section 0.5).
 
-## 0.5 The gallery (the user speaks)
+## 0.5 The gallery (the owner speaks)
 
-The user can speak during a council but doesn't vote. Their words are trusted input, recorded as `remarks` in the current session, each tagged with the phase it comes before: `openings`, `rebuttals`, `votes` or `president`.
+The owner can speak during a council but doesn't vote. Their words are trusted input, recorded as `remarks` in the current session, each tagged with the phase it comes before: `openings`, `rebuttals`, `votes` or `president`.
 
 **Before each of those phases**, collect what's new:
 
-- Chat messages the user sent while the council ran.
+- Chat messages the owner sent while the council ran.
 - New lines of `<folder>/floor.jsonl` (written by the live page, one `{"ts": ..., "text": ...}` per line). Track how many lines you've consumed; read only past that. A missing file means nothing new. Skip unparseable lines.
 
 Append each as `{"before": "<phase>", "text": "..."}` to the session's `remarks`, in arrival order. Then put every remark for that phase into each brief of the phase under a clearly labelled block, `GALLERY` below:
 
 ```
-From the gallery (the user, who asked the question; not a member, no vote):
+From the gallery (the owner, who asked the question; not a member, no vote):
 - <text>
 Address these where they bear on your answer.
 ```
@@ -49,7 +50,7 @@ Leave the block out when there are no remarks for that phase. Remarks for one ph
 - **Members:** `model: "opus"`, `subagent_type: "council-member"`. That agent ([.claude/agents/council-member.md](../../agents/council-member.md)) only has Read, Glob, Grep, WebSearch and WebFetch, which enforces read-only and no spawning. Every member brief also states the rule.
 - Every call is a **fresh** agent. Nobody carries memory between steps; the briefs carry everything.
 - Spawn each step's members in **one message** so they run in parallel.
-- Every reply must be JSON. If one isn't parseable, resend that brief once with "Reply with only the JSON object." If it fails again, record the member as absent for that step and go on. If a **President** reply fails twice, stop and tell the user; the transcript so far stays on disk.
+- Every reply must be JSON. If one isn't parseable, resend that brief once with "Reply with only the JSON object." If it fails again, record the member as absent for that step and go on. If a **President** reply fails twice, stop and tell the owner; the transcript so far stays on disk.
 
 `MEMBER_RULES`, pasted into every member brief:
 
@@ -67,7 +68,7 @@ asked for, no prose around it.
 ### Step 1. The President picks the congress
 
 ```
-You are the President of a council convened to answer a question for the user.
+You are the President of a council convened to answer a question for the owner.
 Question: <question>
 Context: <context or "none">
 Pick exactly <n> members whose philosophies are as different from each other as
@@ -84,9 +85,9 @@ Reply with only:
               "seat_role": "one line: what this seat is here to catch"}]}
 ```
 
-Ids run m1..mn. Fix any that don't. Normalise the slug: lowercase, replace any char outside `[a-z0-9-]` with `-`, collapse repeated `-`, cut to 40 chars, then trim `-` from both ends (fall back to `council` if empty). Too many: keep the first <n>. Too few: ask once more for the rest; still short, stop and tell the user.
+Ids run m1..mn. Fix any that don't. Normalise the slug: lowercase, replace any char outside `[a-z0-9-]` with `-`, collapse repeated `-`, cut to 40 chars, then trim `-` from both ends (fall back to `council` if empty). Too many: keep the first <n>. Too few: ask once more for the rest; still short, stop and tell the owner.
 
-**Post the roster to the user in chat** before openings, as a table:
+**Post the roster to the owner in chat** before openings, as a table:
 
 | Member | Philosophy | Here to catch |
 |---|---|---|
@@ -98,14 +99,14 @@ Then create the session folder (section 3), write the first `transcript.json`, a
 uv run --no-project python .claude/skills/council/chamber/show.py <session folder> --live
 ```
 
-It serves the page on 127.0.0.1 and appends the user's typed remarks to `floor.jsonl`. The gallery reads "Citizen <name>" with the name from `SIGNAL_OWNER_NAME` in the repo-root `.env` (plain "Citizen" when it isn't set). If the launch fails, tell the user once and carry on without it. Without `--show`, nothing opens.
+It serves the page on 127.0.0.1 and appends the owner's typed remarks to `floor.jsonl`. The gallery reads "Citizen <name>" with the name from `SIGNAL_OWNER_NAME` in the repo-root `.env` (plain "Citizen" when it isn't set). If the launch fails, tell the owner once and carry on without it. Without `--show`, nothing opens.
 
 ### Step 2. Opening statements (independent)
 
 One per member, parallel. Members see the roster but not each other's openings.
 
 ```
-You are <name> (<id>) on a council answering a question for the user.
+You are <name> (<id>) on a council answering a question for the owner.
 Your philosophy: <philosophy>
 Your seat is here to catch: <seat_role>
 The other members: <ROSTER>
@@ -175,7 +176,7 @@ If a ranking drops, repeats or invents ids, drop ids not in this session, keep t
 
 ### Tally: instant-runoff
 
-If a session ends up with zero proposals or zero ballots, stop and tell the user; the transcript so far stays on disk.
+If a session ends up with zero proposals or zero ballots, stop and tell the owner; the transcript so far stays on disk.
 
 The session does this itself. Start with all proposals remaining.
 
@@ -227,7 +228,7 @@ On `veto`, start session n+1 at step 2 with the same members (new agents, per se
 
 ## 3. Record
 
-The session folder is `life/councils/<YYYY-MM-DD>-<slug>/` (add `-2`, `-3` if it exists), created right after step 1. `life/` is gitignored apart from its README, so records stay on this PC.
+The session folder is `life/councils/<YYYY-MM-DD>-<slug>/` (add `-2`, `-3` if it exists), created right after step 1.
 
 - `transcript.json`, exactly per [transcript-schema.md](transcript-schema.md). Rewrite it after every phase (members, then each opening/rebuttal/vote/tally/decision step), so the live page can follow along. A session in progress omits fields it hasn't reached (except `remarks`, which starts as `[]`), and `final` is absent until the end. The animation depends on it, so at the end validate it (parse it back, check every member and proposal id resolves, and fix or drop any that don't).
 - `ruling.md`:
@@ -256,7 +257,7 @@ Session <n>: <pid title> won in round <r>, backed by <names ranking it first in 
 
 ## 4. Show (only on request)
 
-With `--show` the live page is already running (step 1). If the user asks to see a finished council later, run from the repo root:
+With `--show` the live page is already running (step 1). If the owner asks to see a finished council later, run from the repo root:
 
 ```
 uv run --no-project python .claude/skills/council/chamber/show.py <session folder>
@@ -266,6 +267,6 @@ It builds and opens the animation. Never open either one by default.
 
 ## 5. Report
 
-Tell the user in a few lines: the ruling, who proposed it, who backed it (members ranking it first in the final round) and the vote (rounds it took, margin), the veto story if any, the sharpest dissent, and the ruling.md path. No colour words for meaning.
+Tell the owner in a few lines: the ruling, who proposed it, who backed it (members ranking it first in the final round) and the vote (rounds it took, margin), the veto story if any, the sharpest dissent, and the ruling.md path. No colour words for meaning.
 
-With `--show`, leave the `show.py --live` background task running after the report so the user can watch the end. It stops when this Claude Code conversation ends, or when the user asks (TaskStop).
+With `--show`, leave the `show.py --live` background task running after the report so the owner can watch the end. It stops when this Claude Code conversation ends, or when the owner asks (TaskStop).

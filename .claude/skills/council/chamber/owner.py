@@ -1,6 +1,6 @@
 """owner.py: the gallery's label in the council chamber, "Citizen <name>".
 
-The user's name is per machine, so it lives in the repo-root .env (gitignored)
+The owner's name is per machine, so it lives in the repo-root .env (gitignored)
 as SIGNAL_OWNER_NAME, the same key the task console reads. show.py looks it up
 here and passes the label into the page, which sets it as text only.
 """

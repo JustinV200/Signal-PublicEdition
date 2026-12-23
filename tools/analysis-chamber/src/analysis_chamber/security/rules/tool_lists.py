@@ -51,6 +51,7 @@ OUTBOUND_TOOLS = (
     "mcp__brief__brief_resolve",
     "mcp__brief__brief_ack",
     "mcp__brief__brief_undo",
+    "mcp__brief__brief_tidy",
     "mcp__brief__brief_me",
     "mcp__brief__away_on",
     "mcp__brief__away_off",
@@ -98,7 +99,7 @@ SIGNAL_SERVER_TOOLS: dict[str, tuple[str, ...]] = {
     "rcs": ("rcs_status", "rcs_conversations", "rcs_read", "rcs_search"),
     "brief": (
         "brief_me", "brief_get", "brief_log", "brief_ack", "brief_resolve", "brief_undo",
-        "away_on", "away_off", "away_status",
+        "brief_stale", "brief_tidy", "away_on", "away_off", "away_status",
     ),
     "sessions": (
         "list_managed_sessions", "list_repos", "list_sessions", "resume_session",

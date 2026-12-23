@@ -1,6 +1,6 @@
 """End-to-end test of the phone bridge: a WebSocket client streams speech, TTS PCM comes back.
 
-It lives with the Conversation tests to reuse the loop fakes (brain, TTS,
+It lives with the Conversation tests to reuse the loop fakes (relay, TTS,
 ducker, dispatcher). The phone side is real: PhoneServer, RemoteFrameSource
 and RemoteSpeaker, with the real Silero VAD and segmenter. Only Whisper is
 scripted. The speech is tests/fixtures/hey_claude.wav, a synthesized "Hey Claude,
@@ -70,7 +70,7 @@ def _build_parts(tmp_path, link, fakes, transcriber) -> tuple[ConversationParts,
     segmenter = UtteranceSegmenter(VoiceActivityDetector(SETTINGS.vad.threshold), SETTINGS.vad)
     hearing = Hearing(RemoteFrameSource(link), segmenter, transcriber)
     server = KernelServer(kernel, "127.0.0.1", 0, token_path=tmp_path / "ipc-token")
-    parts = ConversationParts(kernel, server, voice, status, hearing, fakes.Brain())
+    parts = ConversationParts(kernel, server, voice, status, hearing, fakes.Relay())
     return parts, status_stream
 
 
@@ -95,7 +95,7 @@ async def _receive_until_speech(socket) -> tuple[list[dict], bytes]:
 
 
 @pytest.mark.asyncio
-async def test_phone_speech_reaches_the_brain_and_tts_pcm_comes_back(tmp_path, fakes):
+async def test_phone_speech_reaches_main_and_tts_pcm_comes_back(tmp_path, fakes):
     link, transcriber = PhoneLink(), ScriptedTranscriber()
     parts, status_stream = _build_parts(tmp_path, link, fakes, transcriber)
     phone = PhoneServer(link, PhoneSettings(port=0), token_path=tmp_path / "phone-token")
@@ -117,7 +117,7 @@ async def test_phone_speech_reaches_the_brain_and_tts_pcm_comes_back(tmp_path, f
         finally:
             hub.cancel()
             await asyncio.gather(hub, return_exceptions=True)
-    assert parts.brain.requests == ["what's the time?"]
+    assert parts.relay.requests == ["what's the time?"]
     # The VAD cut one utterance out of the stream, about as long as the speech.
     assert len(transcriber.lengths) == 1
     assert transcriber.lengths[0] / SAMPLE_RATE > 0.5

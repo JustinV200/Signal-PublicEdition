@@ -2,6 +2,7 @@
 
 For on-demand runs: a voice session asking for a mail or assignment check shouldn't
 block for the minutes a run takes. The background copy is `pythonw -m <module>`
+(plain `python` on Linux, which has no console window to hide)
 (mail_digest for `mail-digest --now`, mail_digest.assignment_check for
 `assignment-check --now`), the same foreground run, detached from the caller and with
 no console. It takes the run lock like any other run. The digest and the checker
@@ -13,9 +14,11 @@ import sys
 from pathlib import Path
 
 from mail_digest.memory import is_locked
+from mail_digest.process_tree import NEW_GROUP
 from mail_digest.settings import LOG_PATH, REPO_ROOT
 
-# Detached, in its own process group (the caller's Ctrl+C doesn't reach it), no window.
+# Windows: detached, in its own process group (the caller's Ctrl+C doesn't reach it),
+# no window. Linux gets the same from NEW_GROUP.
 DETACHED_FLAGS = (
     getattr(subprocess, "DETACHED_PROCESS", 0)
     | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -27,8 +30,11 @@ DIGEST_MODULE = "mail_digest"
 
 
 def background_command(module: str = DIGEST_MODULE) -> list[str]:
-    """`pythonw -m <module>` with this environment's pythonw (no console window)."""
-    return [str(Path(sys.executable).with_name("pythonw.exe")), "-m", module]
+    """`-m <module>` under this environment's Python (pythonw on Windows: no console window)."""
+    python = Path(sys.executable)
+    if sys.platform == "win32":
+        python = python.with_name("pythonw.exe")
+    return [str(python), "-m", module]
 
 
 def start_background_run(
@@ -58,6 +64,7 @@ def start_background_run(
         stderr=subprocess.DEVNULL,
         creationflags=DETACHED_FLAGS,
         close_fds=True,
+        **NEW_GROUP,
     )
     print(f"Started the {name} in the background. Log: {log_path}")
     return 0

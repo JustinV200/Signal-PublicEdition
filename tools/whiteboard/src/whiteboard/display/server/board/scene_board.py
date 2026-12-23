@@ -33,6 +33,7 @@ from whiteboard.display.scene import (
     upsert_item,
 )
 from whiteboard.display.server.hub import BroadcastHub
+from whiteboard.display.server.static_files import static_version
 
 DEFAULT_PROJECTOR_SIZE = (1280, 720)
 DEFAULT_FIT_HEIGHT = 720
@@ -75,8 +76,17 @@ class SceneBoard:
         return stage_geometry(self._scene.board_quad, self.projector_size, self._fit_height)
 
     def scene_message(self) -> dict[str, Any]:
-        """The WebSocket message that tells a page what to draw."""
-        return {"type": "scene", **scene_to_dict(self._scene), "stage": self.stage()}
+        """The WebSocket message that tells a page what to draw.
+
+        It carries the static files' version, so a page running older code reloads
+        (board.js); see static_files.py.
+        """
+        return {
+            "type": "scene",
+            **scene_to_dict(self._scene),
+            "stage": self.stage(),
+            "static_version": static_version(),
+        }
 
     async def put_item(self, item: Item) -> Item:
         """Add an item, or replace the one with the same id. Returns the stored item.

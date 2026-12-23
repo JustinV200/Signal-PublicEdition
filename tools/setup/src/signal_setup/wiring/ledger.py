@@ -6,7 +6,8 @@ and stays as it is, whatever .setup/progress.json says about its tool. Entries s
 before the ledger existed aren't in it, so they count as the owner's too.
 
 Shape: {"servers": {name: entry}, "enabled": [server name], "allow": [rule],
-        "hooks": [{"event": ..., "matcher": ..., "hook": {...}}], "statusline": {...} or null}
+        "hooks": [{"event": ..., "matcher": ..., "hook": {...}}], "statusline": {...} or null,
+        "skills": {skill name: sha256 of the copy setup wrote}}
 """
 
 import json
@@ -30,6 +31,8 @@ class Ledger:
         hooks: The hooks added to its `hooks`, each {"event", "matcher", "hook"}: the
             event, its group's matcher ("" for none) and the one hook entry.
         statusline: The `statusLine` written to the user's own settings, or None.
+        skills: The tool skills setup installed, by name, each with the sha256 of the copy
+            it wrote.
     """
 
     servers: dict[str, Any] = field(default_factory=dict)
@@ -37,6 +40,7 @@ class Ledger:
     allow: list[str] = field(default_factory=list)
     hooks: list[dict[str, Any]] = field(default_factory=list)
     statusline: dict[str, Any] | None = None
+    skills: dict[str, str] = field(default_factory=dict)
 
 
 def _is_hook_record(value: Any) -> bool:
@@ -60,6 +64,8 @@ def _parse(raw: Any) -> Ledger:
         and isinstance(ledger.hooks, list)
         and all(_is_hook_record(record) for record in ledger.hooks)
         and isinstance(ledger.statusline, dict | None)
+        and isinstance(ledger.skills, dict)
+        and all(isinstance(k, str) and isinstance(v, str) for k, v in ledger.skills.items())
     )
     if not is_valid:
         raise ValueError("not a ledger")

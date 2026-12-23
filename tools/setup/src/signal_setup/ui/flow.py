@@ -9,7 +9,7 @@ import copy
 from pathlib import Path
 from typing import Any
 
-from signal_setup import detect, platforms, progress, registry, verify, wiring
+from signal_setup import active, detect, platforms, progress, registry, verify, wiring
 from signal_setup.intro import intro_text
 from signal_setup.prereqs import missing
 from signal_setup.registry import Tool
@@ -41,7 +41,9 @@ def _announce(tool: Tool, asker: TerminalAsker) -> None:
     """The tool's heading, then any program it needs that isn't installed."""
     print(style(f"\n== {tool.name} ==", BOLD))
     for prereq in missing(tool.prereqs):
-        asker.say(f"Needs {prereq.name}: {prereq.how_to_get()}")
+        asker.say(f"Needs {prereq.shown_name()}: {prereq.how_to_get()}")
+    for step in progress.unavailable_steps(tool, platforms.current()):
+        asker.say(f"Skipping '{step.title}': {progress.NOT_ON_THIS_OS}.")
 
 
 def _drop_tool(tool: Tool, data: dict[str, Any], asker: TerminalAsker) -> None:
@@ -68,7 +70,7 @@ def _run_tool(root: Path, tool: Tool, data: dict[str, Any], rerun: bool) -> None
     for step in progress.applicable_steps(tool, platforms.current()):
         if not rerun and progress.step_status(data, tool.id, step.id) == progress.DONE:
             continue
-        if step.kind == "confirm":
+        if step.kind in ("confirm", "choice"):
             wanted = True  # the step is its own question
         elif not step.optional and step.kind in registry.UNATTENDED_KINDS:
             asker.say(f"{tool.name}: {step.title}")
@@ -98,13 +100,16 @@ def _say_missing_programs(tools: tuple[Tool, ...]) -> None:
         return
     print("\nMissing programs (only the tools that use one need it):")
     for prereq in lacking:
-        print(f"  ! missing: {prereq.name}, {prereq.how_to_get()}")
+        print(f"  ! missing: {prereq.shown_name()}, {prereq.how_to_get()}")
 
 
 def _wire(root: Path, data: dict[str, Any]) -> None:
     """Show the permissions summary, ask once, then write the config."""
     platform = platforms.current()
-    plan = wiring.build_plan(registry.load(), data, platform)
+    inactive = active.inactive_tools(root)
+    plan = wiring.wire_plan(
+        root, data, platform, inactive, lambda: detect.find(root, data).progress
+    )
     print(style("\nWhat setup will add to Claude Code:", BOLD))
     print("\n".join(wiring.summary_lines(plan)))
     if not TerminalAsker().confirm("Add to Claude Code?", True):
@@ -120,7 +125,7 @@ def _report(root: Path, tool_ids: list[str], data: dict[str, Any]) -> None:
 
     A tool found already set up (detect.py) is done there, so it is here, and says so.
     """
-    found = detect.find(root, data)
+    found = detect.find(root, data, include_skipped=True)
     for tool_id in tool_ids:
         line = verify.report_line(root, registry.by_id(tool_id), found.progress)
         print(f"{line}; {detect.FOUND_WORDS}" if tool_id in found.ids else line)
@@ -187,7 +192,7 @@ def run_setup(root: Path, only_tool: str | None = None) -> None:
         print(intro_text())
         _say_missing_programs(tools)
         # The checklist reads a tool found already set up by hand as done, as the lists do.
-        chosen = choose(tools, detect.find(root, data), platforms.current())
+        chosen = choose(tools, detect.find(root, data, include_skipped=True), platforms.current())
         progress.skip_unpicked(data, (tool.id for tool in tools), chosen)
         # A copy: a declined required step takes its tool out of the saved picks, which
         # mustn't drop it (and so the tool after it) from the run and the closing report.

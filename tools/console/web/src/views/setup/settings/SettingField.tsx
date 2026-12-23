@@ -1,10 +1,12 @@
 // One setting as a form field: its description, the input its type maps to
 // (fields.ts), the hint, and a "placeholder: replace it" marker in words and
 // a `!` mark (never colour alone) while the saved value is still a shipped
-// placeholder.
+// placeholder. A setting with `choices` or `choicesFrom` is a Select (SettingChoice); a number
+// shows its unit and range after the hint.
 import type { SettingRow } from "../../../api";
 import styles from "../setup.module.css";
-import { fieldHint, fieldKind } from "./fields";
+import { fieldHint, fieldKind, rangeWords } from "./fields";
+import { SettingChoice } from "./SettingChoice";
 
 interface SettingFieldProps {
   row: SettingRow;
@@ -33,6 +35,14 @@ export function SettingField({ row, draft, onChange }: SettingFieldProps) {
           />
           {draft === "yes" ? "yes" : "no"}
         </label>
+      ) : row.choices || row.choicesFrom ? (
+        <SettingChoice
+          row={row}
+          inputId={inputId}
+          draft={draft}
+          onChange={onChange}
+          textClassName={styles.input}
+        />
       ) : (
         <input
           id={inputId}
@@ -46,7 +56,8 @@ export function SettingField({ row, draft, onChange }: SettingFieldProps) {
         />
       )}
       <span className={styles.fieldHint}>
-        {row.id !== row.description && <code>{row.id}</code>} {hint}
+        {row.id !== row.description && <code>{row.id}</code>} {hint}{" "}
+        {kind === "number" && [row.unit, rangeWords(row)].filter(Boolean).join(" ")}
       </span>
     </div>
   );

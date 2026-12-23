@@ -4,8 +4,12 @@ The real hooks can't run in a test, so FakeHooks hands each test the callback th
 """
 
 import logging
+import sys
 
 import pytest
+
+if sys.platform != "win32":
+    pytest.skip("Windows input watch", allow_module_level=True)
 
 from sleepmode.config import InputSettings
 from sleepmode.keeper.input_watch import InputWatch, is_real_input
@@ -77,6 +81,24 @@ def test_hooks_wake_on_real_input_after_the_grace_only(vk_code: int | None) -> N
     assert watch.has_new_input()
     watch.close()
     assert hooks.is_closed
+
+
+def test_only_a_key_wakes_when_the_mouse_is_left_out() -> None:
+    watch = InputWatch(
+        0.0,
+        InputSettings(mouse_wakes=False),
+        FakeHooks,
+        read_tick=lambda: 100,
+        clock=lambda: 10.0,
+        key_down=NOTHING_DOWN,
+    )
+    hooks = FakeHooks.installed[0]
+    for x in (0, 300, 900):
+        hooks.on_mouse_move(x, 0)
+    hooks.on_input(None, False)  # a click
+    assert not watch.has_new_input()
+    hooks.on_input(0x41, False)  # the A key
+    assert watch.has_new_input()
 
 
 def test_injected_input_never_wakes_even_as_missed_input(caplog) -> None:

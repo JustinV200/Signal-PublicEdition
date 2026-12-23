@@ -1,0 +1,267 @@
+/* The question dialog (ds2 6.1), after the Quiet Desk direction. A solid
+   --bg-2 sheet on every theme (Night Glass included: no frost), never the
+   --attn-* colours, so a question can't be mistaken for an approval card.
+   Tokens only. */
+.dialog {
+  position: static;
+  inset: auto;
+  margin: 0;
+  width: min(48ch, calc(100vw - 2 * var(--gutter)));
+  max-width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-6);
+  /* Keeps an option focused by Up/Down clear of the sticky foot. */
+  scroll-padding-bottom: calc(
+    var(--control-height) + var(--sp-3) + var(--sp-6) + var(--border-width) + var(--sp-3) + 1lh
+  );
+  display: grid;
+  /* One column that never widens to fit a long word. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  color: var(--fg);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-sheet);
+}
+
+/* display: grid would override the browser's hidden closed <dialog>. */
+.dialog:not([open]) {
+  display: none;
+}
+
+.phone {
+  width: 100%;
+}
+
+/* The head: ?, the title, 1 of N, Hide. */
+.head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "mark title count hide";
+  align-items: center;
+  gap: var(--sp-2) 1ch;
+  font-size: var(--font-small);
+}
+
+.mark {
+  grid-area: mark;
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-weight: 700;
+}
+
+.title {
+  grid-area: title;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  grid-area: count;
+  color: var(--fg-2);
+}
+
+.hide {
+  grid-area: hide;
+}
+
+.asker {
+  font: inherit;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  text-underline-offset: 2px;
+}
+
+/* A 48px target on the phone; the name still wraps with the title. */
+.phone .asker {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  text-align: left;
+}
+
+/* Two lines on the phone, so the ? is never alone. */
+.phone .head {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "mark title title"
+    "count count hide";
+}
+
+/* One question. */
+.fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.legend {
+  padding: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pickHint {
+  font-weight: 400;
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+
+.options {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 1ch;
+  align-items: baseline;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius);
+  text-align: left;
+  color: inherit;
+}
+
+/* Above the next row, so its field doesn't cover the focus ring. The foot, later in
+   the page and positioned too, still goes over it. */
+.option:focus-visible {
+  position: relative;
+}
+
+.option:hover {
+  background: var(--bg-3);
+}
+
+.option[aria-checked="true"] .label {
+  font-weight: 600;
+}
+
+.label,
+.description {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.recommended {
+  margin-left: 1ch;
+  font-weight: 600;
+}
+
+.description {
+  grid-column: 2;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.other {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 1ch;
+}
+
+.other .option {
+  width: auto;
+}
+
+.other input {
+  min-width: 0;
+  min-height: calc(var(--control-height) * 0.8);
+  padding: 0 1ch;
+  color: var(--fg);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+}
+
+.other input::placeholder {
+  color: var(--fg-3);
+}
+
+/* In Home's pinned stack: as wide as an approval card, and not its own scroller, so the
+   foot sticks to the bottom of Home's scrolling body (right above the composer) instead. */
+.inline {
+  width: 100%;
+  max-width: var(--col);
+  overflow: visible;
+}
+
+/* A short window: the foot scrolls with the question, so it never sits over its first lines. */
+@media (max-height: 600px) {
+  .inline .foot {
+    position: static;
+  }
+}
+
+/* The same for a foot holding the room mark's note on a narrow screen: stuck there, it is
+   taller than Home's body and the question can't be scrolled into view above it. */
+@media (max-width: 860px) {
+  .inline .foot.noted {
+    position: static;
+  }
+}
+
+/* 48px rows and a 16px field on the phone (mobile.css sets the size). */
+.phone .option {
+  min-height: var(--control-height);
+  align-items: center;
+}
+
+.phone .other input {
+  min-height: var(--control-height);
+  font-size: var(--font-body);
+}
+
+/* The foot: the buttons and any alert. It sticks to the dialog's bottom,
+   covering the bottom padding (the negative offset and margin), so
+   Answer and Skip show even when a short window makes the dialog
+   scroll; the rule above it marks where the scrolled text goes under. */
+.foot {
+  position: sticky;
+  bottom: calc(-1 * var(--sp-6));
+  display: grid;
+  gap: var(--sp-4);
+  margin-bottom: calc(-1 * var(--sp-6));
+  padding-block: var(--sp-3) var(--sp-6);
+  background: var(--bg-2);
+  border-top: var(--border-width) solid var(--rule);
+}
+
+/* Answer, Skip and the time left; the buttons wrap onto their own row when the label is long. */
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1ch;
+}
+
+.timeLeft {
+  margin-left: auto;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.stale,
+.error {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.stale {
+  color: var(--warn);
+}
+
+.error {
+  color: var(--error);
+}

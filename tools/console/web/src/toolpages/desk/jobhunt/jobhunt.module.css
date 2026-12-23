@@ -1,0 +1,44 @@
+/* The job hunt page's own styles (the group's shared ones are in ../desk.module.css). Tokens
+   only. A flagged row is marked by a `!` and its words as well as the --warn rule. */
+.needsYou {
+  padding-left: var(--sp-2);
+  box-shadow: inset 2px 0 0 var(--warn);
+}
+
+.bang {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+/* The tail of the run's log: eight rows tall, then it scrolls. */
+.log {
+  max-height: calc(8 * 1.4em + 2 * var(--sp-2) + 2px);
+  overflow: auto;
+  padding: var(--sp-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  background: var(--bg-2);
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* An application's notes: two lines, the rest in the tooltip. */
+.notes {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* The posting link: on a phone it takes the 48px touch height (the frame sets
+   --control-height to 48px under 720, frame.module.css). */
+@media (max-width: 720px) {
+  .posting {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-height);
+  }
+}

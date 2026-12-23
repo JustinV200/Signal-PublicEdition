@@ -16,7 +16,7 @@ export function CheckBanner({ row }: { row: ToolHealth }) {
     <div className={`panel ${styles.banner}`} role="status">
       <div>
         <Mark shape={look.mark} /> <strong>{look.label}</strong> · {row.words || NO_WORDS}{" "}
-        <span className={styles.note}>(System's last check)</span>
+        <span className={styles.note}>(Settings' last check)</span>
       </div>
       {(row.fix || row.command) && <HealthFix fix={row.fix} command={row.command} />}
     </div>

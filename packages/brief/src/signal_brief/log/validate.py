@@ -1,14 +1,17 @@
 """validate_new_entry: the checks a NewEntry passes before it's logged.
 
 Lengths (title 140, detail 600, undo 400 as JSON), the key pattern, no control or
-invisible characters (signal_brief.text), a known kind, priority and source, and
-the undo rules: a decision needs one, and untrusted entries never carry one, so
-outside text can never be paired with an action a session might run.
+invisible characters (signal_brief.text), a known kind, priority and source, a family
+that is a key too (not starting with legacy:), and the undo rules: a decision needs
+one, and untrusted entries never carry one, so outside text can never be paired
+with an action a session might run. An ask is only for a wait, a logger is an agent id,
+and an answer is never set by a producer.
 """
 
 import json
 import re
 
+from signal_brief.log.ask import LOGGER_PATTERN, check_ask
 from signal_brief.log.entry import KIND_LETTERS, PRIORITIES, NewEntry, UndoAction
 from signal_brief.text import check_key, check_text
 
@@ -18,6 +21,7 @@ MAX_UNDO_CHARS = 400
 SOURCE_PATTERN = re.compile(r"^[a-z0-9_-]{1,32}$")
 # Claude Code tool names: Bash, Edit, mcp__server__tool.
 TOOL_PATTERN = re.compile(r"^[A-Za-z0-9_]{1,64}$")
+LEGACY_FAMILY_PREFIX = "legacy:"
 
 
 def validate_new_entry(new: NewEntry) -> None:
@@ -35,7 +39,32 @@ def validate_new_entry(new: NewEntry) -> None:
     check_text("detail", new.detail, MAX_DETAIL_CHARS, allow_newlines=True)
     if new.key:
         check_key(new.key)
+    _check_family(new.family)
     _check_undo(new)
+    _check_ask_fields(new)
+
+
+def _check_family(family: object) -> None:
+    """A family is "" or a key; legacy: is reserved for the families cleanup infers."""
+    if not isinstance(family, str):
+        raise ValueError("family must be text")
+    if not family:
+        return
+    check_key(family)
+    if family.startswith(LEGACY_FAMILY_PREFIX):
+        raise ValueError(f"family can't start with {LEGACY_FAMILY_PREFIX}")
+
+
+def _check_ask_fields(new: NewEntry) -> None:
+    """ask only on a wait; logger "" or an agent id; answer always "" (answer_entry sets it)."""
+    if new.ask is not None:
+        check_ask(new.ask)
+        if new.kind != "waiting":
+            raise ValueError("only a waiting entry can ask for an answer")
+    if not isinstance(new.logger, str) or (new.logger and not LOGGER_PATTERN.fullmatch(new.logger)):
+        raise ValueError("bad logger")
+    if new.answer != "":
+        raise ValueError("answer is set only when the owner answers")
 
 
 def _check_undo(new: NewEntry) -> None:

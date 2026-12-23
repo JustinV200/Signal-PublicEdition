@@ -1,0 +1,18 @@
+[
+  {
+    "message_id": "m-1001",
+    "conversation_id": "17",
+    "body": "Your code is 482913. Lunch at noon?",
+    "snippet": "Your code is 482913. [Lunch] at noon?",
+    "timestamp_ms": 1794579302123,
+    "is_from_me": false
+  },
+  {
+    "message_id": "m-0907",
+    "conversation_id": "23",
+    "body": "lunch Saturday?",
+    "snippet": "[lunch] Saturday?",
+    "timestamp_ms": 1794524520000,
+    "is_from_me": false
+  }
+]

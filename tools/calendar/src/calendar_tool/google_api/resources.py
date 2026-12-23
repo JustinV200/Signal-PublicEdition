@@ -13,16 +13,20 @@ from urllib.parse import quote
 
 from calendar_tool.errors import ApiError
 from calendar_tool.google_api.client import CalendarClient
+from calendar_tool.google_api.event_facts import popup_minutes
 
 # The API's own page-size maximum for events.list.
 EVENTS_PAGE_SIZE = 250
-CALENDAR_FIELDS = "items(id,summary,summaryOverride,selected),nextPageToken"
+CALENDAR_FIELDS = (
+    "items(id,summary,summaryOverride,selected,defaultReminders(method,minutes)),nextPageToken"
+)
 # id and the rest beyond status/summary/start/end are what an edit needs: which event,
 # whether it repeats, whether the tool made it (the private marker), and the owner's
-# own response to an invite.
+# own response to an invite. reminders is the owner's own setting, for a reader that shows them.
 EVENT_FIELDS = (
     "items(id,status,summary,start,end,recurringEventId,organizer/self,"
-    "attendees(self,responseStatus),extendedProperties/private),nextPageToken"
+    "attendees(self,responseStatus),extendedProperties/private,"
+    "reminders(useDefault,overrides(method,minutes))),nextPageToken"
 )
 # With more attendees than this, Google returns only the owner's own entry; with
 # exactly this many, it returns that entry whoever's it is.
@@ -31,10 +35,12 @@ MAX_ATTENDEES = 1
 
 @dataclass(frozen=True)
 class CalendarInfo:
-    """One calendar in the owner's list: its id and the name the owner sees."""
+    """One calendar in the owner's list: its id, the name shown and its default reminders."""
 
     calendar_id: str
     name: str
+    # Minutes before the start, for events that use the calendar's own setting.
+    default_reminders: tuple[int, ...] = ()
 
 
 def primary_calendar_email(client: CalendarClient) -> str:
@@ -64,7 +70,8 @@ def list_selected_calendars(client: CalendarClient) -> list[CalendarInfo]:
         if entry.get("selected") is not True or not isinstance(calendar_id, str):
             continue
         name = entry.get("summaryOverride") or entry.get("summary") or calendar_id
-        calendars.append(CalendarInfo(calendar_id, str(name)))
+        defaults = popup_minutes(entry.get("defaultReminders"))
+        calendars.append(CalendarInfo(calendar_id, str(name), defaults))
     return calendars
 
 

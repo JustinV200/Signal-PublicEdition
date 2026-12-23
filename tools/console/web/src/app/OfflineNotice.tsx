@@ -1,7 +1,7 @@
 // The server-down notice at the top of the view: once the console server has
-// not answered for OFFLINE_NOTICE_MS, the status line's short words get the
+// not answered for OFFLINE_NOTICE_MS, the header's short words get the
 // reason in full and the cached `console open` command with Copy. A blip
-// shorter than that (a restart, a slow wake) shows only in the status line.
+// shorter than that (a restart, a slow wake) shows only in the header.
 import { useStore } from "../state";
 import { useTicker } from "../time";
 import { OpenCommand } from "../ui";
@@ -22,10 +22,10 @@ export function OfflineNotice() {
   const { connection } = state;
   if (connection.status !== "offline" || now - connection.since < OFFLINE_NOTICE_MS) return null;
   return (
-    // No live role: the status line's own region already speaks "Console server not answering".
+    // No live role: the header's own region already speaks "Console server not answering".
     <div className={`frame ${styles.notice}`}>
       {/* Worded and bold; the warning colour only repeats it. */}
-      <div className={styles.cause}>{CAUSE}</div>
+      <div className="warn-cause">{CAUSE}</div>
       <div>{DETAIL}</div>
       <OpenCommand lead={LEAD} command={state.openCommand} />
     </div>

@@ -10,7 +10,7 @@ action must still be on the origin the owner approved.
 type_text refuses password/OTP fields: those are filled by the vault only (the
 refusal text is ctx.password_field_refusal, since a server without the vault
 has no fill_login to point at), unless [gates] allow_secret_fields is on (the
-job runner's dedicated accounts). Typed text is never logged, only its length,
+job runner's throwaway accounts). Typed text is never logged, only its length,
 and a value in a secret field stays redacted and scrubbed from every result.
 It replaces the field's text, or with append=True adds to its end; slowly=True
 types key by key (for fields that react to each key). It never presses Enter

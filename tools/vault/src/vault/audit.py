@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from vault.private_files import make_private_dir, private_opener
 from vault.store import CREDENTIAL_ID_PATTERN
 
 EVENT_FILL = "fill"
@@ -18,6 +19,10 @@ EVENT_INIT = "init"
 EVENT_ADD = "add"
 EVENT_REMOVE = "remove"
 EVENT_POLICY = "policy"
+EVENT_EDIT = "edit"
+EVENT_PASSWORD = "password"
+# Who asked for a dialog-based change; anything else is logged as "" (omitted).
+KNOWN_VIAS = ("page", "agent")
 # Logged in place of a requested id that isn't a valid id (it came from the model).
 INVALID_ID_LABEL = "<invalid-id>"
 
@@ -36,22 +41,25 @@ class AuditEntry:
     frame_origin: str = ""
     # "auto" when the policy skipped the Allow/Deny dialog; "" (omitted) otherwise.
     confirm: str = ""
+    # "page" or "agent" for changes asked through `vault dialog`; "" (omitted) otherwise.
+    via: str = ""
 
 
 def safe_credential_id(credential_id: str) -> str:
     """Return `credential_id` if well-formed ("" for vault-level events), else a placeholder."""
     if credential_id == "":
         return ""
-    if isinstance(credential_id, str) and CREDENTIAL_ID_PATTERN.match(credential_id):
+    if isinstance(credential_id, str) and CREDENTIAL_ID_PATTERN.fullmatch(credential_id):
         return credential_id
     return INVALID_ID_LABEL
 
 
 def _non_empty(entry: AuditEntry) -> dict[str, str]:
-    """The entry as a dict, leaving out `confirm` unless it is set (older lines stay the same)."""
+    """The entry as a dict, without `confirm` and `via` unless set (older lines stay the same)."""
     fields = asdict(entry)
-    if not entry.confirm:
-        del fields["confirm"]
+    for optional in ("confirm", "via"):
+        if not fields[optional]:
+            del fields[optional]
     return fields
 
 
@@ -71,6 +79,7 @@ class AuditLog:
         top_origin: str = "",
         frame_origin: str = "",
         confirm: str = "",
+        via: str = "",
     ) -> None:
         """Append one entry. A write failure is logged as a warning, not raised.
 
@@ -84,6 +93,7 @@ class AuditLog:
             top_origin: Origin label of the top-level page, for fills.
             frame_origin: Origin label of the login frame, for fills.
             confirm: "auto" if the dialog was skipped by policy.
+            via: "page" or "agent" when asked through `vault dialog` (else dropped).
         """
         entry = AuditEntry(
             ts=datetime.now(UTC).isoformat(timespec="seconds"),
@@ -93,10 +103,11 @@ class AuditLog:
             top_origin=top_origin,
             frame_origin=frame_origin,
             confirm=confirm,
+            via=via if via in KNOWN_VIAS else "",
         )
         try:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            with self._path.open("a", encoding="utf-8") as log_file:
+            make_private_dir(self._path.parent)
+            with open(self._path, "a", encoding="utf-8", opener=private_opener) as log_file:
                 log_file.write(json.dumps(_non_empty(entry), sort_keys=True) + "\n")
         except OSError as error:
             _logger.warning("vault audit log write failed (%s)", type(error).__name__)

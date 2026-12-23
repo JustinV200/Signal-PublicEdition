@@ -1,0 +1,13 @@
+# Gradle and Android Studio build output and per-machine files for tools/glasses.
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab

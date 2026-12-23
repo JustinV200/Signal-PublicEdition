@@ -1,7 +1,6 @@
 """Tests for read-only sign-ins: they keep reading, but a write says to re-run `calendar add`."""
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -42,8 +41,6 @@ def test_a_read_only_sign_in_still_reads_but_a_write_says_re_run_add(
 ) -> None:
     routes = calendar_routes()
     if cause == "legacy token file":
-        if os.name != "nt":
-            pytest.skip("DPAPI is Windows-only")
         legacy = client_from_legacy_token(tmp_path)
         can_write = legacy.can_write
         assert can_write is False

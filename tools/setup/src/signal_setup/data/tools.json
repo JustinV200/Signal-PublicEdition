@@ -1,5 +1,5 @@
 {
-  "_comment": "Signal's tool registry, read by the setup CLI (tools/setup) and the setup skill (.claude/skills/setup). Paths are relative to the repo root, where every command runs. {email} is the address the user gave in an 'email' step; {port} is the console's port (setup --port, default 8790). Step kinds: run (a command), copy (an example config, kept if it already exists), manual (instructions the user follows), confirm (a yes/no choice), email (asks an address and writes it into source constants), env (asks a non-secret value for .env), settings (creates the tool's config files from their examples and asks its settings, from data/settings/<tool>.json; done only when no placeholder is left; 'group' picks an optional group such as the assignment checker), samples (copytone writing samples). 'terminal' steps need the user's own interactive terminal, so the agent never runs them. 'opens_browser' steps open the user's browser to sign in, so someone must be there. 'Automatic' steps (required run and copy steps that are neither terminal nor opens_browser) are the ones `setup auto` runs unasked; optional steps always wait for their own click. 'group' (Core, Everyday, Hardware, Extras) and 'cost' (a few words: time, account, hardware) are how the setup window's Pick page lists a tool. A step's mcp/permissions apply only once that step is done; a tool's apply once all its required steps are done. 'verify' is a cheap read-only check: exit 0 passes, and its last stdout line may be one JSON object {words, fix, command} (tools/setup/README.md, Verify checks). 'fix' is the sentence a failed check shows when it gives none. 'evidence' lists local, gitignored paths only a machine where the tool was set up has (its venv; the job runner's run-log folder): a tool setup has no record of reads as set up only when they all exist, its servers and hooks are in Claude Code's config and its verify check passes (tools/setup/README.md, Found already set up). A tool with no 'evidence' is never found that way, and a path checked into the repo must never be listed (a fresh clone has it). 'consent' is one plain line for the consent page (setup plan, before the exact entries): what Claude may do without asking once the tool is added, shown once a granting part is done (its rules or hooks, or a done 'unattended_claude' step). Every tool with permissions, hooks or an 'unattended_claude' step has one. 'unattended_claude' marks a step that registers a scheduled Claude run with tools, which acts with nobody asked.",
+  "_comment": "Signal's tool registry, read by the setup CLI (tools/setup) and the setup skill (.claude/skills/setup). Paths are relative to the repo root, where every command runs. {email} is the address the user gave in an 'email' step; {port} is the console's port (setup --port, default 8790). Step kinds: run (a command), copy (an example config, kept if it already exists), manual (instructions the user follows), confirm (a yes/no choice), choice (pick one of its 'options', each {value, label}, 'default_option' preselected; the pick is stored as the answer 'key', so a later run step's argv can name it as {key}, and until one is picked {key} is the default), email (asks an address and writes it into source constants), env (asks a non-secret value for .env), settings (creates the tool's config files from their examples and asks its settings, from data/settings/<tool>.json; done only when no placeholder is left; 'group' picks an optional group such as the assignment checker), samples (copytone writing samples). 'terminal' steps need the user's own interactive terminal, so the agent never runs them. 'opens_browser' steps open the user's browser to sign in, so someone must be there. 'Automatic' steps (required run and copy steps that are neither terminal nor opens_browser) are the ones `setup auto` runs unasked; optional steps always wait for their own click. 'group' (Core, Everyday, Hardware, Extras) and 'cost' (a few words: time, account, hardware) are how the setup window's Pick page lists a tool. A step's mcp/permissions apply only once that step is done; a tool's apply once all its required steps are done. 'verify' is a cheap read-only check: exit 0 passes, and its last stdout line may be one JSON object {words, fix, command} (tools/setup/README.md, Verify checks). 'fix' is the sentence a failed check shows when it gives none. 'evidence' lists local, gitignored paths only a machine where the tool was set up has (its venv; the job runner's run-log folder): a tool setup has no record of reads as set up only when they all exist, its servers and hooks are in Claude Code's config and its verify check passes (tools/setup/README.md, Found already set up). A tool with no 'evidence' is never found that way, and a path checked into the repo must never be listed (a fresh clone has it), except two tools whose steps are all optional, so their checked-in files alone mean they are set up: AGENTS.md (agents) and a copytone skill with its samples (copytone). 'consent' is one plain line for the consent page (setup plan, before the exact entries): what Claude may do without asking once the tool is added, shown once a granting part is done (its rules or hooks, or a done 'unattended_claude' step). Every tool with permissions, hooks or an 'unattended_claude' step has one. 'unattended_claude' marks a step that registers a scheduled Claude run with tools, which acts with nobody asked. 'autostart' (top level) lists each scheduled task `setup autostart` turns on or off: the tool, the task's name ({checkout} is the repo folder's name, {port} the console's), its trigger (logon, daily, interval), and how to register it when missing: the tool's 'step', or for a tool setup doesn't list yet, its own 'argv' and 'name'. 'skills' (optional) names skills a tool ships in tools/<id>/skills/<name>/: once the tool is done and Active, setup wire copies each into the user's ~/.claude/skills/<name>/ (the consent page names it; no separate Approve), records it in the ledger, refreshes an unchanged copy when the tool's source changes, and takes it out again when the tool is dropped or switched off, unless the user changed it (tools/setup/README.md, Tool skills).",
   "tools": [
     {
       "id": "agents",
@@ -20,6 +20,19 @@
           "optional": true,
           "default": true
         }
+      ],
+      "verify": [
+        "uv",
+        "run",
+        "--no-project",
+        "python",
+        "-I",
+        "-c",
+        "from pathlib import Path; raise SystemExit(not Path('AGENTS.md').is_file())"
+      ],
+      "fix": "Restore AGENTS.md at the repo root (git checkout AGENTS.md).",
+      "evidence": [
+        "AGENTS.md"
       ]
     },
     {
@@ -30,7 +43,8 @@
       "group": "Core",
       "cost": "1 min",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv"
@@ -121,6 +135,13 @@
           ]
         },
         {
+          "id": "config",
+          "title": "Create tools/usage/usage.toml and choose the usage guard's settings",
+          "kind": "settings",
+          "optional": true,
+          "default": true
+        },
+        {
           "id": "statusline",
           "title": "Show usage in Claude Code's status line (writes statusLine in your user settings, ~/.claude/settings.json)",
           "kind": "confirm",
@@ -137,7 +158,7 @@
         "--frozen",
         "--no-sync",
         "usage",
-        "show"
+        "health"
       ],
       "fix": "Set the usage tracker up again with setup usage.",
       "evidence": [
@@ -205,6 +226,60 @@
       ]
     },
     {
+      "id": "agentguard",
+      "name": "Agent model guard",
+      "description": "Blocks subagent spawns that would silently inherit the parent's expensive model, and asks for an explicit model.",
+      "consent": "Claude gets nothing new to do. Before each Agent call a hook checks it names a model, and refuses it with a reminder if not.",
+      "group": "Core",
+      "cost": "1 min",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "prereqs": [
+        "uv"
+      ],
+      "hooks": [
+        {
+          "event": "PreToolUse",
+          "matcher": "Agent",
+          "module": "agentguard.hook",
+          "isolated": true,
+          "timeout": 5
+        }
+      ],
+      "steps": [
+        {
+          "id": "install",
+          "title": "Install",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "sync",
+            "--project",
+            "tools/agentguard",
+            "--frozen"
+          ]
+        }
+      ],
+      "verify": [
+        "uv",
+        "run",
+        "--project",
+        "tools/agentguard",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-I",
+        "-m",
+        "agentguard.check"
+      ],
+      "fix": "Set the agent guard up again with setup agentguard.",
+      "evidence": [
+        "tools/agentguard/.venv"
+      ]
+    },
+    {
       "id": "copytone",
       "name": "Writing in your voice (copytone)",
       "description": "Writes in your own style from your samples: Claude learns your voice from your own writing and drafts outbound text (emails, posts) in it.",
@@ -233,17 +308,30 @@
           "doc": ".claude/skills/copytone/SKILL.md"
         }
       ],
-      "verify": []
+      "verify": [
+        "uv",
+        "run",
+        "--no-project",
+        "python",
+        "-I",
+        "-c",
+        "from pathlib import Path; ds = Path('.claude/skills').glob('copytone*'); raise SystemExit(not any((d / 'SKILL.md').is_file() and any(f.name != 'README.md' for f in (d / 'samples').glob('*')) for d in ds))"
+      ],
+      "fix": "Restore the copytone skill: its SKILL.md and your writing samples (setup samples).",
+      "evidence": [
+        ".claude/skills"
+      ]
     },
     {
       "id": "console",
       "name": "Task console",
-      "description": "A terminal-style window onto your main Claude Code session, with a Tasks page showing what each agent is doing.",
-      "consent": "Claude can update the Tasks page without asking each time. Hooks tell the console when each turn starts, ends (with Claude's last reply) or waits for you, and which model each session runs.",
+      "description": "A terminal-style window onto your main Claude Code session, with a Tasks page showing the managers' tasks.",
+      "consent": "Claude can show the Tasks page's tasks without asking each time.",
       "group": "Core",
       "cost": "5 min, Node.js and Edge",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv",
@@ -253,39 +341,6 @@
       "permissions": [
         "Bash(uv run --project tools/console --frozen --no-sync console tasks:*)",
         "PowerShell(uv run --project tools/console --frozen --no-sync console tasks:*)"
-      ],
-      "hooks": [
-        {
-          "event": "UserPromptSubmit",
-          "module": "signal_console.hooks.turn",
-          "async": true
-        },
-        {
-          "event": "Stop",
-          "module": "signal_console.hooks.turn",
-          "async": true
-        },
-        {
-          "event": "StopFailure",
-          "module": "signal_console.hooks.turn",
-          "async": true
-        },
-        {
-          "event": "Notification",
-          "matcher": "idle_prompt",
-          "module": "signal_console.hooks.turn",
-          "async": true
-        },
-        {
-          "event": "SessionStart",
-          "module": "signal_console.hooks.session",
-          "async": true
-        },
-        {
-          "event": "PostModelSwitch",
-          "module": "signal_console.hooks.session",
-          "async": true
-        }
       ],
       "steps": [
         {
@@ -325,7 +380,7 @@
         },
         {
           "id": "logon",
-          "title": "Start the console server at every login, and add the console to the Start menu (a Windows scheduled task and a shortcut)",
+          "title": "Start the console server at every login (a Windows scheduled task and a Start-menu shortcut; on Linux a systemd user unit)",
           "kind": "run",
           "optional": true,
           "default": true,
@@ -338,16 +393,125 @@
             "tools/console/register.ps1",
             "-Port",
             "{port}"
+          ],
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "console",
+            "{port}"
           ]
         },
         {
-          "id": "claim",
-          "title": "Claim your main session",
-          "kind": "manual",
+          "id": "launcher",
+          "title": "Add the console to your applications menu (a .desktop launcher)",
+          "kind": "run",
           "optional": true,
           "default": true,
-          "text": "Paste this into Claude Code (your main session, not a plain terminal):\n  Run this with your Bash tool: uv run --project tools/console --frozen --no-sync console claim\nThe setup skill does this for you. Then open the console with:\n  uv run --project tools/console --frozen --no-sync console open",
-          "doc": "tools/console/README.md"
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "console-launcher",
+            "{port}"
+          ]
+        },
+        {
+          "id": "theme",
+          "title": "Pick the console's theme (change it any time in Settings > Appearance)",
+          "kind": "choice",
+          "optional": true,
+          "key": "theme",
+          "default_option": "quiet-desk",
+          "options": [
+            {
+              "value": "quiet-desk",
+              "label": "Quiet Desk"
+            },
+            {
+              "value": "flight-deck",
+              "label": "Flight Deck"
+            },
+            {
+              "value": "signal-box",
+              "label": "Signal Box"
+            },
+            {
+              "value": "paper",
+              "label": "Paper"
+            },
+            {
+              "value": "night-glass",
+              "label": "Night Glass"
+            },
+            {
+              "value": "sticker-sheet",
+              "label": "Sticker Sheet"
+            },
+            {
+              "value": "nord",
+              "label": "Nord"
+            },
+            {
+              "value": "tokyo-night",
+              "label": "Tokyo Night"
+            },
+            {
+              "value": "midnight",
+              "label": "Midnight"
+            }
+          ]
+        },
+        {
+          "id": "high-contrast",
+          "title": "High contrast",
+          "kind": "choice",
+          "optional": true,
+          "key": "high_contrast",
+          "default_option": "off",
+          "options": [
+            {
+              "value": "off",
+              "label": "Off"
+            },
+            {
+              "value": "on",
+              "label": "On"
+            }
+          ]
+        },
+        {
+          "id": "appearance",
+          "title": "Save the theme and High contrast you picked",
+          "kind": "run",
+          "optional": true,
+          "default": true,
+          "argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/console",
+            "--frozen",
+            "--no-sync",
+            "console",
+            "appearance",
+            "set",
+            "{theme}",
+            "--high-contrast",
+            "{high_contrast}"
+          ]
         }
       ],
       "verify": [
@@ -367,14 +531,148 @@
       ]
     },
     {
+      "id": "backup",
+      "name": "Backup",
+      "description": "Backs up your notes, every tool's settings and history, Claude Code's folder and your unpushed code every night, encrypted, to a second drive or Proton Drive.",
+      "group": "Core",
+      "cost": "5 min",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "prereqs": [
+        "uv"
+      ],
+      "steps": [
+        {
+          "id": "install",
+          "title": "Install",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "sync",
+            "--project",
+            "tools/backup",
+            "--frozen"
+          ]
+        },
+        {
+          "id": "engine",
+          "title": "Download the backup program (restic)",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/backup",
+            "--frozen",
+            "--no-sync",
+            "backup",
+            "engine",
+            "install"
+          ]
+        },
+        {
+          "id": "init",
+          "title": "Make the backup key and the local copy",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/backup",
+            "--frozen",
+            "--no-sync",
+            "backup",
+            "init"
+          ]
+        },
+        {
+          "id": "target",
+          "title": "Choose where the copy goes (a folder on another drive, or Proton Drive)",
+          "kind": "run",
+          "terminal": true,
+          "argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/backup",
+            "--frozen",
+            "--no-sync",
+            "backup",
+            "target",
+            "set"
+          ]
+        },
+        {
+          "id": "schedule",
+          "title": "Back up every night (a Windows scheduled task that checks hourly; on Linux a systemd timer)",
+          "kind": "run",
+          "argv": [
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "tools/backup/register.ps1"
+          ],
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "backup"
+          ]
+        },
+        {
+          "id": "key",
+          "title": "Copy the backup key off this PC (keep it elsewhere: a password manager on your phone, or paper)",
+          "kind": "run",
+          "terminal": true,
+          "argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/backup",
+            "--frozen",
+            "--no-sync",
+            "backup",
+            "key",
+            "show"
+          ]
+        }
+      ],
+      "verify": [
+        "uv",
+        "run",
+        "--project",
+        "tools/backup",
+        "--frozen",
+        "--no-sync",
+        "backup",
+        "check"
+      ],
+      "fix": "Run `uv run --project tools/backup --frozen --no-sync backup status` to see what is wrong.",
+      "evidence": [
+        "tools/backup/.venv",
+        "tools/backup/.state"
+      ]
+    },
+    {
       "id": "audiohub",
       "name": "Voice and music control",
-      "description": "Speaks agents' notifications aloud in order, and plays, pauses and searches music (Spotify, or any app in the Windows media controls).",
+      "description": "Speaks agents' notifications aloud in order, and plays, pauses and searches music (Spotify, or any app in your system's media controls).",
       "consent": "Claude can speak to you and control your music (play, pause, skip, queue, volume, liked songs, search, what's playing) without asking each time.",
       "group": "Hardware",
       "cost": "large download, speakers",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv",
@@ -466,16 +764,20 @@
     {
       "id": "browser",
       "name": "Gated web browser",
-      "description": "Lets Claude drive a dedicated Edge profile on sites you allow. Purchases, sends and deletes always wait for your OK.",
+      "description": "Lets Claude drive a dedicated browser profile on sites you allow. Purchases, sends and deletes always wait for your OK.",
       "consent": "Claude can drive the browser without asking each time. Purchases, sends and deletes still wait for your OK, unless you turned that off in its settings (for an action or a site).",
       "group": "Everyday",
-      "cost": "5 min, Edge",
+      "cost": "5 min, browser",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv",
         "edge"
+      ],
+      "needs": [
+        "vault"
       ],
       "mcp": [
         "browser"
@@ -495,12 +797,12 @@
         },
         {
           "id": "config",
-          "title": "Create tools/browser/browser.toml and choose its settings (allowed sites, downloads)",
+          "title": "Create tools/browser/browser.toml and choose its settings (downloads; allowed sites are set on the Browser page)",
           "kind": "settings"
         },
         {
           "id": "auto-approve",
-          "title": "Auto-approve browser actions in Claude Code, so it doesn't ask before every click? The browser's own purchase, send and delete confirmations stay on either way, unless you turned them off in its settings.",
+          "title": "Auto-approve browser actions in Claude Code, so it doesn't ask before every click? The browser's own purchase, send and delete confirmations stay on either way, unless you turned them off on the Browser page.",
           "kind": "confirm",
           "optional": true,
           "default": true,
@@ -511,7 +813,7 @@
         },
         {
           "id": "docker",
-          "title": "Container browser (runs Edge in a throwaway Docker container; needs Docker Desktop, about 300 MB)",
+          "title": "Container browser (runs Edge in a throwaway Docker container; needs Docker Desktop, or docker and docker-buildx on Arch, about 300 MB)",
           "kind": "run",
           "optional": true,
           "default": false,
@@ -559,14 +861,17 @@
     {
       "id": "vault",
       "name": "Password vault",
-      "description": "Lets the browser log in to your accounts without any password reaching the model. Unlocks with Windows Hello.",
+      "description": "Lets the browser log in to your accounts without any password reaching the model. Unlocks with Windows Hello, or on Linux with a passphrase once per login.",
       "group": "Everyday",
-      "cost": "2 min, Windows Hello",
+      "cost": "2 min",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
-        "uv"
+        "uv",
+        "secret-tool",
+        "gnome-keyring"
       ],
       "steps": [
         {
@@ -583,7 +888,7 @@
         },
         {
           "id": "init",
-          "title": "Create the vault (Windows Hello asks three times)",
+          "title": "Create the vault (Windows Hello asks three times; Linux asks for a new passphrase)",
           "kind": "run",
           "terminal": true,
           "argv": [
@@ -625,12 +930,13 @@
     {
       "id": "mail",
       "name": "Gmail",
-      "description": "Search, read and draft mail in your Gmail accounts, with attachments. Sending needs you to click Allow on your PC.",
+      "description": "Search, read and draft mail in your Gmail accounts. Sending needs you to click Allow on your PC.",
       "consent": "Claude can search, read and draft mail without asking each time. Sending still asks.",
       "group": "Everyday",
       "cost": "15 min, Google account",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv"
@@ -644,6 +950,9 @@
         "mcp__mail__mail_read",
         "mcp__mail__mail_thread",
         "mcp__mail__mail_draft"
+      ],
+      "skills": [
+        "mail-rules"
       ],
       "steps": [
         {
@@ -700,20 +1009,20 @@
           "opens_browser": true
         },
         {
-          "id": "config",
-          "title": "Create tools/mail/.state/mail.toml and choose its settings (send dialog, attachment folders and types)",
-          "kind": "settings",
-          "optional": true,
-          "default": false
-        },
-        {
           "id": "more-accounts",
           "title": "More accounts",
           "kind": "manual",
           "optional": true,
           "default": false,
-          "text": "Add each extra account with its own alias, for example:\n  uv run --project tools/mail mail add school --email you@school.example.edu",
+          "text": "Add each extra account with its own alias, for example:\n  uv run --project tools/mail mail add work --email you@work.example.com",
           "doc": "tools/mail/SETUP.md"
+        },
+        {
+          "id": "settings",
+          "title": "Create tools/mail/.state/mail.toml and choose whether sending asks first",
+          "kind": "settings",
+          "optional": true,
+          "default": true
         }
       ],
       "verify": [
@@ -739,7 +1048,8 @@
       "group": "Everyday",
       "cost": "5 min, after Gmail",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv"
@@ -804,7 +1114,7 @@
         },
         {
           "id": "schedule",
-          "title": "Refresh the agenda every 10 minutes (a Windows scheduled task)",
+          "title": "Refresh the agenda every 10 minutes (a Windows scheduled task; on Linux a systemd timer)",
           "kind": "run",
           "optional": true,
           "default": true,
@@ -816,6 +1126,18 @@
             "-File",
             "tools/calendar/schedule/register.ps1",
             "-RunNow"
+          ],
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "calendar-sync"
           ]
         }
       ],
@@ -837,14 +1159,63 @@
       ]
     },
     {
+      "id": "fleet",
+      "name": "Move to another PC",
+      "description": "Moves this Signal install, with your files and settings, to a new PC over your own Tailscale network (fleet migrate).",
+      "group": "Everyday",
+      "cost": "5 min",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "prereqs": [
+        "uv"
+      ],
+      "steps": [
+        {
+          "id": "install",
+          "title": "Install",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "sync",
+            "--project",
+            "tools/fleet",
+            "--frozen"
+          ]
+        },
+        {
+          "id": "tailscale",
+          "title": "Install Tailscale and sign in",
+          "kind": "manual",
+          "text": "Fleet moves your files over Tailscale, so both PCs need it.\n1. Install it from https://tailscale.com/download (on Arch: sudo pacman -S tailscale, then sudo systemctl enable --now tailscaled).\n2. Sign in with the same login on both PCs (on Linux: sudo tailscale up).\n3. On Linux only, let your user run it: sudo tailscale set --operator=$USER"
+        }
+      ],
+      "verify": [
+        "uv",
+        "run",
+        "--project",
+        "tools/fleet",
+        "--frozen",
+        "--no-sync",
+        "fleet",
+        "check"
+      ],
+      "fix": "Run `uv run --project tools/fleet fleet check`; it says what's missing.",
+      "evidence": [
+        "tools/fleet/.venv"
+      ]
+    },
+    {
       "id": "mail-digest",
       "name": "Daily mail digest",
       "description": "Every morning, reads new mail, speaks what matters and emails you a short digest.",
-      "consent": "Its scheduled task runs Claude on its own every day at the times you chose (07:00 unless you changed it), locked down: it reads your mail by message id (whole threads included) and any file in life/, and edits your inbox, this week's plan and course READMEs there without asking; anything else is denied.",
+      "consent": "Its scheduled task runs Claude on its own every day at the times you chose (07:00 unless you changed it), locked down: it reads your mail by message id (whole threads included) and any file in life/, and edits your inbox, this week's plan and any course READMEs there without asking; anything else is denied.",
       "group": "Everyday",
       "cost": "2 min, a daily Claude run",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv",
@@ -876,7 +1247,7 @@
         },
         {
           "id": "schedule",
-          "title": "Run it every morning at 07:00 (a Windows scheduled task)",
+          "title": "Run it every morning (a Windows scheduled task; on Linux a systemd timer at 07:00, which `setup autostart mail-digest set --when HH:MM` moves)",
           "kind": "run",
           "optional": true,
           "default": true,
@@ -888,11 +1259,23 @@
             "-File",
             "tools/mail-digest/register.ps1"
           ],
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "mail-digest"
+          ],
           "unattended_claude": true
         },
         {
           "id": "checker",
-          "title": "Assignment checker: your school's LMS/SSO",
+          "title": "Assignment checker, for students: your school's Moodle, Google Classroom and single sign-on",
           "kind": "settings",
           "optional": true,
           "default": false,
@@ -921,11 +1304,13 @@
         "uv",
         "run",
         "--project",
-        "tools/mail-digest",
+        "tools/setup",
         "--frozen",
         "--no-sync",
+        "setup",
+        "autostart",
         "mail-digest",
-        "status"
+        "check"
       ],
       "fix": "Set the mail digest up again with setup mail-digest.",
       "evidence": [
@@ -940,7 +1325,8 @@
       "group": "Extras",
       "cost": "1 min",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv",
@@ -969,8 +1355,34 @@
           ]
         },
         {
+          "id": "service",
+          "title": "Start the sessions daemon at every login (a systemd user unit)",
+          "kind": "run",
+          "optional": true,
+          "default": true,
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "sessions"
+          ]
+        },
+        {
+          "id": "settings",
+          "title": "Choose when finished managers close themselves",
+          "kind": "settings",
+          "optional": true,
+          "default": true
+        },
+        {
           "id": "repo-roots",
-          "title": "Folders that hold your git repos (';'-separated, default C:\\src)",
+          "title": "Folders that hold your git repos (';'-separated on Windows, ':' on Linux; default: the folder Signal is in. If that is a whole drive or your home folder, set this, or agents may work anywhere in it)",
           "kind": "env",
           "key": "SESSIONS_REPO_ROOTS",
           "optional": true,
@@ -995,14 +1407,327 @@
       ]
     },
     {
+      "id": "scheduler",
+      "name": "Scheduler",
+      "description": "Runs things at a time or when something happens: a prompt to main, a note to your phone, and more. Main can make and change schedules for you.",
+      "consent": "Claude can list schedules and preview a time without asking. Adding, changing, pausing, resuming, running or deleting a schedule still asks.",
+      "group": "Everyday",
+      "cost": "1 min",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "prereqs": [
+        "uv"
+      ],
+      "needs": [
+        "sessions"
+      ],
+      "mcp": [
+        "scheduler"
+      ],
+      "permissions": [
+        "mcp__scheduler__schedule_list",
+        "mcp__scheduler__schedule_preview"
+      ],
+      "skills": [
+        "watcher-builder"
+      ],
+      "steps": [
+        {
+          "id": "install",
+          "title": "Install",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "sync",
+            "--project",
+            "tools/scheduler",
+            "--frozen"
+          ]
+        },
+        {
+          "id": "confirm",
+          "title": "Install the Allow/Deny dialog package",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "sync",
+            "--project",
+            "packages/confirm",
+            "--frozen"
+          ]
+        },
+        {
+          "id": "service",
+          "title": "Start the scheduler daemon at every login (a Windows scheduled task, or a systemd user unit on Linux)",
+          "kind": "run",
+          "argv": [
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "tools/scheduler/register.ps1"
+          ],
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "scheduler"
+          ]
+        }
+      ],
+      "verify": [
+        "uv",
+        "run",
+        "--project",
+        "tools/scheduler",
+        "--frozen",
+        "--no-sync",
+        "scheduler",
+        "check"
+      ],
+      "fix": "Set the scheduler up again with setup scheduler.",
+      "evidence": [
+        "tools/scheduler/.venv"
+      ]
+    },
+    {
+      "id": "rooms",
+      "name": "Rooms",
+      "description": "Your Signal identity and the private link to other Signal installs.",
+      "consent": "Claude can read your rooms, say what it's working on, ask other members' agents about their code and share files your rules allow, without asking each time. It can't join, invite, approve or change a room, and it can't read your keys.",
+      "mcp": [
+        "rooms"
+      ],
+      "permissions": [
+        "mcp__rooms"
+      ],
+      "group": "Extras",
+      "cost": "5 min",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "prereqs": [
+        "uv"
+      ],
+      "steps": [
+        {
+          "id": "install",
+          "title": "Install",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "sync",
+            "--project",
+            "tools/rooms",
+            "--frozen"
+          ]
+        },
+        {
+          "id": "sidecar",
+          "title": "Get the iroh sidecar program",
+          "kind": "manual",
+          "text": "Put signal-iroh-sidecar(.exe) in tools/rooms/bin/: download it and SHA256SUMS from the latest rooms-sidecar-v* release at https://github.com/JustinV200/Signal-PublicEdition/releases and check the hash, or build it (tools/rooms/sidecar/README.md). On Linux, name it signal-iroh-sidecar and run chmod +x on it.",
+          "doc": "tools/rooms/sidecar/README.md"
+        },
+        {
+          "id": "identity",
+          "title": "Make your identity (your name, and this machine's name)",
+          "kind": "run",
+          "terminal": true,
+          "argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/rooms",
+            "--frozen",
+            "--no-sync",
+            "rooms",
+            "identity",
+            "init"
+          ]
+        },
+        {
+          "id": "service",
+          "title": "Start the rooms daemon at every login (a Windows scheduled task, or a systemd user unit on Linux)",
+          "kind": "run",
+          "argv": [
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "tools/rooms/register.ps1"
+          ],
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "rooms"
+          ]
+        }
+      ],
+      "verify": [
+        "uv",
+        "run",
+        "--project",
+        "tools/rooms",
+        "--frozen",
+        "--no-sync",
+        "rooms",
+        "check"
+      ],
+      "fix": "Set Rooms up again with setup rooms.",
+      "evidence": [
+        "tools/rooms/.venv"
+      ]
+    },
+    {
+      "id": "rcs",
+      "name": "Text messages",
+      "description": "Keeps a local archive of your phone's texts (RCS and SMS, through Google Messages), lets Claude read and search it, texts you updates, and passes your own texts to main.",
+      "group": "Everyday",
+      "cost": "20 min, Android phone, Go",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "prereqs": [
+        "uv"
+      ],
+      "mcp": [
+        "rcs"
+      ],
+      "steps": [
+        {
+          "id": "install",
+          "title": "Install",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "sync",
+            "--project",
+            "tools/rcs",
+            "--frozen"
+          ]
+        },
+        {
+          "id": "engine",
+          "title": "Build gmcli, the Google Messages engine, from its pinned source",
+          "kind": "manual",
+          "text": "Build gmcli from the pinned tag and install it as tools/rcs/.state/bin/gmcli.exe (Windows) or tools/rcs/.state/bin/gmcli (Linux); its SHA-256 must match the one in tools/rcs/README.md (The engine: gmcli built from source).",
+          "doc": "tools/rcs/README.md"
+        },
+        {
+          "id": "pair",
+          "title": "Pair with your phone (opens Edge, Chrome or Chromium to sign in, then a matching emoji on the phone)",
+          "kind": "run",
+          "terminal": true,
+          "opens_browser": true,
+          "argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/rcs",
+            "--frozen",
+            "--no-sync",
+            "rcs",
+            "pair"
+          ]
+        },
+        {
+          "id": "mcp",
+          "title": "Add the rcs server to .mcp.json",
+          "kind": "manual",
+          "text": "Add the rcs entry to the root .mcp.json under mcpServers, exactly as tools/rcs/README.md (Turning it on, step 3) shows.",
+          "doc": "tools/rcs/README.md"
+        },
+        {
+          "id": "startup",
+          "title": "Run the texts daemon at every login and start it now (a Windows scheduled task)",
+          "kind": "run",
+          "optional": true,
+          "default": true,
+          "argv": [
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "tools/rcs/register.ps1",
+            "-RunNow"
+          ]
+        },
+        {
+          "id": "service",
+          "title": "Run the texts daemon at every login (a systemd user unit; start it now with systemctl --user start signal-rcs.service)",
+          "kind": "run",
+          "optional": true,
+          "default": true,
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "rcs"
+          ]
+        },
+        {
+          "id": "settings",
+          "title": "Create tools/rcs/.state/rcs.toml and choose whether agents may text other people",
+          "kind": "settings",
+          "optional": true,
+          "default": true
+        }
+      ],
+      "verify": [
+        "uv",
+        "run",
+        "--project",
+        "tools/rcs",
+        "--frozen",
+        "--no-sync",
+        "rcs",
+        "status",
+        "--check"
+      ],
+      "fix": "Check `uv run --project tools/rcs rcs status`, or pair again with setup rcs.",
+      "evidence": [
+        "tools/rcs/.venv",
+        "tools/rcs/.state/bin",
+        "tools/rcs/.state/gmcli/session.json"
+      ]
+    },
+    {
       "id": "whiteboard",
       "name": "Projector whiteboard",
       "description": "A projector and webcam turn a physical whiteboard into one Claude can see and draw on.",
       "consent": "Claude can look at, draw on and clear the board, save, load and delete saved boards, switch its views (to-do list, tasks, idle, night sky), calibrate and realign it, and tick items in your weekly plan without asking each time.",
       "group": "Hardware",
-      "cost": "needs a projector and webcam",
+      "cost": "needs a projector, webcam and whiteboard",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv",
@@ -1013,6 +1738,9 @@
       ],
       "permissions": [
         "mcp__whiteboard"
+      ],
+      "skills": [
+        "whiteboard-design"
       ],
       "steps": [
         {
@@ -1079,7 +1807,7 @@
         },
         {
           "id": "schedule",
-          "title": "Morning keynotes and to-do list refresh at 06:00 (a Windows scheduled task; uses the optional life/ folder)",
+          "title": "Morning keynotes and to-do list refresh at 06:00 (a Windows scheduled task, a systemd timer on Linux; uses the optional life/ folder)",
           "kind": "run",
           "optional": true,
           "default": false,
@@ -1090,6 +1818,18 @@
             "Bypass",
             "-File",
             "tools/whiteboard/schedule/register.ps1"
+          ],
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "whiteboard-morning"
           ]
         }
       ],
@@ -1116,7 +1856,8 @@
       "group": "Extras",
       "cost": "large download (pandas, torch)",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv",
@@ -1169,7 +1910,7 @@
         },
         {
           "id": "startup",
-          "title": "Start the chamber's daemon at every login (registers a Windows scheduled task; without it, runs start only after you start `analysis-chamber serve` yourself)",
+          "title": "Start the chamber's daemon at every login (a Windows scheduled task, or a systemd user unit on Linux; without it, runs start only after you start `analysis-chamber serve` yourself)",
           "kind": "run",
           "optional": true,
           "default": true,
@@ -1181,6 +1922,18 @@
             "-File",
             "tools/analysis-chamber/register.ps1",
             "-TaskOnly"
+          ],
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "analysis-chamber"
           ]
         }
       ],
@@ -1204,9 +1957,11 @@
       "name": "Trading desk",
       "description": "An AI trading daemon for Alpaca paper (or live) accounts: code watches the market, Haiku triages, Opus decides, and code enforces each book's pot cap, preset and hard risk limits.",
       "group": "Extras",
+      "schedules": true,
       "cost": "10 min, free Alpaca paper accounts",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv",
@@ -1239,7 +1994,7 @@
         },
         {
           "id": "startup",
-          "title": "Start the trading daemon at every login (registers a Windows scheduled task; without it, start it yourself with trading-desk run)",
+          "title": "Start the trading daemon at every login (a Windows scheduled task, or a systemd user unit on Linux; without it, start it yourself with trading-desk run)",
           "kind": "run",
           "optional": true,
           "default": true,
@@ -1251,6 +2006,18 @@
             "-File",
             "tools/trading-desk/register.ps1",
             "-TaskOnly"
+          ],
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/setup",
+            "--frozen",
+            "--no-sync",
+            "python",
+            "-m",
+            "signal_setup.autostart.install_unit",
+            "trading-desk"
           ]
         }
       ],
@@ -1275,9 +2042,11 @@
       "description": "Darkens every screen and turns RGB lights off while the PC and agents keep running.",
       "consent": "Claude can turn sleep mode on and off without asking each time.",
       "group": "Hardware",
+      "schedules": true,
       "cost": "1 min",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
         "uv"
@@ -1314,7 +2083,7 @@
           "kind": "manual",
           "optional": true,
           "default": false,
-          "text": "Install OpenRGB (portable) at %LOCALAPPDATA%\\Programs\\OpenRGB\\OpenRGB.exe and save your daytime look as an OpenRGB profile named 'day'. Without it, lights are left alone.",
+          "text": "Windows: install OpenRGB (portable) at %LOCALAPPDATA%\\Programs\\OpenRGB\\OpenRGB.exe. Arch: sudo pacman -S --needed openrgb, then log out and in. On both, save your daytime look as an OpenRGB profile named 'day'. Without it, lights are left alone.",
           "doc": "tools/sleepmode/README.md"
         }
       ],
@@ -1337,19 +2106,37 @@
       "id": "jobhunt",
       "name": "Job-application runner",
       "description": "A scheduled headless Claude run that finds jobs matching your profile and applies through the browser tool, following your runbook.",
-      "consent": "Its scheduled task runs Claude on its own four times a day with every permission check off: it finds jobs and applies through its own browser profile (any site; it signs up and types passwords there, and only purchases and saved-login fills ask), and it can run commands and edit files without asking.",
+      "consent": "Its scheduled task runs Claude on its own on the schedule you set on its page with every permission check off: it finds jobs and applies through its own browser profile (any site; it signs up and types passwords there, and only purchases and saved-login fills ask), and it can run commands and edit files without asking.",
       "group": "Extras",
+      "schedules": true,
       "cost": "30 min, a profile and resume",
       "platforms": [
-        "windows"
+        "windows",
+        "linux"
       ],
       "prereqs": [
+        "uv",
         "claude"
       ],
       "needs": [
         "browser"
       ],
+      "skills": [
+        "job-profile"
+      ],
       "steps": [
+        {
+          "id": "install",
+          "title": "Install",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "sync",
+            "--project",
+            "tools/jobhunt",
+            "--frozen"
+          ]
+        },
         {
           "id": "settings",
           "title": "Create your runbook and profile in life/areas/job-search/ and fill in the main answers",
@@ -1359,12 +2146,12 @@
           "id": "fill-profile",
           "title": "Finish your profile and add your resume",
           "kind": "manual",
-          "text": "Check every line of life/areas/job-search/profile.md (account creation on job sites stays off unless you turn it on there; list companies to never apply to), and put your resume PDF in life/areas/job-search/resume/. For resume tailoring (Windows only, needs Microsoft Word), also put the .docx it was made from there.",
+          "text": "Check every line of life/areas/job-search/profile.md (account creation on job sites stays off unless you turn it on there; list companies to never apply to), and put your resume PDF in life/areas/job-search/resume/. For resume tailoring, also put the .docx it was made from there; it needs Microsoft Word on Windows; on Arch `sudo pacman -S libreoffice-fresh poppler ttf-liberation`.",
           "doc": "tools/jobhunt/README.md"
         },
         {
           "id": "schedule",
-          "title": "Register the scheduled run (a Windows scheduled task)",
+          "title": "Register the scheduled run (a Windows scheduled task, or a systemd timer)",
           "kind": "run",
           "optional": true,
           "default": false,
@@ -1375,6 +2162,16 @@
             "Bypass",
             "-File",
             "tools/jobhunt/install-schedule.ps1"
+          ],
+          "linux_argv": [
+            "uv",
+            "run",
+            "--project",
+            "tools/jobhunt",
+            "--frozen",
+            "--no-sync",
+            "jobhunt",
+            "install-schedule"
           ],
           "unattended_claude": true
         },
@@ -1402,9 +2199,445 @@
         "-File",
         "tools/jobhunt/status.ps1"
       ],
+      "linux_verify": [
+        "uv",
+        "run",
+        "--project",
+        "tools/jobhunt",
+        "--frozen",
+        "--no-sync",
+        "jobhunt",
+        "status"
+      ],
       "fix": "Set the job runner up again with setup jobhunt.",
       "evidence": [
-        "tools/jobhunt/.logs"
+        "tools/jobhunt/.logs",
+        "tools/jobhunt/.venv"
+      ]
+    },
+    {
+      "id": "keyforge",
+      "name": "KeyForge",
+      "description": "You need your own trained model (none is included). Turns text into human-like keystroke timings from it, and saves them as a CSV or types the text into the focused window.",
+      "group": "Extras",
+      "cost": "large download (torch), your own trained model",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "prereqs": [
+        "uv"
+      ],
+      "steps": [
+        {
+          "id": "install",
+          "title": "Install (large: torch and transformers; only useful if you have your own trained model, none is included)",
+          "kind": "run",
+          "argv": [
+            "uv",
+            "sync",
+            "--project",
+            "tools/keyforge",
+            "--frozen"
+          ],
+          "prereqs": [
+            "gcc",
+            "wtype"
+          ]
+        },
+        {
+          "id": "model",
+          "title": "Put the model files where KeyForge looks",
+          "kind": "manual",
+          "text": "You need your own trained model; Signal ships none. Put its best_model.pt and cont_stats.json in the model folder tools/keyforge/README.md names (Config), or set model_dir in tools/keyforge/.state/keyforge.toml.",
+          "doc": "tools/keyforge/README.md"
+        },
+        {
+          "id": "config",
+          "title": "Choose where KeyForge finds the model and the adapters (tools/keyforge/.state/keyforge.toml)",
+          "kind": "settings",
+          "optional": true,
+          "default": false
+        }
+      ],
+      "verify": [
+        "uv",
+        "run",
+        "--project",
+        "tools/keyforge",
+        "--frozen",
+        "--no-sync",
+        "keyforge",
+        "check"
+      ],
+      "fix": "Set KeyForge up again with setup keyforge.",
+      "evidence": [
+        "tools/keyforge/.venv"
+      ]
+    }
+  ],
+  "autostart": [
+    {
+      "tool": "console",
+      "step": "logon",
+      "task": "Signal console ({checkout}, port {port})",
+      "trigger": "logon",
+      "protected": "It runs this page: turning off or removing its start at login would leave no page to turn it back on from.",
+      "unit": "console",
+      "process": [
+        "signal_console serve --port {port}",
+        "console serve --port {port}"
+      ]
+    },
+    {
+      "tool": "rcs",
+      "name": "Text messages (rcs)",
+      "task": "Signal rcs daemon",
+      "trigger": "logon",
+      "impact": "Texts stop syncing to this PC and phone notifications stop until the rcs daemon is started by hand or set up again.",
+      "argv": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "tools/rcs/register.ps1"
+      ]
+    },
+    {
+      "tool": "rcs",
+      "step": "service",
+      "name": "Text messages (rcs)",
+      "task": "Signal rcs daemon",
+      "trigger": "logon",
+      "impact": "Texts stop syncing to this PC and phone notifications stop until the rcs daemon is started by hand or set up again.",
+      "unit": "rcs"
+    },
+    {
+      "tool": "scheduler",
+      "step": "service",
+      "task": "Signal scheduler daemon",
+      "trigger": "logon",
+      "protected": "It runs every schedule on this page. Switch it off with its Active switch in Settings > Tools instead.",
+      "unit": "scheduler",
+      "process": [
+        "signal_scheduler daemon",
+        "scheduler daemon"
+      ]
+    },
+    {
+      "tool": "analysis-chamber",
+      "step": "startup",
+      "task": "Signal analysis-chamber daemon",
+      "trigger": "logon",
+      "impact": "Analysis runs start only after you start analysis-chamber serve yourself.",
+      "unit": "analysis-chamber"
+    },
+    {
+      "tool": "trading-desk",
+      "step": "startup",
+      "task": "Signal trading-desk daemon",
+      "trigger": "logon",
+      "impact": "The trading daemon won't start at login: no decision runs, research or trades until you start it with trading-desk run.",
+      "unit": "trading-desk"
+    },
+    {
+      "tool": "sessions",
+      "step": "service",
+      "task": "Signal sessions daemon",
+      "trigger": "logon",
+      "protected": "It runs Main and every agent, and the page reads agent waits through it.",
+      "unit": "sessions"
+    },
+    {
+      "tool": "calendar",
+      "step": "schedule",
+      "task": "Signal calendar agenda cache",
+      "trigger": "interval",
+      "impact": "The idle whiteboard's agenda stops refreshing, and the Calendar page's fallback when Google is slow gets older.",
+      "unit": "calendar-sync",
+      "when_setting": "IntervalMinutes"
+    },
+    {
+      "tool": "mail-digest",
+      "step": "schedule",
+      "task": "Signal mail digest",
+      "trigger": "daily",
+      "impact": "No morning mail digest.",
+      "unit": "mail-digest",
+      "when_setting": "RunTimes"
+    },
+    {
+      "tool": "whiteboard",
+      "step": "schedule",
+      "task": "Signal whiteboard TODO sync",
+      "trigger": "daily",
+      "impact": "The board's morning keynotes and to-do list refresh stop.",
+      "unit": "whiteboard-morning",
+      "when_setting": "RunTimes"
+    },
+    {
+      "tool": "jobhunt",
+      "step": "schedule",
+      "task": "Signal job applications",
+      "unit": "jobhunt",
+      "trigger": "daily",
+      "impact": "Scheduled job applications stop, and the Job hunt page's Run now can't start a run until the task is set up again."
+    },
+    {
+      "tool": "rooms",
+      "step": "service",
+      "task": "Signal rooms daemon",
+      "trigger": "logon",
+      "impact": "Other Signal installs can't reach you until the rooms daemon starts again.",
+      "unit": "rooms",
+      "process": [
+        "signal_rooms daemon",
+        "rooms daemon"
+      ]
+    },
+    {
+      "tool": "backup",
+      "step": "schedule",
+      "task": "Signal backup",
+      "trigger": "interval",
+      "impact": "No new backups are made; the brief says so after 36 hours.",
+      "unit": "backup"
+    }
+  ],
+  "units": [
+    {
+      "id": "rcs",
+      "name": "signal-rcs",
+      "description": "Signal rcs daemon",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/rcs",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-m",
+        "rcs_tool",
+        "daemon"
+      ]
+    },
+    {
+      "id": "console",
+      "name": "signal-console@",
+      "description": "Signal console",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/console",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-m",
+        "signal_console",
+        "serve",
+        "--port",
+        "%i"
+      ],
+      "instance": "{port}"
+    },
+    {
+      "id": "sessions",
+      "name": "signal-sessions",
+      "description": "Signal sessions daemon",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/sessions",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-m",
+        "claude_sessions",
+        "serve"
+      ]
+    },
+    {
+      "id": "scheduler",
+      "name": "signal-scheduler",
+      "description": "Signal scheduler daemon",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/scheduler",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-m",
+        "signal_scheduler",
+        "daemon"
+      ]
+    },
+    {
+      "id": "calendar-sync",
+      "name": "signal-calendar-sync",
+      "description": "Signal calendar agenda cache",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/calendar",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-m",
+        "calendar_tool.cli",
+        "sync-cache"
+      ],
+      "interval": "10min"
+    },
+    {
+      "id": "jobhunt",
+      "name": "signal-jobhunt",
+      "description": "Signal job applications",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/jobhunt",
+        "--frozen",
+        "--no-sync",
+        "jobhunt",
+        "run"
+      ],
+      "calendar": "*-*-* 09,14,20:00:00"
+    },
+    {
+      "id": "mail-digest",
+      "name": "signal-mail-digest",
+      "description": "Signal mail digest",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/mail-digest",
+        "--frozen",
+        "--no-sync",
+        "timeout",
+        "--kill-after=30",
+        "45m",
+        "python",
+        "-m",
+        "mail_digest"
+      ],
+      "calendar": "*-*-* 07:00:00"
+    },
+    {
+      "id": "whiteboard-morning",
+      "name": "signal-whiteboard-morning",
+      "description": "Signal whiteboard morning keynotes and to-do sync",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/whiteboard",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-m",
+        "whiteboard.cli",
+        "keynotes"
+      ],
+      "calendar": "*-*-* 06:00:00"
+    },
+    {
+      "id": "trading-desk",
+      "name": "signal-trading-desk",
+      "description": "Signal trading-desk daemon",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/trading-desk",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-m",
+        "trading_desk",
+        "run"
+      ]
+    },
+    {
+      "id": "analysis-chamber",
+      "name": "signal-analysis-chamber",
+      "description": "Signal analysis-chamber daemon",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/analysis-chamber",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-m",
+        "analysis_chamber",
+        "serve"
+      ]
+    },
+    {
+      "id": "rooms",
+      "name": "signal-rooms",
+      "description": "Signal rooms daemon",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/rooms",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-m",
+        "signal_rooms",
+        "daemon"
+      ]
+    },
+    {
+      "id": "backup",
+      "name": "signal-backup",
+      "description": "Signal backup",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/backup",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-m",
+        "signal_backup",
+        "run",
+        "--if-due"
+      ],
+      "interval": "60min"
+    }
+  ],
+  "launchers": [
+    {
+      "id": "console-launcher",
+      "name": "Signal console",
+      "description": "Open the Signal console",
+      "argv": [
+        "uv",
+        "run",
+        "--project",
+        "tools/console",
+        "--frozen",
+        "--no-sync",
+        "python",
+        "-m",
+        "signal_console",
+        "open",
+        "--port",
+        "{port}"
       ]
     }
   ]

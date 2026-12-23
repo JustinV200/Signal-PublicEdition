@@ -1,0 +1,57 @@
+/* Nord: the blue-grey palette by Arctic Ice Studio. Its blue and red are a
+   step lighter than the original, so they read as text on raised surfaces.
+   Type, spacing and corners are shared, in inter/layout.css. Every text colour
+   reaches 4.5:1 on every surface, 7:1 under High contrast. Working shares the
+   blue accent, not the palette's green, so states stay apart for red-green
+   colour blindness; every state also has a word and a shape. */
+@layer theme {
+  :root[data-theme="nord"] {
+    color-scheme: dark;
+    /* The page, the sheet, and the sheet's hover/selected step. */
+    --bg: #272c36;
+    --bg-2: #2e3440;
+    --bg-3: #384050;
+    --fg: #eceff4;
+    --fg-2: #c3cad8;
+    --fg-3: #b4bccb;
+    --rule: #434c5e;
+    --border: #8b98b3;
+    --focus: #8cc4d4;
+    --accent: #8cc4d4;
+    --ok: #8cc4d4;
+    --warn: #ebcb8b;
+    --error: #edabb1;
+    --attn-fill: #4a4438;
+    --attn-ink: #eceff4;
+    --attn-border: #ebcb8b;
+    --accent-ink: #272c36;
+    --accent-soft: #3d4b58;
+    --selection: #3d485c;
+    --meter-bg: #4c566a;
+    --meter-fg: #8cc4d4;
+    --shadow-sheet: 0 0 0 1px #434c5e;
+  }
+}
+
+/* High contrast: darker surfaces, brighter text and states. */
+@layer theme-contrast {
+  :root[data-theme="nord"][data-contrast="high"] {
+    --bg: #1f232b;
+    --bg-2: #252a34;
+    --bg-3: #2f3541;
+    --fg: #ffffff;
+    --border: #c3cad8;
+    --focus: #b6e0ec;
+    --accent: #b6e0ec;
+    --ok: #b6e0ec;
+    --warn: #f3dba6;
+    --error: #f9c8cd;
+    --attn-fill: #3d382e;
+    --attn-ink: #ffffff;
+    --attn-border: #f3dba6;
+    --accent-ink: #1f232b;
+    --accent-soft: #3c4751;
+    --selection: #344055;
+    --shadow-sheet: 0 0 0 1px #c3cad8;
+  }
+}

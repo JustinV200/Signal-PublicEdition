@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import pytest
 
 from audiohub.config import ConfigError
+from audiohub.config.settings import AudioSettings
 from audiohub.config.validation import bounded, build_section, coerce_value, one_of
 
 
@@ -35,7 +36,7 @@ def test_int_is_rejected_for_bool():
         coerce_value(1, bool, "s.k")
 
 
-@pytest.mark.parametrize("value", ["glasses", 7])
+@pytest.mark.parametrize("value", ["headset", 7])
 def test_union_accepts_any_member(value):
     assert coerce_value(value, str | int | None, "s.k") == value
 
@@ -74,3 +75,9 @@ def test_one_of_default_must_be_a_choice():
 def test_non_finite_floats_are_rejected(value):
     with pytest.raises(ConfigError, match="finite"):
         coerce_value(value, float, "s.k")
+
+
+@pytest.mark.parametrize("value", ["", "  ", -1])
+def test_blank_or_negative_audio_device_is_rejected(value):
+    with pytest.raises(ConfigError, match="audio.input_device"):
+        build_section(AudioSettings, {"input_device": value}, "audio")

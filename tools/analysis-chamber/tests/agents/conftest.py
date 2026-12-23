@@ -6,8 +6,15 @@ from pathlib import Path
 import pytest
 
 from analysis_chamber.agents import RunContext
+from analysis_chamber.agents.options import capping
 from analysis_chamber.config import load_config
 from analysis_chamber.runs import Manifest, create_run_dir
+
+
+@pytest.fixture(autouse=True)
+def no_model_ceiling(monkeypatch) -> None:
+    """Never read the owner's real model ceiling (tests that want one set their own)."""
+    monkeypatch.setattr(capping, "CEILING_FILE", None)
 
 
 @pytest.fixture

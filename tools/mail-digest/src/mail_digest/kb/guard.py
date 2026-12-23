@@ -8,6 +8,8 @@ leaves it renamed INBOX.MD on disk.
 - An editable file is the job's work. Its diff must pass the line rules
   (line_rules.py), or it is saved to .state/rejected/ and restored from the
   snapshot. If only its name's case changed, it is renamed back.
+- A second copy of an editable path that differs only in case (possible on Linux,
+  case_twins.py) is undone the same way: a new one is saved to rejected/ and deleted.
 - A path under an editable path is the job's work too: the Edit rules match
   gitignore-style, so Edit(/inbox.md) also covers inbox.md/x.md when inbox.md isn't
   a file. Any change there is saved to rejected/ and undone (a new file deleted).
@@ -24,6 +26,7 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+from mail_digest.kb.case_twins import case_twins
 from mail_digest.kb.line_rules import DIGEST_RULES, LineRules, edit_problems
 from mail_digest.kb.paths import fold_case, is_covered
 from mail_digest.kb.snapshot import snapshot
@@ -31,8 +34,7 @@ from mail_digest.kb.snapshot import snapshot
 log = logging.getLogger(__name__)
 
 # Case-folded path relative to life/ -> (its on-disk relative path, its snapshot entry).
-# shortcut: two names that differ only in case (a case-sensitive folder) keep the
-# last one; NTFS folders are case-insensitive by default, so upgrade only if needed.
+# One name per key: case_twins.py takes the other cases of editable paths out first.
 type Files = dict[str, tuple[str, bytes]]
 
 
@@ -79,8 +81,12 @@ def guard_edits(
     by default.
     """
     after = snapshot(life_dir, editable)
-    check = _Check(life_dir, rejected_dir, _by_folded(before), _by_folded(after), rules)
-    reverted, failed = [], []
+    twins = case_twins(before, editable) | case_twins(after, editable)
+    check = _Check(
+        life_dir, rejected_dir, _by_folded(before, twins), _by_folded(after, twins), rules
+    )
+    # The twins first, so renaming a target back below can't run into one.
+    reverted, failed = _undo_twins(check, sorted(twins), before, after)
     for path in editable:
         for step in (_guard_file, _undo_under):
             try:
@@ -98,6 +104,26 @@ def guard_edits(
     return GuardReport(
         reverted=tuple(reverted), unexpected=tuple(unexpected), failed=tuple(sorted(set(failed)))
     )
+
+
+def _undo_twins(
+    check: _Check, twins: list[str], before: dict[str, bytes], after: dict[str, bytes]
+) -> tuple[list[str], list[str]]:
+    """Put each changed twin back as it was (a new one is deleted): (undone, failed)."""
+    undone, failed = [], []
+    for name in twins:
+        old = before.get(name)
+        if after.get(name) == old:
+            continue
+        try:
+            _undo(check, name, old, "a copy of an editable path that differs only in case")
+            if old is None:
+                _remove_empty_parents(check.life_dir / name, check.life_dir)
+            undone.append(name)
+        except OSError as error:
+            log.error("the guard couldn't check or undo %s: %s", name, error)
+            failed.append(name)
+    return undone, failed
 
 
 def _guard_file(check: _Check, path: str) -> list[str]:
@@ -122,13 +148,14 @@ def _rename_back(life_dir: Path, new_name: str, old_name: str) -> None:
     """Give a file the digest renamed (only its case changed) its old name again.
 
     A different file already there under the old name (a case-sensitive folder) is
-    left alone and logged: renaming over it would destroy it.
+    left alone and logged: renaming over it would destroy it (Linux does so silently).
     """
-    log.warning("the digest renamed %s to %s; renaming it back", old_name, new_name)
-    try:
-        (life_dir / new_name).rename(life_dir / old_name)
-    except FileExistsError:
+    old_path, new_path = life_dir / old_name, life_dir / new_name
+    if old_path.exists() and not old_path.samefile(new_path):
         log.warning("not renaming %s back: %s already exists", new_name, old_name)
+        return
+    log.warning("the digest renamed %s to %s; renaming it back", old_name, new_name)
+    new_path.rename(old_path)
 
 
 def _undo_under(check: _Check, path: str) -> list[str]:
@@ -173,9 +200,17 @@ def _remove_empty_folders(top: Path) -> None:
             folder.rmdir()
 
 
-def _by_folded(files: dict[str, bytes]) -> Files:
-    """A snapshot keyed by case-folded path."""
-    return {fold_case(path): (path, content) for path, content in files.items()}
+def _remove_empty_parents(path: Path, top: Path) -> None:
+    """Remove path's folders, deepest first, while they're empty, stopping at top."""
+    for folder in path.parents:
+        if folder == top or any(folder.iterdir()):
+            return
+        folder.rmdir()
+
+
+def _by_folded(files: dict[str, bytes], skip: set[str]) -> Files:
+    """A snapshot keyed by case-folded path, without the names in skip."""
+    return {fold_case(path): (path, content) for path, content in files.items() if path not in skip}
 
 
 def _content(check: _Check, key: str) -> tuple[bytes | None, bytes | None]:

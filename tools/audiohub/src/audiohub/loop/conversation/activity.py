@@ -25,7 +25,7 @@ class ConversationActivity:
         self._kernel = kernel
 
     def is_busy(self) -> bool:
-        """Whether a brain turn runs, or speech (or its echo tail) is playing."""
+        """Whether main's voice turn runs, or speech (or its echo tail) is playing."""
         return self._state.phase is not Phase.LISTENING
 
     def is_conversation_open(self) -> bool:

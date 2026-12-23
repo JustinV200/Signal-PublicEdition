@@ -6,7 +6,7 @@ import socket
 import psutil
 import pytest
 
-from signal_console.local_api import HOOK_TURN_PATH, ConsoleNotRunningError, post_local
+from signal_console.local_api import LOGIN_KEY_PATH, ConsoleNotRunningError, post_local
 from signal_console.paths import DAEMON_FILE, LOCAL_KEY_FILE, LOOPBACK_HOST
 from signal_console.state_files import write_json, write_secret
 
@@ -21,7 +21,7 @@ def test_a_stale_daemon_record_sends_nothing_to_whatever_holds_its_port(tmp_path
         write_secret(tmp_path / LOCAL_KEY_FILE, "local-key")
 
         with pytest.raises(ConsoleNotRunningError):
-            post_local(tmp_path, HOOK_TURN_PATH, {"text": "the reply"}, 0.5)
-        # Nothing ever connected, so neither the key nor the reply went out.
+            post_local(tmp_path, LOGIN_KEY_PATH, {}, 0.5)
+        # Nothing ever connected, so the key never went out.
         with pytest.raises(BlockingIOError):
             squatter.accept()

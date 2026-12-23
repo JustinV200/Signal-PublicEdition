@@ -1,12 +1,29 @@
 // The mock backend's model strip block (signal_console.models): what the
-// orchestrator runs now and next, the voice hub's picks, and every choice the
-// pickers offer, and `applyPick` for POST /api/models. Split out of mock-server.mjs.
-export const MODELS = {
+// orchestrator runs next and every choice the
+// pickers offer, the model ceiling ("Highest model agents may use"), and `applyPick` for
+// POST /api/models. Split out of mock-server.mjs.
+const CEILING_CHOICES = [null, "haiku", "sonnet", "opus", "fable"];
+
+/**
+ * The mock's models block for `--ceiling none|haiku|sonnet|opus|fable|unreadable`
+ * (default none). `unreadable` is a bad ceiling file: agents are capped at sonnet.
+ * @param {string | true | undefined} ceilingFlag The flag's value.
+ * @returns {object} A fresh block, which POST /api/models changes in place.
+ */
+export function mockModels(ceilingFlag) {
+  const unreadable = ceilingFlag === "unreadable";
+  const named = CEILING_CHOICES.includes(ceilingFlag) ? ceilingFlag : null;
+  return {
+    ...MODELS,
+    orchestrator: { next: { ...MODELS.orchestrator.next } },
+    agents: { ceiling: unreadable ? "sonnet" : named, unreadable },
+  };
+}
+
+const MODELS = {
   orchestrator: {
-    now: { model: "claude-opus-5-5", effort: "medium" },
     next: { model: null, effort: "high" },
   },
-  voice: { model: null, effort: null },
   choices: {
     orchestrator: {
       model: [
@@ -23,20 +40,7 @@ export const MODELS = {
       ],
       effort: [null, "low", "medium", "high", "xhigh"],
     },
-    voice: {
-      model: [
-        "default",
-        "best",
-        "fable",
-        "opus",
-        "sonnet",
-        "haiku",
-        "opus[1m]",
-        "sonnet[1m]",
-        "opusplan",
-      ],
-      effort: ["low", "medium", "high", "xhigh"],
-    },
+    agents: { ceiling: CEILING_CHOICES },
   },
 };
 
@@ -52,7 +56,7 @@ export function applyPick(models, { target, field, index }) {
   const choices = models.choices[target]?.[field];
   if (!Array.isArray(choices) || !Number.isInteger(index) || !(index in choices))
     return "no such choice";
-  const holder = target === "orchestrator" ? models.orchestrator.next : models.voice;
-  holder[field] = choices[index];
+  if (target === "agents") models.agents = { ceiling: choices[index], unreadable: false };
+  else models.orchestrator.next[field] = choices[index];
   return null;
 }

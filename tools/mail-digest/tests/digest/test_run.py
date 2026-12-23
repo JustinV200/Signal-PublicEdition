@@ -1,11 +1,13 @@
 """Tests for mail_digest.digest.run: run_once with fake mail, claude, notify and clock."""
 
+import sys
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
+from mail_digest.assignment_check import CheckConfig, CheckConfigError, load_check_config
 from mail_digest.claude import ClaudeRun
 from mail_digest.digest import RunDeps, run_once
 from mail_digest.memory import load_state
@@ -17,7 +19,8 @@ PLAN = "terms/2026-fall/weeks/2026-10-19-to-10-25/plan.md"
 COURSE = "terms/2026-fall/courses/hist-205/README.md"
 OVERDUE_PLAN = "# x\n## Overdue\n- [ ] [hist-205] Practice quiz (mail)\n"
 DUE_TODO = "- [ ] [chem-120] A{n} (due 2026-10-19 {at})\n"
-HP_SPOKEN = "HIST 205, overdue: Practice quiz."
+LATE_SPOKEN = "HIST 205, overdue: Practice quiz."
+CONFIG = CheckConfig("", "", "", ())
 SUCCESS = {"subtype": "success", "structured_output": {"suspicious": [], "summary": "ok"}}
 
 
@@ -27,8 +30,10 @@ class FakeWorld:
 
     def __init__(self, tmp_path: Path, notify_ok: bool = True):
         self.life = tmp_path / "life"
-        # Inbox.md on disk is still the target inbox.md (paths are compared ignoring case).
-        for relative in ("Inbox.md", PLAN, COURSE):
+        # On Windows, Inbox.md on disk is still the target inbox.md (paths are compared
+        # ignoring case). On Linux it would be another file.
+        inbox = "Inbox.md" if sys.platform == "win32" else "inbox.md"
+        for relative in (inbox, PLAN, COURSE):
             (self.life / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.life / relative).write_text("# x\n", encoding="utf-8")
         self.state_path = tmp_path / "state" / "state.json"
@@ -39,10 +44,13 @@ class FakeWorld:
         self.emails = []  # the digest emails the runner sent
         self.send_email = self._send_email  # what the runner sends them with
         self.launches: list[list[str]] = []
+        self.heads_ups: list[tuple[str, str]] = []
+        self.brief_ok = True
         self.contexts: list[str] = []
         self.run = ClaudeRun(result=SUCCESS)
         self.edit = None  # (path, text) the fake claude writes, if any
         self.reviewed = False  # what the fake git says about flagged files
+        self.check_config = lambda: CONFIG  # what assignment-check.toml loads as
 
     def deps(self) -> RunDeps:
         return RunDeps(
@@ -53,11 +61,17 @@ class FakeWorld:
             launch=self._launch,
             notify=self._notify,
             send_email=lambda email: self.send_email(email),
+            log_heads_up=self._log_heads_up,
             refresh_board=lambda: None,
             now=lambda: NOW,
             find_claude=lambda: Path("claude.exe"),
+            check_config=lambda: self.check_config(),
             is_reviewed=lambda life_dir, path: self.reviewed,
         )
+
+    def _log_heads_up(self, title, detail):
+        self.heads_ups.append((title, detail))
+        return self.brief_ok
 
     def accounts(self):
         return self.statuses
@@ -94,16 +108,16 @@ class FakeWorld:
 def test_success_advances_windows_and_speaks_each_item_once(tmp_path):
     world = FakeWorld(tmp_path)
     world.statuses["alt"] = "needs re-auth"
-    due = "## CHEM 120\n" + DUE_TODO.format(n=19, at="23:59") + DUE_TODO.format(n=20, at="23:59")
+    due = "## CHEM 120\n" + DUE_TODO.format(n=59, at="23:59") + DUE_TODO.format(n=60, at="23:59")
     world.write_plan(OVERDUE_PLAN + due)
     assert run_once(world.deps()) == 0
     # The model is told what's due; the runner speaks it.
-    assert HP_SPOKEN in world.contexts[0]
+    assert LATE_SPOKEN in world.contexts[0]
     # The sign-in reminder goes first, so the due items can't push it past the cap;
     # the last due item is summed up instead.
     first = world.spoken[0]
-    assert first.index("alt mail account") < first.index(HP_SPOKEN) < first.index("A19")
-    assert "A20" not in first
+    assert first.index("alt mail account") < first.index(LATE_SPOKEN) < first.index("A59")
+    assert "A60" not in first
     state = world.state()
     assert state.searched_until == {"personal": NOW_S}
     assert "overdue|hist-205-practice-quiz" in state.announced
@@ -112,42 +126,83 @@ def test_success_advances_windows_and_speaks_each_item_once(tmp_path):
 
     assert run_once(world.deps()) == 0
     # Only the summed-up item is new; the spoken ones aren't repeated.
-    assert world.spoken[1] == "CHEM 120, due today at 23:59: A20."
+    assert world.spoken[1] == "CHEM 120, due today at 23:59: A60."
 
 
 def test_undelivered_announcement_is_kept_for_the_next_run(tmp_path):
     world = FakeWorld(tmp_path, notify_ok=False)
-    world.write_plan(DUE_TODO.format(n=19, at="23:59"))
+    world.write_plan(DUE_TODO.format(n=59, at="23:59"))
     assert run_once(world.deps()) == 0
     assert world.state().announced == {}
     assert world.state().searched_until == {"personal": NOW_S}
 
     # Regression: a later run whose plan moves the due time keeps the key and speaks
     # the new sentence, stored in place of the old one when that delivery fails too.
-    world.write_plan(DUE_TODO.format(n=19, at="18:00"))
+    world.write_plan(DUE_TODO.format(n=59, at="18:00"))
     run_once(world.deps())
-    new_sentence = "CHEM 120, due today at 18:00: A19."
+    new_sentence = "CHEM 120, due today at 18:00: A59."
     assert [p.sentence for p in world.state().pending] == [new_sentence]
 
     # Regression: the item is no longer picked (ticked), and it's still spoken (from
     # the state's pending list), then dropped from it.
     world.notify_ok = True
-    world.write_plan("# x\n- [x] [chem-120] A19 (due 2026-10-19 18:00)\n")
+    world.write_plan("# x\n- [x] [chem-120] A59 (due 2026-10-19 18:00)\n")
     run_once(world.deps())
-    assert world.spoken == ["CHEM 120, due today at 23:59: A19.", new_sentence, new_sentence]
-    assert "due|2026-10-19|chem-120-a19" in world.state().announced
+    assert world.spoken == ["CHEM 120, due today at 23:59: A59.", new_sentence, new_sentence]
+    assert "due|2026-10-19|chem-120-a59" in world.state().announced
     assert world.state().pending == ()
+
+
+def test_three_failed_runs_in_a_row_reach_the_brief_once_until_a_success(tmp_path):
+    world = FakeWorld(tmp_path)
+    world.brief_ok = False  # a brief that fails changes nothing about the run
+    failed = ClaudeRun(error="claude exited 1 with no result")
+
+    def run(claude_run):
+        world.run = claude_run
+        return run_once(world.deps())
+
+    assert [run(failed), run(failed)] == [1, 1]
+    assert world.heads_ups == []
+    assert [run(failed), run(failed)] == [1, 1]  # the third and fourth
+    [(title, detail)] = world.heads_ups
+    assert title == "The mail digest has failed 3 times in a row"
+    assert "claude exited 1 with no result" in detail
+
+    assert run(ClaudeRun(result=SUCCESS)) == 0
+    run(failed)
+    run(failed)
+
+    def crash():
+        raise RecursionError("text that could come from mail")
+
+    assert run_once(replace(world.deps(), find_claude=crash)) == 1
+    assert len(world.heads_ups) == 2
+    assert "RecursionError" in world.heads_ups[1][1]
+    assert "from mail" not in world.heads_ups[1][1]
+
+
+def test_a_blocked_tool_reaches_the_brief_once_and_again_if_the_brief_was_down(tmp_path):
+    world = FakeWorld(tmp_path)
+    world.run = ClaudeRun(result=SUCCESS, denied_tools=("mcp__mail__mail_new",))
+    world.brief_ok = False
+    assert run_once(world.deps()) == 0
+    world.brief_ok = True
+    run_once(world.deps())
+    run_once(world.deps())
+    title = "Mail digest met a new tool and blocked it: mcp__mail__mail_new"
+    assert [t for t, _ in world.heads_ups] == [title, title]
 
 
 def test_failed_runs_leave_windows_alone_and_alert_every_second_failure(tmp_path):
     world = FakeWorld(tmp_path)
-    world.write_plan(DUE_TODO.format(n=19, at="23:59"))
+    world.write_plan(DUE_TODO.format(n=59, at="23:59"))
     world.run = ClaudeRun(error="claude ran past 1800 s and was killed")
     assert run_once(world.deps()) == 1
     assert world.state().searched_until == {}
     assert world.state().failures == 1
     # Due items come from the plans by code, so a failed claude step still speaks them.
-    assert world.spoken == ["CHEM 120, due today at 23:59: A19."]
+    assert world.spoken == ["CHEM 120, due today at 23:59: A59."]
 
     assert run_once(world.deps()) == 1
     assert world.state().failures == 2
@@ -299,11 +354,15 @@ def test_run_removes_expired_watch_for_notes_before_claude_starts(tmp_path):
 
 
 def _last_weeks_plan_only(world):
-    """Swap this week's plan for last week's (one open todo); no templates, so the defaults."""
+    """Swap this week's plan for last week's (one open todo) and the week templates."""
     (world.life / PLAN).unlink()
     old_plan = world.life / "terms/2026-fall/weeks/2026-10-12-to-10-18/plan.md"
     old_plan.parent.mkdir(parents=True)
-    old_plan.write_text("# x\n## Overdue\n- [ ] [hist-205] Lab 1 (was due 2026-10-09)\n", "utf-8")
+    old_plan.write_text("# x\n## Overdue\n- [ ] [hist-205] Lab 31 (was due 2026-10-09)\n", "utf-8")
+    templates = world.life / "templates"
+    templates.mkdir()
+    for name in ("plan", "log", "review"):
+        (templates / f"week-{name}.md").write_text(f"# Week {name} (Mon <date>)\n", "utf-8")
 
 
 def test_the_run_rolls_the_week_over_before_the_guard_and_the_email(tmp_path):
@@ -311,7 +370,7 @@ def test_the_run_rolls_the_week_over_before_the_guard_and_the_email(tmp_path):
     _last_weeks_plan_only(world)
     assert run_once(world.deps()) == 0
     plan = (world.life / PLAN).read_text(encoding="utf-8")
-    assert "- [ ] [hist-205] Lab 1 (was due 2026-10-09; carried from 10-12)" in plan
+    assert "- [ ] [hist-205] Lab 31 (was due 2026-10-09; carried from 10-12)" in plan
     # The model may edit the new plan, and the guard doesn't take the rollover's files
     # for the model's edits or someone else's.
     assert f"Edit(/{PLAN})" in world.launches[0]
@@ -324,11 +383,36 @@ def test_the_run_rolls_the_week_over_before_the_guard_and_the_email(tmp_path):
 def test_a_failed_rollover_is_spoken_once_a_week(tmp_path):
     world = FakeWorld(tmp_path)
     _last_weeks_plan_only(world)
-    broken = world.life / "templates/week-log.md"  # a <date> after no weekday
-    broken.parent.mkdir()
-    broken.write_text("# Week log (<date>)\n", "utf-8")
+    # A <date> after no weekday can't be filled.
+    (world.life / "templates/week-log.md").write_text("# Week log (<date>)\n", "utf-8")
     assert run_once(world.deps()) == 0
     assert "week rollover couldn't start" in world.spoken[0]
     assert not (world.life / PLAN).exists()
     run_once(replace(world.deps(), now=lambda: NOW + timedelta(days=1)))
     assert all("rollover" not in text for text in world.spoken[1:])
+
+
+def test_a_broken_check_config_is_spoken_and_emailed_and_an_alias_is_not_lost(tmp_path):
+    world = FakeWorld(tmp_path)
+
+    def broken():
+        raise CheckConfigError("assignment-check.toml not found")
+
+    world.check_config = broken
+    # A window from an earlier run keeps its account with no [accounts] aliases set.
+    world.state_path.parent.mkdir(parents=True)
+    world.state_path.write_text('{"searched_until": {"school": 1}}', encoding="utf-8")
+    world.statuses["school"] = "needs re-auth"
+    assert run_once(world.deps()) == 0
+    [spoken] = world.spoken
+    assert spoken.startswith("The mail digest can't use assignment-check.toml")
+    assert "school mail account needs signing in" in spoken
+    assert "WARNING: The mail digest can't use" in world.emails[0].body
+
+
+def test_no_check_config_file_means_no_school_and_no_warning(tmp_path):
+    world = FakeWorld(tmp_path)
+    world.check_config = lambda: load_check_config(tmp_path / "assignment-check.toml")
+    assert run_once(world.deps()) == 0
+    assert not any("assignment-check" in text for text in world.spoken)
+    assert not any("assignment-check" in email.body for email in world.emails)

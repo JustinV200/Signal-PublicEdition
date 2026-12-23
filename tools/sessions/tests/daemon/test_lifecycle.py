@@ -1,12 +1,15 @@
-"""Daemon lifecycle over IPC: start, send, status, stop, resume, approvals and failures."""
+"""Daemon lifecycle over IPC: start, send (queued while busy), interrupt, status, stop, resume,
+approvals and failures."""
 
 import asyncio
 import importlib
+import json
 from pathlib import Path
 
 import pytest
-from support.fakes import FakeApprover, FakeClientFactory, result
+from support.fakes import FakeAdapter, FakeApprover, fake_reply, result
 
+from claude_sessions.agents import AgentEvent, TextDelta
 from claude_sessions.approvals import PermissionModeError
 from claude_sessions.config import Settings
 from claude_sessions.ipc import MAX_LINE_BYTES, DaemonRequestError
@@ -16,9 +19,124 @@ pytestmark = pytest.mark.asyncio
 UNMANAGED_ID = "99999999-9999-4999-8999-999999999999"
 # The module, not the serve() function the daemon package exports under the same name.
 serve_module = importlib.import_module("claude_sessions.daemon.serve")
+EVENT_TIMEOUT_S = 2.0
 
 
-async def test_start_send_status_and_stop(daemon, repo: Path) -> None:
+def busy_until_interrupted(prompt: str, session_id: str) -> list[AgentEvent]:
+    """ "busy" starts a reply and never ends its turn; other prompts get fake_reply."""
+    return [TextDelta("m-busy", "Hel")] if prompt == "busy" else fake_reply(prompt, session_id)
+
+
+async def _start_busy(daemon, repo: Path) -> str:
+    """Start an agent on fake_adapter_daemon whose first turn runs until interrupted."""
+    daemon.adapter.reply = busy_until_interrupted
+    return (await daemon.call("start", repo=str(repo), prompt="busy"))["id"]
+
+
+async def test_sends_to_a_busy_agent_queue_in_order_under_their_turn_ids(
+    fake_adapter_daemon, repo: Path
+) -> None:
+    daemon = fake_adapter_daemon
+    agent_id = await _start_busy(daemon, repo)
+    stream = daemon.subscribe("console")
+    try:
+        for _ in range(2):  # Skip the snapshot and history.
+            await asyncio.wait_for(anext(stream), EVENT_TIMEOUT_S)
+        sent = [await daemon.call("send", id=agent_id, prompt=p) for p in ("a", "b")]
+        busy = await daemon.call("status", id=agent_id)
+        await daemon.call("interrupt", id=agent_id)
+        replies: dict[str, str] = {}
+        while "fake: b" not in replies:
+            event = await asyncio.wait_for(anext(stream), EVENT_TIMEOUT_S)
+            if event["type"] == "message" and not event["interrupted"]:
+                replies[event["text"]] = event["turn_id"]
+    finally:
+        await stream.aclose()
+
+    assert [s["queued"] for s in sent] == [True, True] and busy["queued_count"] == 2
+    assert replies == {"fake: a": sent[0]["turn_id"], "fake: b": sent[1]["turn_id"]}
+    assert daemon.adapter.sessions[0].prompts == ["busy", "a", "b"]
+    done = await daemon.wait_for_state(agent_id, "idle")
+    assert (done["queued_count"], done["error"]) == (0, None)
+
+
+@pytest.mark.parametrize("interrupt_fails", [False, True], ids=["interrupts", "interrupt-fails"])
+async def test_stop_and_send_interrupts_and_goes_ahead_of_the_queue(
+    fake_adapter_daemon, repo: Path, interrupt_fails: bool
+) -> None:
+    daemon = fake_adapter_daemon
+    agent_id = await _start_busy(daemon, repo)
+    await daemon.call("send", id=agent_id, prompt="a")
+    agent = daemon.adapter.sessions[0]
+
+    if interrupt_fails:
+        # Regression: a refused Stop & send must not stay queued, or a retry sends it twice.
+        agent.interrupt_error = RuntimeError("Not connected")
+        with pytest.raises(DaemonRequestError, match="Not connected"):
+            await daemon.call("stop_and_send", id=agent_id, prompt="now")
+        assert (await daemon.call("status", id=agent_id))["queued_count"] == 1
+        agent.interrupt_error = None
+        await daemon.call("interrupt", id=agent_id)
+        delivered = ["a"]
+    else:
+        now = await daemon.call("stop_and_send", id=agent_id, prompt="now")
+        assert now["queued"] is True and now["turn_id"]
+        delivered = ["now", "a"]
+
+    done = await daemon.wait_for_state(agent_id, "idle")
+    assert agent.prompts == ["busy", *delivered]
+    assert done["last_texts"] == [f"fake: {p}" for p in delivered] and done["error"] is None
+    # The cut-off turn ends quietly: no error note, only the finished turns'.
+    assert len(await daemon.drain_notes()) == len(delivered)
+
+
+async def test_stop_drops_the_queue_and_says_so_and_a_resume_never_sends_it(
+    fake_adapter_daemon, repo: Path
+) -> None:
+    daemon = fake_adapter_daemon
+    agent_id = await _start_busy(daemon, repo)
+    queued = await daemon.call("send", id=agent_id, prompt="a")
+    stream = daemon.subscribe("console")
+    try:
+        for _ in range(2):  # Skip the snapshot and history.
+            await asyncio.wait_for(anext(stream), EVENT_TIMEOUT_S)
+        stopped = await daemon.call("stop", id=agent_id)
+        event = {}
+        while event.get("type") != "dropped":
+            event = await asyncio.wait_for(anext(stream), EVENT_TIMEOUT_S)
+    finally:
+        await stream.aclose()
+
+    assert (event["turn_ids"], event["reason"]) == ([queued["turn_id"]], "stopped")
+    assert stopped["queued_count"] == 0
+    await daemon.call("resume", session=agent_id, prompt="again")
+    await daemon.wait_for_state(agent_id, "idle")
+    assert daemon.adapter.sessions[-1].prompts == ["again"]
+
+
+async def test_interrupt_while_idle_is_a_no_op(fake_adapter_daemon, repo: Path) -> None:
+    daemon = fake_adapter_daemon
+    agent_id = (await daemon.call("start", repo=str(repo), prompt="hi"))["id"]
+    await daemon.wait_for_state(agent_id, "idle")
+
+    status = await daemon.call("interrupt", id=agent_id)
+
+    assert (status["state"], status["error"]) == ("idle", None)
+    assert daemon.adapter.sessions[0].interrupts == 0
+
+
+async def test_start_send_status_and_stop(
+    daemon, repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reported: list[dict] = []
+
+    async def record_usage(args: list[str], stdin: bytes, timeout_s: float) -> bytes:
+        reported.append(json.loads(stdin))
+        return b""
+
+    monkeypatch.setattr(
+        "claude_sessions.daemon.usage_report.reporter.run_usage_command", record_usage
+    )
     started = await daemon.call("start", repo=str(repo), prompt="Reply with pong.", model="sonnet")
     session_id = started["id"]
     assert started["state"] == "working"
@@ -34,6 +152,9 @@ async def test_start_send_status_and_stop(daemon, repo: Path) -> None:
     assert status["last_texts"] == ["pong", "echo: again"]
     # The CLI's running total (0.01, then 0.02) is counted once.
     assert status["cost_usd"] == pytest.approx(0.02)
+    # Each turn's cost delta also goes to the usage tool's ledger.
+    await daemon.manager.close_usage_reports()
+    assert sum(r.get("cost_usd", 0) for r in reported) == pytest.approx(0.02)
 
     stopped = await daemon.call("stop", id=session_id)
     assert (stopped["state"], stopped["is_live"]) == ("stopped", False)
@@ -114,22 +235,22 @@ async def test_a_second_daemon_that_cannot_bind_leaves_the_live_token_alone(daem
     assert await daemon.call("ping")
 
 
-async def test_a_rival_serve_that_cannot_bind_leaves_sessions_json_alone(
+async def test_a_rival_serve_that_cannot_bind_leaves_the_agents_files_alone(
     daemon, repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     session_id = (await daemon.call("start", repo=str(repo), prompt="pong"))["id"]
     await daemon.wait_for_state(session_id, "idle")
-    sessions_json = daemon.token_file.parent / "sessions.json"
-    live_records = sessions_json.read_bytes()
+    state_dir = daemon.token_file.parent
+    live_records = daemon.records_file.read_bytes()
     # Keep the test process out of a kill-on-close job object.
     monkeypatch.setattr(serve_module, "kill_children_with_daemon", lambda: None)
-    rival = Settings(daemon_port=daemon.server.port, state_dir=daemon.token_file.parent)
+    rival = Settings(daemon_port=daemon.server.port, state_dir=state_dir)
 
     with pytest.raises(OSError):
-        await serve_module.serve(rival, FakeApprover(), FakeClientFactory())
+        await serve_module.serve(rival, FakeApprover(), FakeAdapter())
 
-    # Loading would have marked the idle session stopped and saved over the live file.
-    assert sessions_json.read_bytes() == live_records
+    # Loading would have rewritten the live file.
+    assert daemon.records_file.read_bytes() == live_records
     assert (await daemon.call("status", id=session_id))["state"] == "idle"
 
 

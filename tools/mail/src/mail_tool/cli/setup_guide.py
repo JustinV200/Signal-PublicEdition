@@ -24,7 +24,7 @@ Mail tool setup. The full click-path is {setup_doc}
    {client_path}
 4. Sign in each account (a browser opens; Google warns the app is unverified:
    Advanced > Go to ... ):
-   uv run --project tools/mail mail add personal --email you@example.com
+   uv run --project tools/mail mail add personal --email you@gmail.com
 """
 
 

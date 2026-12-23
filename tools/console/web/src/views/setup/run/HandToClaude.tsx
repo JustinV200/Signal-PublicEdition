@@ -1,16 +1,16 @@
-// The fallback when a setup step fails: hand the failure to Claude. With a
-// linked session (claimed and still open) it is sent to Claude as a typed
+// The fallback when a setup step fails: hand the failure to Claude. While main
+// is running (the daemon's tree) it is sent to main as a typed
 // message (the owner's own click, the same as typing it) and the page stays on
 // Setup; without one, the prompt is copied (the shared CopyButton) to paste
 // into Claude Code.
 import { useState } from "react";
-import { claudeLink, PASTE_INTO_CLAUDE_NOTE, useStore } from "../../../state";
+import { claudeLink, PASTE_INTO_CLAUDE_NOTE, sealPrompt, useStore } from "../../../state";
 import { Button, CopyButton } from "../../../ui";
 import styles from "../setup.module.css";
 
-const NOT_LINKED = "not linked to a Claude Code session yet";
-const BEFORE_SEND = "sends the error to Claude";
-const AFTER_SEND = "Sent. Claude answers in Claude Code.";
+const NOT_LINKED = "main isn't running";
+const BEFORE_SEND = "sends the error to main";
+const AFTER_SEND = "Sent. Main answers in Chat.";
 
 /** The longest run of backticks in `text`, so the fence around it can be longer. */
 function longestBackticks(text: string): number {
@@ -26,7 +26,7 @@ export function handOffPrompt(what: string, output: readonly string[]): string {
   const log = output.filter(Boolean).join("\n") || "(no output)";
   // A fence longer than any backtick run inside, so the output can't close it early.
   const fence = "`".repeat(Math.max(3, longestBackticks(log) + 1));
-  return [
+  const message = [
     `Signal setup: "${what}" failed in the setup wizard. Please find out why and fix it`,
     "following the setup skill (.claude/skills/setup/SKILL.md), then tell me to retry the step.",
     "",
@@ -35,17 +35,19 @@ export function handOffPrompt(what: string, output: readonly string[]): string {
     log,
     fence,
   ].join("\n");
+  // The fence doesn't stop Claude Code expanding an `@path` or effort word the output quotes.
+  return sealPrompt(message);
 }
 
 /**
- * The one hand-off path: a linked session gets `text` as a typed message, else it
+ * The one hand-off path: a running main gets `text` as a typed message, else it
  * is copied for pasting. `isLinked` says which; `handOff` does it and resolves
  * with the note to show (it rejects when the copy is refused).
  */
-export function useHandOff(): { isLinked: boolean; handOff: (text: string) => Promise<string> } {
+function useHandOff(): { isLinked: boolean; handOff: (text: string) => Promise<string> } {
   const { state, sender } = useStore();
   const { server } = state;
-  const isLinked = server !== null && claudeLink(server.orchestrator) === "linked";
+  const isLinked = server !== null && claudeLink(state.agents.tree?.main ?? null) === "linked";
   const handOff = async (text: string) => {
     if (isLinked) {
       void sender.send(text);
@@ -75,7 +77,8 @@ export function HandToClaude({
 }: HandToClaudeProps) {
   const { isLinked, handOff } = useHandOff();
   const [isSent, setIsSent] = useState(false);
-  const prompt = promptOverride ?? handOffPrompt(what, output);
+  // A caller's own message is sealed too; handOffPrompt seals its own.
+  const prompt = promptOverride ? sealPrompt(promptOverride) : handOffPrompt(what, output);
 
   if (isLinked) {
     // No jump to Chat: the owner stays on the step, and a failed send shows in Chat as any message's does.

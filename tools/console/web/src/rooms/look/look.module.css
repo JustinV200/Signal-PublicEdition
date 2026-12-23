@@ -1,0 +1,234 @@
+/* The looks several rooms screens share, copied from the mockup's rules of the same name.
+   Tokens only. A state is a word and a mark; colour only repeats them. */
+.rows {
+  list-style: none;
+}
+
+.rows > li {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr) auto;
+  gap: var(--sp-1) 1.5ch;
+  align-items: baseline;
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.tag {
+  font-size: var(--font-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.acts {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2) 1ch;
+}
+
+.flag {
+  grid-column: 2 / -1;
+  font-size: var(--font-small);
+}
+
+/* With `.acts` on member and code rows: beside a name, several buttons took its width and broke
+   it a letter to a line, so they sit under it. */
+.rows > li > .under {
+  grid-column: 2 / -1;
+  grid-row: auto;
+  justify-content: flex-start;
+  gap: max(var(--sp-3), calc(var(--focus-width) + 2px)) calc(1.5ch + var(--shadow-control));
+}
+
+.card,
+.warnPanel {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-5) 2ch;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+}
+
+.card {
+  background: var(--bg);
+  box-shadow:
+    inset 3px 0 0 var(--warn),
+    var(--shadow-panel-hard);
+  font-size: var(--font-small);
+}
+
+.warnPanel {
+  border-color: var(--warn);
+  box-shadow: var(--shadow-panel-hard);
+}
+
+.lead {
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+
+.plainList {
+  display: grid;
+  gap: var(--sp-1);
+  list-style: none;
+  font-size: var(--font-small);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr);
+  gap: var(--sp-1) 2ch;
+  font-size: var(--font-small);
+}
+
+.facts dt {
+  color: var(--fg-2);
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
+}
+
+.section {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.section + .section {
+  margin-top: var(--sp-6);
+}
+
+.eyebrow {
+  display: flex;
+  /* A button beside a heading drops under it in a narrow list, never past the edge. */
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1ch;
+  margin: var(--sp-5) 0 var(--sp-2);
+}
+
+.choices {
+  display: grid;
+  gap: var(--sp-2);
+  /* Also on a fieldset, without the browser's own frame. */
+  min-width: 0;
+  border: 0;
+}
+
+.choices legend {
+  padding: 0;
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.choice {
+  display: flex;
+  align-items: baseline;
+  gap: 1ch;
+  padding: var(--sp-3) 1.5ch;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+}
+
+.choice:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+  min-height: var(--control-height);
+  font-size: var(--font-small);
+}
+
+.field {
+  display: grid;
+  gap: var(--sp-1);
+  justify-items: start;
+}
+
+.hint,
+.reason {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  /* Stacked, the lower button clears the focus ring; side by side, a hard shadow. */
+  gap: max(var(--sp-3), calc(var(--focus-width) + 2px)) calc(1.5ch + var(--shadow-control));
+}
+
+.bigCode {
+  font-family: var(--font-mono);
+  font-size: calc(var(--font-body) + 4px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: grid;
+  gap: var(--sp-5);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  /* Baseline: a mark stays with the first line of words that wrap. */
+  align-items: baseline;
+  gap: 0 1ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.error {
+  color: var(--error);
+  font-weight: 600;
+}
+
+@media (max-width: 859.98px) {
+  .rows > li,
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .meta,
+  .flag,
+  .rows > li > .under {
+    grid-column: 1;
+  }
+
+  .acts {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: flex-start;
+  }
+}

@@ -7,6 +7,7 @@ from sleepmode.screens.projector import split_projector
 from sleepmode.screens.results import (
     BLACK_WINDOW,
     DDC_OFF,
+    DPMS_OFF,
     LEGACY_METHODS,
     METHODS,
     NIGHT_SKY,
@@ -16,6 +17,7 @@ from sleepmode.screens.results import (
 __all__ = [
     "BLACK_WINDOW",
     "DDC_OFF",
+    "DPMS_OFF",
     "LEGACY_METHODS",
     "METHODS",
     "NIGHT_SKY",

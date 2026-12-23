@@ -1,0 +1,62 @@
+/* What Nord, Tokyo Night and Midnight share: Inter, soft corners and
+   180ms motion, with Quiet Desk's spacing. themes/index.ts loads it beside
+   them; the font is self-hosted under public/fonts/inter/ (SIL OFL). */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter/inter.woff2") format("woff2");
+}
+
+@layer theme {
+  :root:is([data-theme="nord"], [data-theme="tokyo-night"], [data-theme="midnight"]) {
+    --primary-hover-mix: 14%;
+    --glow: transparent;
+    --grid: transparent;
+    /* A dark face needs less ink for the radar's rings to show. */
+    --scope-line: 30%;
+
+    --font-text: "Inter", system-ui, sans-serif;
+    --font-display: "Inter", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+    --font-body: 15px;
+    --font-small: 13px;
+    --row: 24px;
+    --tracking-label: 0.03em;
+    --tracking-heading: 0;
+
+    --sp-1: 2px;
+    --sp-2: 4px;
+    --sp-3: 6px;
+    --sp-4: 8px;
+    --sp-5: 12px;
+    --sp-6: 18px;
+    --sp-7: 24px;
+    --gutter: 24px;
+    --frame: 140ch;
+    --col: 80ch;
+    --label-col: 13ch;
+    --side-width: 348px;
+
+    --control-height: 38px;
+    --status-height: 44px;
+    --radius: 11px;
+    --radius-control: 11px;
+    --radius-panel: 14px;
+    --border-width: 1.5px;
+    --focus-width: 3px;
+
+    --ease-out: ease;
+    --duration: 180ms;
+  }
+
+  /* 4K: larger type; the layout widths are in ch, so they grow with it. */
+  @media (min-width: 2200px) {
+    :root:is([data-theme="nord"], [data-theme="tokyo-night"], [data-theme="midnight"]) {
+      --font-body: 16.5px;
+      --font-small: 14.5px;
+      --row: 26px;
+    }
+  }
+}

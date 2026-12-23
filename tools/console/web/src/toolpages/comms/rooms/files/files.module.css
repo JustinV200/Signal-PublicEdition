@@ -1,0 +1,19 @@
+/* The Files tab's own looks; the rows are the shared ones. Tokens only. */
+
+/* Other people's paths and words: every space shows, and a long one wraps, never cut. */
+.path {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.folders {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+
+/* Keeping and deleting for everyone stay well apart. */
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-6);
+}

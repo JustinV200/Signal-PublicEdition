@@ -1,0 +1,187 @@
+/* The frame's side column: Status and Settings (ds3 frame spec 3.6, 3.7). Both lie
+   flat on the page (the View sheet is the one raised block). Tokens only; every
+   state is a word and a Mark, the colours only repeat them. */
+.section {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+/* The h2 holds only its label so its accessible name stays clean; words and buttons sit beside it. */
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 2ch;
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.headWords {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 1.5ch;
+  font-size: var(--font-small);
+  color: var(--fg-2);
+}
+
+/* Status rows: the name in the label column, the words beside it; stacked on a narrow window. */
+.facts {
+  list-style: none;
+  font-size: var(--font-small);
+}
+
+.facts li {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--sp-1) 1.5ch;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.facts li:last-child {
+  border-bottom-color: transparent;
+}
+
+.key {
+  color: var(--fg-2);
+}
+
+.val {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1ch;
+  overflow-wrap: anywhere;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+}
+
+.quiet {
+  color: var(--fg-2);
+}
+
+.fix {
+  grid-column: 1 / -1;
+}
+
+/* Settings. */
+.form {
+  display: grid;
+  gap: var(--sp-5);
+}
+
+.fileGroup {
+  display: grid;
+  gap: var(--sp-5);
+}
+
+.subhead {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.field {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.fieldLabel {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+  font-size: var(--font-small);
+}
+
+.textInput,
+.numberInput {
+  height: var(--control-height);
+  padding: 0 1ch;
+  color: var(--fg);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: var(--font-small);
+}
+
+.textInput {
+  width: min(33ch, 100%);
+}
+
+.numberInput {
+  width: 8ch;
+}
+
+.hint {
+  font-size: var(--font-small);
+  color: var(--fg-2);
+}
+
+/* Flags after a control: each is words first, the colour repeats them. */
+.placeholderFlag {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.defaultFlag {
+  color: var(--fg-3);
+}
+
+.editedFlag {
+  color: var(--fg-2);
+  font-style: italic;
+}
+
+.refused {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--error);
+  font-weight: 600;
+  font-size: var(--font-small);
+}
+
+.formFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1.5ch;
+}
+
+.result {
+  display: grid;
+  gap: var(--sp-1);
+  font-size: var(--font-small);
+}
+
+.result:empty {
+  display: none;
+}
+
+.ok {
+  font-weight: 600;
+}
+
+.bad {
+  color: var(--error);
+  font-weight: 600;
+}
+
+@media (max-width: 859.98px) {
+  .facts li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

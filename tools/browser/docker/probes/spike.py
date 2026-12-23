@@ -4,7 +4,7 @@ Usage (from the repo root, with the image built):
     uv run --project tools/browser --frozen --no-sync python tools/browser/docker/probes/spike.py
 
 Starts throwaway containers from signal-browser:latest, runs the checks
-for the docker backend (refdocs/research/docker-browser.md) plus the relay and
+of phase 0, plus the relay and
 exposure checks, and removes every container it started. Never touches the
 desktop browser or its profile.
 """

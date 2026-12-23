@@ -1,3 +1,2 @@
-// A tool's setup steps and their controls, and the console's live claim link.
-export { CLAIM_STEP_ID, ClaimLink } from "./ClaimLink";
+// A tool's setup steps and their controls.
 export { StepRow } from "./StepRow";

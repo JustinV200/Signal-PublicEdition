@@ -1,0 +1,98 @@
+/* The question dock's cell and strip (ds2 6.1). Tokens only; the dialog's own
+   look is dialog/dialog.module.css. */
+
+/* The positioned, non-scrolling cell the dock stands in: the children keep
+   the row the cell took over (the first child fills it; a phone's composer or
+   result strip gets an auto row under it). */
+.cell {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+}
+
+/* A .frame child keeps the full width here, as in the shells' own rows. */
+.cell > :global(.frame) {
+  margin-right: 0;
+}
+
+/* Bottom right of the cell, standing on what's under it. It no longer docks on
+   Home (see .inline); this is Settings and tool pages.
+   --dock-lift (a tool page's chat strip height, set by the frame) raises it and shortens the cap, so
+   it stands above that strip and never rises under the header. z-index 5: u04's popover (6, same sheet) opens over it (ds2 4.2). Capped at
+   the cell's height, so it never covers the header; a flex column, so the dialog shrinks to fit and scrolls inside. */
+.dock {
+  position: absolute;
+  right: var(--gutter);
+  bottom: calc(var(--sp-4) + var(--dock-lift, 0px));
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: calc(100% - 2 * var(--gutter));
+  max-height: calc(100% - var(--dock-lift, 0px) - 2 * var(--sp-4));
+}
+
+/* Home's pinned stack: in flow under the approval cards, covering nothing. */
+.inline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* The phone's sheet: full width over the bottom of the tab and the message box, above the tab bar, while the dialog shows. */
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--gutter) var(--sp-4);
+  max-height: 100%;
+}
+
+/* The strip: in flow, covering nothing, in the row right under `main`, which alone
+   shrinks to make room. The approval cards and the message box are placed in the row
+   after it, so while the log has room to give, a strip that comes or goes never moves Allow
+   or Deny. With neither, it sits just above the tab bar. */
+.sheet.collapsed {
+  grid-row: 2;
+  position: static;
+  padding-top: var(--sp-2);
+}
+
+/* The hidden strip, replacing the dialog while it is collapsed. */
+.strip,
+.stripPhone {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  padding: var(--sp-2) var(--sp-5);
+  color: var(--fg);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-sheet);
+  font-size: var(--font-small);
+}
+
+.stripPhone {
+  justify-self: stretch;
+  min-height: var(--control-height);
+}
+
+.stripPhone .show {
+  margin-left: auto;
+}
+
+.mark {
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-weight: 700;
+}

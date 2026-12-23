@@ -1,0 +1,83 @@
+/* The tree's own bits beyond agents.module.css's rows: the header line with its action, the
+   Pinned group title, the state and unread badge column, and a subagent row that is a button.
+   Tokens only; nothing here carries meaning by colour alone. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  padding-right: var(--sp-5);
+}
+
+.groupTitle {
+  margin: 0;
+  padding: 0 var(--sp-5);
+  color: var(--fg-2);
+  font: 600 var(--font-small) / var(--row) var(--font-text);
+}
+
+/* The state (and `N new`) in the row's state cell. The words may wrap, so a long
+   `inactive · idle since yesterday 14:05` never pushes the row sideways at phone width. */
+.stateGroup {
+  grid-area: state;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2) var(--sp-4);
+  min-width: 0;
+  text-align: right;
+}
+
+.stateGroup > span:not(.unread) {
+  white-space: normal;
+}
+
+/* `● 2 new`: the number and the word say it; the outline and fill only repeat it. */
+.unread {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-4);
+  border: var(--border-width) solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-size: var(--font-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A subagent row that opens its transcript: a button, so it shows the pointer, hover and focus. */
+.subButton {
+  font: inherit;
+  cursor: pointer;
+}
+
+.subButton:hover {
+  background: var(--bg-3);
+}
+
+/* Phone widths: a 44px touch target. */
+@media (max-width: 720px) {
+  .subButton {
+    min-height: 44px;
+  }
+}
+
+/* Why the agent was moved off a local model, under the row's buttons. */
+.moved {
+  margin: 0;
+  padding: 0 var(--sp-5) var(--sp-2) var(--sp-7);
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* Under a private job's row: the lock and the word, and why it waits. */
+.private {
+  margin: 0;
+  padding: 0 1ch var(--sp-1);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}

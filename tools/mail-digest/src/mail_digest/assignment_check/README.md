@@ -1,6 +1,6 @@
 # mail_digest.assignment_check
 
-Checker v2 (`refdocs/research/checker-v2.md`): an on-demand read of the owner's course sites (Moodle and Google Classroom) into `life/`. Only the owner starts it, and it's never scheduled.
+Checker v2: an on-demand read of the owner's course sites (Moodle and Google Classroom) into `life/`. Only the owner starts it, and it's never scheduled.
 
 ## Command
 
@@ -13,11 +13,13 @@ uv run --project tools/mail-digest --frozen --no-sync assignment-check --dry-run
 uv run --project tools/mail-digest --frozen --no-sync assignment-check --sign-in-test  # open each site's first page once
 ```
 
+The voice brain runs the `--now` form when the owner asks to check the owner's assignments. The log is `tools/mail-digest/.state/assignment-check/assignment-check.log`.
+
 ## Config
 
-Your sites and courses live in `tools/mail-digest/assignment-check.toml` (gitignored), loaded and checked by `check_config.py`: the Moodle and Classroom base URLs (https only), the school Google account, and one `"tag:id"` (Moodle) or `"tag:id:class name"` (Classroom) entry per course. The browser side lives in `tools/browser/browser-checker-moodle.toml` and `browser-checker-classroom.toml` (also gitignored). `setup mail-digest` copies all three from their `*.example.toml` files, asks for every value, then offers `--sign-in-test`. Duo is yours alone: the visit waits while you approve on your phone, and nothing ever types a code.
+The sites and courses live in `tools/mail-digest/assignment-check.toml`, loaded and checked by `check_config.py`: the Moodle and Classroom base URLs (https only), the school Google account, one `"tag:id"` (Moodle) or `"tag:id:class name"` (Classroom) entry per course, and optionally the school's mail domain, which the mail digest uses. The browser side lives in `tools/browser/browser-checker-moodle.toml` and `browser-checker-classroom.toml`. `setup mail-digest` creates any of the three that's missing from its `*.example.toml` file and asks for every value, then `--sign-in-test` proves the sign-in works. Duo is yours alone: the visit waits while you approve on your phone, and nothing ever types a code.
 
-The voice brain runs the `--now` form when the owner asks to check the owner's assignments. The log is `tools/mail-digest/.state/assignment-check/assignment-check.log`.
+A missing or broken config, or one with no course in it, stops the check before anything runs: it's logged and spoken. A site with no course is skipped. One visit holds 12 pages, so a site takes at most 4 courses. The mail digest still reads the school's domain from a file with no courses (between terms).
 
 ## What a check does
 
@@ -34,6 +36,7 @@ It shares `.state/run.lock`, `state.json`'s review flags and announced keys, and
 
 - `main(argv=None)`: the CLI.
 - `run_check(deps)` with `CheckDeps` returns `CheckOutcome(exit_code, lines)`. `live.default_deps()` is the real world.
+- `load_check_config(path)` returns a `CheckConfig` or raises `CheckConfigError`.
 
 ## Files
 

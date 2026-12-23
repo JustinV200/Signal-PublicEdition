@@ -42,7 +42,7 @@ async def test_shutdown_after_done_keeps_the_run_done(config, phases, wait_until
     async def done_then_notify(ctx, agents, hooks) -> None:
         ctx.manifest.status, ctx.manifest.percent = Status.DONE, 100
         await hooks.on_update(ctx.manifest)
-        await asyncio.sleep(1)  # notifier.done's console subprocess, cut off by shutdown
+        await asyncio.sleep(1)  # a slow notifier.done, cut off by shutdown
 
     phases.run_pipeline = done_then_notify
     daemon = await start_daemon(config, phases.backend())

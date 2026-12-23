@@ -6,7 +6,7 @@ page_tools (snapshot, find, wait_for, screenshot), pointer_tools (click,
 click_at, drag, hover, scroll), action_tools (type_text, select_option,
 press_key), dialog_tools (answer_dialog), and, only on a server with the
 vault (the desktop one), file_tools (upload_file, read_download) and
-credential_tools (list_credentials, fill_login).
+credential_tools (list_credentials, fill_login, request_login).
 """
 
 from mcp.server.mcpserver import MCPServer
@@ -35,7 +35,7 @@ def register_tools(
     Args:
         server: The MCP server.
         runner: Runs every tool's action.
-        has_vault: Also register list_credentials and fill_login, point
+        has_vault: Also register list_credentials, fill_login and request_login, point
             type_text at fill_login, and register upload_file and read_download
             (the desktop server; the docker one has no vault, refuses uploads
             and saves no downloads).

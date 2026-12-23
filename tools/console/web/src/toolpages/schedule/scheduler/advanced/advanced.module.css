@@ -1,0 +1,164 @@
+/* The Advanced block's Allowed commands and Caps (ds7 6). Tokens only. A state, a result and a
+   refusal are always words with a mark; the tone only repeats them. */
+.advanced {
+  display: grid;
+  gap: var(--sp-4);
+  container-type: inline-size;
+  container-name: schedadv;
+}
+
+.subhead {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.block {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.quiet {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.stateLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75ch;
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.toneOk {
+  color: var(--ok);
+}
+
+.toneWarn {
+  color: var(--warn);
+}
+
+.toneError {
+  color: var(--error);
+}
+
+.rows {
+  display: grid;
+  list-style: none;
+  font-size: var(--font-small);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-1) 2ch;
+  align-items: center;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) 1.5ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.acts,
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+}
+
+.rowError {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--error);
+  font-weight: 600;
+}
+
+.form {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.field {
+  display: grid;
+  gap: var(--sp-1);
+  font-size: var(--font-small);
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field input {
+  height: var(--control-height);
+  max-width: 33ch;
+  padding: 0 1ch;
+  color: var(--fg);
+  font-size: var(--font-small);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.field [aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.fieldError {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--error);
+  font-weight: 600;
+}
+
+.status {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr);
+  gap: var(--sp-1) 2ch;
+  font-size: var(--font-small);
+}
+
+.facts dt {
+  color: var(--fg-2);
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1.5ch;
+  overflow-wrap: anywhere;
+}
+
+@container schedadv (max-width: 720px) {
+  .row,
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .field input {
+    max-width: none;
+  }
+}

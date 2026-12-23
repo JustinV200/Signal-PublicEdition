@@ -1,0 +1,10 @@
+<!doctype html>
+<html>
+<head><title>Slow post frame fixture</title></head>
+<body>
+  <h1>Slow frame host</h1>
+  <iframe title="form frame" src="/post_form.html"></iframe>
+  <!-- Holds the page's load event back. -->
+  <img alt="" src="/slow?ms=2500">
+</body>
+</html>

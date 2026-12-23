@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "question": "Should I rewrite my working Python side project in Rust over winter break?",
+  "question": "Should I rewrite my working Python side project in Rust over the holidays?",
   "created": "2026-12-07T15:02:11-05:00",
   "president": {"name": "President Fable", "model": "fable"},
   "members": [
@@ -24,10 +24,10 @@
     {
       "n": 1,
       "remarks": [
-        {"before": "rebuttals", "text": "For the record: the only slow part is the loop that redraws the chart. Everything else feels fine. Also, I would like to actually have a winter break."}
+        {"before": "rebuttals", "text": "For the record: the only slow part is the loop that redraws the chart. Everything else feels fine. Also, I would like to actually have a holiday."}
       ],
       "openings": [
-        {"member": "m1", "headline": "No rewrite. Spend the break shipping the two features users keep asking for.", "text": "The project works. People use it. A rewrite ships nothing new for a month and then, if we are lucky, ships the same thing again with a crab on it. Winter break is three weeks of rare free time. Spend it on the two features users keep asking for. Rust will still exist in the spring. My answer: no rewrite, ship features."},
+        {"member": "m1", "headline": "No rewrite. Spend the break shipping the two features users keep asking for.", "text": "The project works. People use it. A rewrite ships nothing new for a month and then, if we are lucky, ships the same thing again with a crab on it. The holidays are rare free time. Spend it on the two features users keep asking for. Rust will still exist in the spring. My answer: no rewrite, ship features."},
         {"member": "m2", "headline": "Rewrite all of it in Rust: argue with the compiler now, not production later.", "text": "Last month this project crashed on a None that a type checker would have caught before lunch. Python lets you write the bug today and meet it in production. Rust makes you argue with the compiler now, which is cheaper than arguing with a stack trace later. Break is the one time there is room for the learning curve. My answer: rewrite it, all of it, properly."},
         {"member": "m3", "headline": "Do nothing. It works, and a break is called a break for a reason.", "text": "I notice nobody has said what is wrong with the thing. It works. A rewrite is forty hours to arrive where we already are. New features are also work nobody has proven is needed. My answer: do nothing. Close the laptop. The cheapest, most reliable code change is the one that stays unwritten, and the break is called a break for a reason."},
         {"member": "m4", "headline": "Rust or Python matters less than tests, a deadline and paying down debt.", "text": "Doing nothing is also a decision, and it bills monthly. The code has no tests, one 900-line file, and a dependency two major versions behind. Whether the language is Python or Rust matters less than whether anyone can change it safely a year from now. My answer: if there is a rewrite, it gets a hard deadline and tests; if not, pay down the debt we already have."},
@@ -42,7 +42,7 @@
       ],
       "proposals": [
         {"id": "p1", "author": "m1", "title": "Ship Python, skip the rewrite", "text": "Keep the project in Python. No rewrite over break. Add a type checker in one evening, then spend the break shipping the two most-requested features."},
-        {"id": "p2", "author": "m2", "title": "Full Rust rewrite", "text": "Rewrite the whole project in Rust over winter break, module by module, with the Python version frozen until the Rust one passes the same manual checks."},
+        {"id": "p2", "author": "m2", "title": "Full Rust rewrite", "text": "Rewrite the whole project in Rust over the holidays, module by module, with the Python version frozen until the Rust one passes the same manual checks."},
         {"id": "p3", "author": "m3", "title": "Do nothing", "text": "Change nothing over break. Revisit in January only if someone other than the author complains about speed."},
         {"id": "p4", "author": "m4", "title": "Rewrite with a deadline", "text": "Rewrite in Rust only with a written definition of done, tests first, and a hard stop on day 14. If it is not done by then, the Python version stays and the Rust branch is deleted."},
         {"id": "p5", "author": "m5", "title": "Profile first", "text": "Spend one afternoon profiling. Decide on a rewrite only after the numbers are in, and write the numbers down."}
@@ -99,13 +99,13 @@
         {"round": 1, "counts": {"p6": 1, "p7": 0, "p8": 1, "p9": 3, "p10": 0}, "eliminated": null}
       ],
       "resolution": {"proposal": "p9"},
-      "president": {"decision": "sign", "reason": "Signed. This one measures before it cuts, which is what Sen. Sure-Twice asked for in session one. It tries Sen. Occam's boring fix first, keeps Sen. Borrow-Checker's Rust for the one place it could matter, carries Sen. Techdebt's stop date, and still ships, which should let Sen. Fridays sleep. It also returns a week of winter break to the citizen in the gallery, who asked for it. So ordered."}
+      "president": {"decision": "sign", "reason": "Signed. This one measures before it cuts, which is what Sen. Sure-Twice asked for in session one. It tries Sen. Occam's boring fix first, keeps Sen. Borrow-Checker's Rust for the one place it could matter, carries Sen. Techdebt's stop date, and still ships, which should let Sen. Fridays sleep. It also returns a week of the holidays to the citizen in the gallery, who asked for it. So ordered."}
     }
   ],
   "final": {
     "outcome": "signed",
     "proposal": "p9",
     "text": "Merging m3 and m5. Day 1: profile the redraw loop and write down a target frame time. Days 2 and 3: try the cheap Python fix. Only if it misses the target, port that one loop to Rust, with a hard stop on day 10. Whatever happens, the last week of break is a break.",
-    "reason": "Signed. This one measures before it cuts, which is what Sen. Sure-Twice asked for in session one. It tries Sen. Occam's boring fix first, keeps Sen. Borrow-Checker's Rust for the one place it could matter, carries Sen. Techdebt's stop date, and still ships, which should let Sen. Fridays sleep. It also returns a week of winter break to the citizen in the gallery, who asked for it. So ordered."
+    "reason": "Signed. This one measures before it cuts, which is what Sen. Sure-Twice asked for in session one. It tries Sen. Occam's boring fix first, keeps Sen. Borrow-Checker's Rust for the one place it could matter, carries Sen. Techdebt's stop date, and still ships, which should let Sen. Fridays sleep. It also returns a week of the holidays to the citizen in the gallery, who asked for it. So ordered."
   }
 }

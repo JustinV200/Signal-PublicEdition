@@ -8,10 +8,11 @@ or the CLI needs to pick a session to resume.
 """
 
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 
-from claude_agent_sdk import SDKSessionInfo, get_session_info, list_sessions
-
+from claude_sessions.agents.claude import SDKSessionInfo, get_session_info, list_sessions
+from claude_sessions.repos.room_sessions import RoomAnswer, room_answer, transcripts_by_id
 from claude_sessions.text import truncate
 
 DEFAULT_SESSION_LIMIT = 20
@@ -49,11 +50,19 @@ def list_transcripts(
 
     Returns:
         Summaries sorted newest first. Worktree sessions are left out so a
-        repo's list only shows sessions that ran in that folder.
+        repo's list only shows sessions that ran in that folder, and sessions that
+        answered a room are left out too.
     """
     directory = str(repo_path) if repo_path is not None else None
-    infos = list_sessions(directory=directory, limit=limit, include_worktrees=False)
-    return [_summarize(info) for info in infos]
+    # All of them, once: the SDK reads every transcript on each call, whatever the limit.
+    sessions = list_sessions(directory=directory, include_worktrees=False)
+    index = transcripts_by_id()
+    offered = (
+        info
+        for info in sessions
+        if room_answer(info.session_id, index=index) is RoomAnswer.NOT_ROOM
+    )
+    return [_summarize(info) for info in islice(offered, limit)]
 
 
 def find_transcript_cwd(session_id: str) -> Path | None:

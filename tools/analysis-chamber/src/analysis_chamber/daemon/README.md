@@ -8,9 +8,15 @@ The contract is in [../../../DESIGN.md](../../../DESIGN.md).
 
 `from analysis_chamber.daemon import serve, start_daemon, RunningDaemon, Backend, DaemonClient, DaemonError, DaemonNotRunningError`
 
-- `serve(config)`: rotating log in `log_dir/analysis-chamber.log`, puts the process in a
-  kill-on-close Windows job (gpu's `KillOnCloseJob`; agent CLIs die with it), then runs
-  until interrupted.
+- `serve(config)`: rotating log in `log_dir/analysis-chamber.log`, gives a console-less
+  (pythonw) daemon a hidden console that ignores Ctrl+C (so agent CLIs and uv calls open no
+  Windows Terminal window, whose closing killed them with 0xC000013A), puts the process in a
+  kill-on-close job (gpu's `KillOnCloseJob`) so agent CLIs die with it, then runs until
+  interrupted. On POSIX there is no job: the daemon leads its own process group, SIGTERM
+  becomes a normal exit, and the exit hook stops the group (SIGTERM, then SIGKILL after 3 s) and the daemon exits 0.
+  A daemon run by hand in a terminal stays in the shell's group (Ctrl+C works), so a hard kill can
+  orphan its agent CLIs. A SIGKILL of the daemon skips the exit hook; under systemd,
+  `KillMode=control-group` covers that.
 - `await start_daemon(config, backend) -> RunningDaemon` (`.port`, `await .close()`):
   takes an exclusive lock on `state_dir/daemon.lock` (a second daemon fails), resumes runs,
   binds 127.0.0.1 on a random port, writes `state_dir/daemon.json` `{port, token, pid}`
@@ -28,7 +34,7 @@ The contract is in [../../../DESIGN.md](../../../DESIGN.md).
   `drive_run` (one run's task), `persist` (leak guard before every manifest write),
   `placement` (new-run path checks, atomic move at approval), views.
 - `state_file.py`, `client.py`, `serve.py`, `wiring.py`, `logs.py`, `process.py` (daemon lock,
-  kill-on-close job).
+  kill-on-close job), `console.py` (hidden console).
 
 ## Rules it enforces
 

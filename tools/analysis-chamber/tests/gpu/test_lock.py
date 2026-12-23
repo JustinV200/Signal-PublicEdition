@@ -61,6 +61,7 @@ def _is_alive(pid):
     return str(pid) in out.stdout
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows job objects (tasklist)")
 def test_run_locked_child_dies_when_wrapper_is_killed(tmp_path):
     wrapper = subprocess.Popen(
         [sys.executable, "-c", WRAPPER, str(tmp_path)], stdout=subprocess.PIPE, text=True

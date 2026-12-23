@@ -1,0 +1,48 @@
+/* The room's skill rows. A member's words wrap inside their own row; tokens only. */
+.list,
+.paths {
+  display: grid;
+  gap: var(--sp-2);
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  gap: var(--sp-1);
+  justify-items: start;
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.words,
+.paths {
+  overflow-wrap: anywhere;
+  font-size: var(--font-small);
+}
+
+.clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.meta {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1.5ch;
+}
+
+/* A button whose words are longer than a phone is wide wraps them, never cuts them off. */
+.wraps button {
+  height: auto;
+  min-height: var(--control-height);
+  white-space: normal;
+  text-align: left;
+}

@@ -10,31 +10,51 @@ Price facts (spec 7.9, "priced in"): each flagged symbol gets a day summary from
 request's day stats (one Alpaca snapshot fetch per escalation, shared by every book), with
 the last price from the live stream when there is one; each news flag gets its age and
 the move since publish (the watcher's price at publish) and since the previous close.
+
+Earnings (Finnhub, cycles/earnings.py): held and flagged stocks' report dates and recent
+quarters, plus watchlist stocks reporting soon.
+
+Idle cash (premarket only): when the active sleeve (book value less the core reserve, per
+core symbol the larger of target and market value, as broker.snapshot counts it) has had
+under IDLE_INVESTED_SHARE in positions for IDLE_NUDGE_DAYS trading days in a row
+(books.idle_days, closed-market days from the market calendar skipped), the pack carries
+an IdleCash note.
+
+Research: today's brief rides in every pack, with the morning's held-position reviews cut
+to the book's own sleeve positions.
 """
 
+import logging
 from collections.abc import Mapping
-from dataclasses import dataclass, field
-from datetime import datetime
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime
 from decimal import Decimal
 
 from trading_desk.agents.context import (
+    TRIGGER_PREMARKET,
     BookNumbers,
     ContextPack,
     CoreLine,
     FlagLine,
+    IdleCash,
     PositionLine,
     PriceSummary,
+    ResearchBrief,
     WatchEntry,
     news_facts,
 )
-from trading_desk.books import MARKET_TZ
+from trading_desk.books import MARKET_TZ, idle_days
 from trading_desk.broker import decimal_field, signed_qty, symbol_key
 from trading_desk.config import Book
 from trading_desk.daemon.cycles.book_view import BookView
 from trading_desk.daemon.cycles.desk import Desk
+from trading_desk.daemon.cycles.earnings import pack_earnings
 from trading_desk.daemon.cycles.research import todays_brief
+from trading_desk.daemon.market_calendar import session_on
 from trading_desk.guards import pot_cap
 from trading_desk.watcher import DayStats, Flag
+
+logger = logging.getLogger(__name__)
 
 TRIAGE_NOTE = "triage_note"
 TRIAGE_NOTE_DETAIL = "why Haiku triage escalated (model-written)"
@@ -42,6 +62,11 @@ STOCK_STREAM = "stocks_stream"
 CRYPTO_STREAM = "crypto_stream"
 # Ranked watchlist entries passed to the decider (best first); keeps the pack small.
 WATCHLIST_LIMIT = 15
+# The active sleeve is idle while under this share of it is in positions; the premarket
+# pack nudges after this many idle trading days in a row.
+IDLE_INVESTED_SHARE = Decimal("0.25")
+IDLE_NUDGE_DAYS = 3
+PERCENT = 100
 
 
 @dataclass(frozen=True)
@@ -86,24 +111,95 @@ def build_pack(desk: Desk, book: str, view: BookView, request: CycleRequest) -> 
     # its position stays listed; one dropped from the config stays core until sold).
     core_keys = view.core_symbols
     positions = tuple(_position(p) for p in view.account.positions)
+    watchlist = _watchlist(desk)
+    focus = [p.symbol for p in positions] + [flag.symbol for flag in request.flags]
+    sleeve = tuple(p for p in positions if symbol_key(p.symbol) not in core_keys)
+    core = _core_lines(config, numbers.pot_cap, positions, core_keys)
+    sleeve_value = numbers.pot_cap - _reserve(core)
     return ContextPack(
         book=book,
         preset=config.preset,
         mode=config.mode,
         numbers=numbers,
         # The core's positions are code's: shown only in the core section.
-        positions=tuple(p for p in positions if symbol_key(p.symbol) not in core_keys),
+        positions=sleeve,
         open_trades=view.open_trades,
-        core=_core_lines(config, numbers.pot_cap, positions, core_keys),
-        watchlist=_watchlist(desk),
+        core=core,
+        watchlist=watchlist,
         flags=_flag_lines(request, {symbol_key(p.symbol): p for p in prices}, now),
         stale_sources=desk.state.stale_sources,
         trigger=request.trigger,
         now=now,
         prices=prices,
         todays_trades=view.todays_trades,
-        research=todays_brief(desk),
+        research=_book_research(todays_brief(desk), sleeve),
+        earnings=pack_earnings(desk, focus, [entry.symbol for entry in watchlist]),
+        idle_cash=_idle_cash(desk, view, sleeve_value, sleeve, now.date())
+        if request.trigger == TRIGGER_PREMARKET
+        else None,
     )
+
+
+def _reserve(core: tuple[CoreLine, ...]) -> Decimal:
+    """The core reserve: per core line the larger of its target and its market value."""
+    return sum((max(line.target_value, line.market_value) for line in core), Decimal(0))
+
+
+def _idle_cash(
+    desk: Desk,
+    view: BookView,
+    sleeve_value: Decimal,
+    sleeve: tuple[PositionLine, ...],
+    today: date,
+) -> IdleCash | None:
+    """_idle_note, or None (logged) if it fails: the nudge is optional and run_decision
+    has no guard around build_pack."""
+    try:
+        return _idle_note(desk, view, sleeve_value, sleeve, today)
+    except Exception:  # noqa: BLE001 - an optional nudge must never stop a decision
+        logger.exception("idle-cash note failed; deciding without it")
+        return None
+
+
+def _idle_note(
+    desk: Desk,
+    view: BookView,
+    sleeve_value: Decimal,
+    sleeve: tuple[PositionLine, ...],
+    today: date,
+) -> IdleCash | None:
+    """The idle-cash note, or None unless the sleeve is idle now and was for
+    IDLE_NUDGE_DAYS trading days before today (a sleeve with no value is never idle)."""
+    if sleeve_value <= 0:
+        return None
+    invested = sum((abs(p.market_value) for p in sleeve), Decimal(0))
+    floor = sleeve_value * IDLE_INVESTED_SHARE
+    if invested >= floor:
+        return None
+    # desk.calendar reaches back past the look-back (market_calendar.PAST_DAYS); without
+    # one (fetch failed) closed days fall back to weekends only.
+    days = idle_days(
+        view.sleeve_spans,
+        view.first_day,
+        today,
+        floor,
+        lambda day: session_on(day, desk.calendar) is not None,
+    )
+    if days < IDLE_NUDGE_DAYS:
+        return None
+    share = float(invested / sleeve_value * PERCENT)
+    return IdleCash(round(sleeve_value - invested, 2), round(share, 1), days)
+
+
+def _book_research(
+    brief: ResearchBrief | None, positions: tuple[PositionLine, ...]
+) -> ResearchBrief | None:
+    """The day's brief with only the morning reviews of this book's own sleeve positions."""
+    if brief is None:
+        return None
+    held = {symbol_key(p.symbol) for p in positions}
+    reviews = tuple(r for r in brief.holdings if symbol_key(r.symbol) in held)
+    return replace(brief, holdings=reviews)
 
 
 def _core_lines(

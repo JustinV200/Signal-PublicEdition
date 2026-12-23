@@ -1,0 +1,192 @@
+/* The analysis chamber's runs (ds3 agents spec 3). Tokens only; a status is a word and a
+   Mark, the colours only repeat them. A row: tag, question, percent and buttons on the
+   first line, then the phase strip, meta line and Details under the question. */
+.runs {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.counts {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.rows {
+  list-style: none;
+}
+
+/* The bottom hairline is the progress bar (2px, to --pct). */
+.row {
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--rule);
+  background: linear-gradient(var(--accent), var(--accent)) left bottom / var(--pct, 0%) 2px
+    no-repeat;
+}
+
+.line1 {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr) auto auto;
+  gap: 0 1.5ch;
+  align-items: baseline;
+}
+
+.tag {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.tagState {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5ch;
+}
+
+.queue {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+
+/* Two lines at most; the full text is the tooltip. */
+.question {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.pct {
+  font-size: var(--font-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.phases,
+.meta,
+.caption,
+.detailSlot {
+  grid-column: 2 / -1;
+}
+
+.phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5ch;
+  margin-top: var(--sp-1);
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.phase,
+.current {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+}
+
+.current {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  grid-column: 2 / -1;
+  color: var(--error);
+  font-weight: 600;
+}
+
+.meta .error {
+  grid-column: auto;
+}
+
+.caption {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1ch;
+  grid-column: 4;
+  grid-row: 1;
+  justify-self: end;
+}
+
+/* While Cancel asks, the question and its Yes / No take the row under line 3. */
+.asking {
+  grid-column: 2 / -1;
+  grid-row: auto;
+  justify-self: start;
+  margin-top: var(--sp-2);
+}
+
+.detailSlot {
+  margin-top: var(--sp-3);
+}
+
+@media (max-width: 859.98px) {
+  .line1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .phases,
+  .meta,
+  .caption,
+  .detailSlot,
+  .error {
+    grid-column: 1;
+  }
+
+  .acts,
+  .asking {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+    margin-top: var(--sp-2);
+  }
+
+  .pct {
+    justify-self: start;
+  }
+}
+
+/* Phone width: a question wraps to three lines before its ellipsis (agents spec 4). */
+@media (max-width: 719.98px) {
+  .question {
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* Hide all failed, Show hidden and the display-only note. */
+.hideBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+}
+
+.hideNote {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* A hidden run shown again: the word carries it. */
+.hiddenWord {
+  color: var(--fg);
+  font-weight: 600;
+}

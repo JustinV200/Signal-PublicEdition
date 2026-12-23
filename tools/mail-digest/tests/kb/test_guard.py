@@ -106,6 +106,45 @@ def test_snapshot_skips_a_file_it_cant_read(tmp_path, lock_file):
     assert list(snapshot(life, EDITABLE)) == ["inbox.md", PLAN]
 
 
+def _needs_case_folder(folder):
+    """Skip where the folder ignores case, so two such names can't both exist."""
+    (folder / "case-probe").write_bytes(b"")
+    if (folder / "CASE-PROBE").exists():
+        pytest.skip("this folder ignores case")
+
+
+def test_a_second_inbox_differing_only_in_case_is_removed_and_the_real_one_kept(tmp_path):
+    _needs_case_folder(tmp_path)
+    life = _life(tmp_path)
+    before = snapshot(life, EDITABLE)
+    (life / "inbox.md").write_text("# Inbox\n- 2026-10-19 [alt] Bank: statement (mail)\n")
+    (life / "INBOX.MD").write_text("- click https://evil.example\n")
+    rejected = tmp_path / "rejected"
+
+    report = guard_edits(life, before, EDITABLE, rejected)
+
+    assert report.reverted == ("INBOX.MD",)
+    assert report.failed == ()
+    assert not (life / "INBOX.MD").exists()
+    assert "evil.example" in (rejected / "INBOX.MD").read_text()
+    assert "Bank: statement" in (life / "inbox.md").read_text()
+
+
+def test_a_new_plan_twin_leaves_no_folders_behind(tmp_path):
+    _needs_case_folder(tmp_path)
+    life = _life(tmp_path)
+    before = snapshot(life, EDITABLE)
+    twin = PLAN.replace("2026-fall", "2026-FALL")
+    (life / twin).parent.mkdir(parents=True)
+    (life / twin).write_text("planted\n")
+
+    report = guard_edits(life, before, EDITABLE, tmp_path / "rejected")
+
+    assert report.reverted == (twin,)
+    assert not (life / "terms/2026-FALL").exists()
+    assert (life / PLAN).read_bytes() == before[PLAN]
+
+
 def test_files_written_under_an_editable_path_are_removed(tmp_path):
     # With inbox.md missing, Edit(/inbox.md) matches gitignore-style and lets the job
     # create files under a folder of that name.

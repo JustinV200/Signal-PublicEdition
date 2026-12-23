@@ -3,11 +3,14 @@
 The rules are copied from tools/browser's actions/local_files/checked_read.py
 (tools stay standalone, so it isn't imported). A file is read only when all of
 these hold:
-- before any filesystem call, the path is a plain drive-letter path (no UNC
-  share, which would open an SMB connection and leak an NTLM handshake, no
-  \\?\\ or \\.\\ prefix, no device name such as CON or nul.txt, no ":" past
-  the drive) whose normalized form is inside one of the [uploads] roots;
-- no part of it, walked from the drive root down with lstat before anything
+- before any filesystem call, the path is a plain absolute path whose
+  normalized form is inside one of the [uploads] roots. On Windows that means
+  a drive-letter path (no UNC share, which would open an SMB connection and
+  leak an NTLM handshake, no \\?\\ or \\.\\ prefix, no device name such as CON
+  or nul.txt, no ":" past the drive). On Linux and macOS it means a path that
+  starts with a single "/", with no ".." part and no NUL byte (a relative path
+  or "~" is refused, not expanded);
+- no part of it, walked from the root down with lstat before anything
   follows a link, is a symlink, junction or other reparse point;
 - it resolves to itself: no 8.3 short name or other redirect on the way;
 - it is inside one of the roots (after resolving them);
@@ -69,9 +72,14 @@ DRIVE_PATH_RE = re.compile(r"[A-Za-z]:[\\/](?![\\/])")
 # The same set as download_names.RESERVED_NAMES, superscript digits included.
 DEVICE_NAME_RE = re.compile(r"con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9¹²³]", re.IGNORECASE)
 
-NOT_ABSOLUTE = (
+IS_WINDOWS = os.name == "nt"
+NOT_ABSOLUTE_WINDOWS = (
     "refused: give the file's full path on a drive (e.g. C:\\Users\\you\\Signal\\life\\...); "
     "network shares and device paths are never opened"
+)
+NOT_ABSOLUTE_POSIX = (
+    "refused: give the file's full path starting with / (e.g. /home/me/Signal/life/...), "
+    "with no .. in it"
 )
 DEVICE_NAME = "refused: that names a Windows device or a data stream, not a file"
 NOT_FOUND = "refused: no such file"
@@ -97,18 +105,21 @@ class CheckedFile(NamedTuple):
     mime: str
 
 
-def read_checked_file(path: str, roots: Sequence[Path], max_bytes: int) -> CheckedFile:
+def read_checked_file(
+    path: str, roots: Sequence[Path], max_bytes: int, windows: bool = IS_WINDOWS
+) -> CheckedFile:
     """Check `path` against the rules (module docstring) and read it once.
 
     Args:
         path: The path the model gave.
         roots: The folders the file may come from (absolute).
         max_bytes: The size cap for this file.
+        windows: Which path rules apply to `path`'s shape; tests set it to try both.
 
     Raises:
         FileRefused: With the reason the file is refused.
     """
-    given = _plain_drive_path(path)
+    given = _plain_path(path, windows)
     # Lexical first, so nothing outside the roots is ever touched on disk.
     _ensure_inside(Path(os.path.abspath(given)), [Path(os.path.abspath(root)) for root in roots])
     resolved = _resolve_directly(given)
@@ -123,15 +134,19 @@ def read_checked_file(path: str, roots: Sequence[Path], max_bytes: int) -> Check
     return CheckedFile(resolved.name, data, mime)
 
 
-def _plain_drive_path(path: str) -> Path:
+def _plain_path(path: str, windows: bool) -> Path:
     """`path` as a Path, checked without touching the filesystem.
 
     Raises:
-        FileRefused: NOT_ABSOLUTE for anything but a plain drive-letter path,
-            DEVICE_NAME for a device name or a ":" past the drive.
+        FileRefused: NOT_ABSOLUTE_* for anything but a plain absolute path of this
+            platform, DEVICE_NAME for a Windows device name or a ":" past the drive.
     """
+    if "\0" in path:
+        raise FileRefused(NOT_ABSOLUTE_WINDOWS if windows else NOT_ABSOLUTE_POSIX)
+    if not windows:
+        return _plain_posix_path(path)
     if not DRIVE_PATH_RE.match(path):
-        raise FileRefused(NOT_ABSOLUTE)
+        raise FileRefused(NOT_ABSOLUTE_WINDOWS)
     given = Path(path)
     for part in given.parts[1:]:
         # Windows reads the name before the first dot, trailing spaces dropped:
@@ -140,8 +155,20 @@ def _plain_drive_path(path: str) -> Path:
             raise FileRefused(DEVICE_NAME)
     # abspath is lexical (GetFullPathNameW); it must still give a drive path.
     if not DRIVE_PATH_RE.match(os.path.abspath(given)):
-        raise FileRefused(NOT_ABSOLUTE)
+        raise FileRefused(NOT_ABSOLUTE_WINDOWS)
     return given
+
+
+def _plain_posix_path(path: str) -> Path:
+    """A POSIX path that starts with one "/" and has no ".." part.
+
+    Raises:
+        FileRefused: NOT_ABSOLUTE_POSIX.
+    """
+    # "//x" is implementation-defined on POSIX (a network path on some systems).
+    if not path.startswith("/") or path.startswith("//") or ".." in path.split("/"):
+        raise FileRefused(NOT_ABSOLUTE_POSIX)
+    return Path(path)
 
 
 def _ensure_inside(path: Path, roots: Sequence[Path]) -> None:
@@ -174,8 +201,9 @@ def _resolve_directly(given: Path) -> Path:
         resolved = given.resolve(strict=True)
     except (OSError, RuntimeError):
         raise FileRefused(NOT_FOUND) from None
-    if _folded(resolved) != _folded(absolute) or ":" in resolved.name:
-        raise FileRefused(NOT_DIRECT)  # ":" also refuses an NTFS alternate data stream
+    # On Windows ":" in the name also refuses an NTFS alternate data stream.
+    if _folded(resolved) != _folded(absolute) or (IS_WINDOWS and ":" in resolved.name):
+        raise FileRefused(NOT_DIRECT)
     return resolved
 
 

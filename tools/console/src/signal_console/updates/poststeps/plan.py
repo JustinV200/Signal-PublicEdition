@@ -10,6 +10,8 @@ CONSOLE_TOOL = "console"
 VOICE_TOOL = "audiohub"
 CONSOLE_WEB_PREFIX = "tools/console/web/"
 # A change to either file means the tool's virtual environment must be re-synced.
+# Packages run as their own project (setup's `sync` targets); the rest sync with their tool.
+OWN_VENV_PACKAGES = ("mcpshim", "confirm")
 DEPENDENCY_FILES = ("pyproject.toml", "uv.lock")
 
 
@@ -18,7 +20,8 @@ class PostPlan:
     """What an update needs after the merge.
 
     Attributes:
-        sync_tools: Tools (folder names under tools/) to `uv sync`, the console left out.
+        sync_tools: `setup sync` names (tools/<name> folders and own-venv packages), the
+            console left out.
         sync_console: The console's own dependencies changed; synced once it has stopped.
         build_web: Anything under tools/console/web changed: `npm ci` and a build.
         restart_voice: Voice (tools/audiohub) changed, so a running hub restarts.
@@ -43,6 +46,9 @@ def plan_post_steps(changed_paths: list[str]) -> PostPlan:
     synced: set[str] = set()
     for path in changed_paths:
         parts = path.split("/")
+        if _is_package_dependency(parts):
+            synced.add(parts[1])
+            continue
         if not path.startswith(TOOLS_PREFIX) or len(parts) < 3:
             continue
         tool = parts[1]
@@ -56,4 +62,14 @@ def plan_post_steps(changed_paths: list[str]) -> PostPlan:
         build_web=any(path.startswith(CONSOLE_WEB_PREFIX) for path in changed_paths),
         restart_voice=VOICE_TOOL in changed_tools,
         other_tools=sorted(changed_tools - known),
+    )
+
+
+def _is_package_dependency(parts: list[str]) -> bool:
+    """True for packages/<mcpshim|confirm>/pyproject.toml or uv.lock."""
+    return (
+        len(parts) == 3
+        and parts[0] == "packages"
+        and parts[1] in OWN_VENV_PACKAGES
+        and parts[2] in DEPENDENCY_FILES
     )

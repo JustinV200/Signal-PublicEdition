@@ -17,8 +17,9 @@ from audiohub.mcp import descriptions
 from audiohub.mcp.music_tools import MusicTools
 from audiohub.mcp.notify_tool import NotifyTool
 
-# Claude Code names tools mcp__<server>__<tool>; the voice brain auto-allows
-# the mcp__audiohub__ prefix, so this name and the .mcp.json key must match it.
+# Claude Code names tools mcp__<server>__<tool>; the music pause
+# (loop/music_pause.py) names the mcp__audiohub__ prefix, so this name and the
+# .mcp.json key must match it.
 SERVER_NAME = "audiohub"
 
 _READ_ONLY = ToolAnnotations(read_only_hint=True)

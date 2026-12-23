@@ -20,7 +20,7 @@ STATE_DIR: Path = TOOL_ROOT / ".state"
 # The owner's knowledge base. The TODO view reads its week plans (and may tick a box).
 LIFE_DIR: Path = REPO_ROOT / "life"
 
-# The console's task list (written by `console tasks`) and tools/usage's usage file:
+# The console's task list (the daemon's manager tasks, mirrored) and tools/usage's usage file:
 # board_tasks_show draws the task grid from them (read-only).
 CONSOLE_TASKS_FILE: Path = REPO_ROOT / "tools" / "console" / ".state" / "tasks.json"
 USAGE_FILE: Path = REPO_ROOT / "tools" / "usage" / ".state" / "usage.json"

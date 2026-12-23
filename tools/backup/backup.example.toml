@@ -1,0 +1,27 @@
+# Copy to backup.toml (`backup init` does that). `backup target set` writes [target].
+
+[target]
+# "folder" (another drive) or "proton" (Proton Drive).
+kind = "folder"
+# folder: an absolute path such as "E:/backups". proton: a path such as "/my-files".
+path = ""
+
+[sources]
+# More folders to back up, as absolute paths.
+extra_paths = []
+# Folders and files to leave out, as absolute paths. Unpushed commits are still saved.
+exclude = []
+# Where to look for git repos. Empty means the folder holding the Signal checkout.
+repo_roots = []
+
+[run]
+# The nightly run is due from this hour, local time.
+after_hour = 3
+# How much of the target's copy each run downloads and checks, in MB.
+readback_mb = 500
+
+[keep]
+# Chats of yours and of main from this many days are backed up. 0 keeps none.
+chats_days = 14
+# The brief warns at 80% of this many GB, and again when it's passed.
+cap_gb = 20

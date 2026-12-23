@@ -57,6 +57,18 @@ def one_of(default: str, choices: tuple[str, ...]) -> Any:
     return dataclasses.field(default=default, metadata={CHOICES_KEY: choices})
 
 
+def check_device_spec(value: Any, key_path: str) -> None:
+    """Check an audio device setting: "auto", a non-blank name, or a non-negative index.
+
+    Raises:
+        ConfigError: If the value is blank or negative.
+    """
+    if isinstance(value, str) and not value.strip():
+        raise ConfigError(f'{key_path}: device name is blank; use "auto" for the default')
+    if isinstance(value, int) and value < 0:
+        raise ConfigError(f"{key_path}: device index {value} is negative")
+
+
 def build_section[T](section_cls: type[T], table: dict[str, Any], section_name: str) -> T:
     """Validate one TOML table and build the matching settings dataclass.
 

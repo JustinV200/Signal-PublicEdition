@@ -1,6 +1,6 @@
 """Guest entry point: the process that runs as user "edge" after the entrypoint.
 
-Part of the docker backend's guest (refdocs/research/docker-browser.md section 3).
+Part of the docker backend's guest.
 entrypoint.sh execs this through setpriv, with no capabilities. It hides its
 own /proc files (its environment holds the relay token), takes its settings
 out of the environment, starts Xvfb and Edge, and serves the relay until the

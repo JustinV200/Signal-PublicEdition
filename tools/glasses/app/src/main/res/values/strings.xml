@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UI text for the glasses app. Status text built at runtime lives in Kotlin
+     (connection/ConnectionState.kt, audio/HeadsetRoute.kt). -->
+<resources>
+    <string name="app_name">Glasses Bridge</string>
+    <string name="bridge_title">Voice bridge</string>
+    <!-- The console screen (ui/ConsoleActivity) and its native pairing and status screens. -->
+    <string name="console_title">Signal</string>
+    <string name="console_not_paired">This phone isn\'t paired.</string>
+    <string name="console_paired_to">Paired to %1$s. Paste a new link to pair again.</string>
+    <string name="console_link_received">Opened with a pairing link for %1$s. Tap Pair to use it.</string>
+    <string name="console_link_replaces">Opened with a pairing link for %1$s, not %2$s, the PC this phone is paired to now. Pairing replaces that pairing. Tap Pair only if you just made this link on your own PC.</string>
+    <string name="console_pair_steps">On the PC, run console phone pair --label phone, then paste the link it prints (or open it from your texts).</string>
+    <string name="console_link_hint">https://…ts.net:8443/#pair=…</string>
+    <string name="console_pair">Pair</string>
+    <string name="console_pairing">Pairing with %1$s…</string>
+    <string name="console_link_invalid">That isn\'t a pairing link from console phone pair (https://….ts.net:8443/#pair=…).</string>
+    <string name="console_try_again">Try again</string>
+    <string name="console_open_tailscale">Open Tailscale</string>
+    <string name="console_no_tailscale">Tailscale isn\'t installed on this phone.</string>
+    <string name="console_open_bridge">Open the voice bridge</string>
+    <string name="console_pair_again">Pair again</string>
+    <string name="heading_connection">Connection</string>
+    <string name="heading_hub">Hub status</string>
+    <string name="heading_route">Audio route</string>
+    <string name="heading_pairing">Pairing</string>
+    <string name="link_hint">Paste the https://…/?token=… link from audiohub phone-link</string>
+    <string name="save_link">Save link</string>
+    <string name="start">Start</string>
+    <string name="stop">Stop</string>
+    <string name="battery_button">Allow running in the background</string>
+    <string name="channel_name">Bridge running</string>
+    <string name="notification_stop">Stop</string>
+    <string name="mic_permission_needed">The microphone permission is needed to hear you through the glasses.</string>
+    <string name="link_missing">Paste and save the link from `audiohub phone-link` first.</string>
+    <string name="link_invalid">That isn\'t the https://...?token=... link from `audiohub phone-link`.</string>
+    <string name="link_saved">Link saved.</string>
+    <string name="link_saved_restart">Link saved. Tap Stop, then Start, to use it.</string>
+    <string name="pairing_none">No link saved.</string>
+    <string name="pairing_saved">Saved link for %1$s.</string>
+</resources>

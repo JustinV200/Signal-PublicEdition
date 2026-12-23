@@ -20,6 +20,7 @@ This package holds the Sonnet dispatcher, which decides what to deliver verbatim
   - The session is replaced every 10 decisions and after any failure.
   - It raises `BackendClosedError` after `close()`.
 - `sdk_session.py` holds the SDK helpers: the session options, one turn, and a bounded disconnect. The session has no tools, no settings or CLAUDE.md, thinking is off, and transcripts aren't saved.
+- `model_ceiling.py` is a byte copy of agentguard's. `session_options()` caps the model at the ceiling, and `SonnetBackend` builds options at each connect, so a lowered ceiling applies to the next session (every 10 decisions at most).
 - `dispatcher.py` holds `Dispatcher`. It wires the pieces together, applies `decision_timeout_s` and falls back on any failure.
 
 ## Latency

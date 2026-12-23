@@ -5,6 +5,8 @@ import dataclasses
 import json
 import shutil
 import subprocess
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -65,8 +67,10 @@ FOUND = f"installed · {detect.FOUND_WORDS}"
         # that ships the config), or while Claude Code's config lacks the tool.
         (None, False, True, True, health.NOT_SET_UP, "", False),
         (None, True, False, True, health.NOT_SET_UP, "", False),
-        # The record wins: a skip, a failed step, and a finished tool whose check fails.
-        ("skipped", True, True, True, health.NOT_SET_UP, "skipped", False),
+        # A skip with evidence, wiring and a passing check is found; without evidence it stays.
+        ("skipped", True, True, True, health.ACTIVE, FOUND, True),
+        ("skipped", False, True, True, health.NOT_SET_UP, "skipped", False),
+        # The record wins: a failed step, and a finished tool whose check fails.
         (progress.FAILED, True, True, True, health.NOT_SET_UP, "a setup step failed", False),
         (progress.DONE, False, True, False, health.DOWN, "check failed (exit 1)", True),
     ],
@@ -95,6 +99,40 @@ def test_health_rows_find_a_tool_set_up_by_hand(
     assert rows["usage"]["state"] == rows["mail"]["state"] == health.NOT_SET_UP
 
 
+def test_status_only_checks_the_named_tools_with_limited_jobs(tmp_path: Path, monkeypatch) -> None:
+    # Three finished tools; only two are named, and one check may run at a time.
+    data = progress.load(tmp_path)
+    for tool_id in ("brief", "usage", "mail"):
+        tool = registry.by_id(tool_id)
+        for step in progress.applicable_steps(tool, platforms.current()):
+            if not step.optional:
+                progress.set_step(data, tool_id, step.id, progress.DONE)
+    progress.save(tmp_path, data)
+    seen: list[str] = []
+    running = peak = 0
+    lock = threading.Lock()
+
+    def slow_check(root, tool, *_):
+        nonlocal running, peak
+        with lock:
+            running += 1
+            peak = max(peak, running)
+            seen.append(tool.id)
+        time.sleep(0.05)
+        with lock:
+            running -= 1
+        return verify.CheckResult(True, "installed")
+
+    monkeypatch.setattr(verify, "check", slow_check)
+
+    rows = health.health_rows(tmp_path, only=frozenset({"brief", "usage"}), jobs=1)
+
+    assert {row["id"] for row in rows} == set(seen) == {"brief", "usage"}
+    assert peak == 1
+    with pytest.raises(KeyError):
+        health.health_rows(tmp_path, only=frozenset({"nope"}))
+
+
 def _lists(root: Path, monkeypatch, capsys) -> tuple[dict, dict, str]:
     """Brief's row in `status --json` and in `list`, and terminal `status`'s lines."""
     health_row = next(row for row in health.health_rows(root) if row["id"] == "brief")
@@ -108,13 +146,17 @@ def _lists(root: Path, monkeypatch, capsys) -> tuple[dict, dict, str]:
 
 def test_a_fresh_clone_lists_every_tool_as_not_set_up(tmp_path: Path, monkeypatch, capsys) -> None:
     # Every check would pass (a fresh clone fools some: they only read checked-in files),
-    # and none is even run: no tool has its evidence, so nothing reads set up.
+    # and none is even run: no tool has its evidence, so nothing reads set up (a real fresh
+    # clone also has agents' and copytone's checked-in files; this temp dir has neither).
     checked = _fake_checks(monkeypatch, passes=True)
 
-    states = {row["state"] for row in health.health_rows(tmp_path)}
+    rows = health.health_rows(tmp_path)
+    states = {row["state"] for row in rows}
     _, listed, lines = _lists(tmp_path, monkeypatch, capsys)
 
     assert states == {health.NOT_SET_UP}
+    # Each row carries its registry tool's Pick group (the console groups its Tools list by it).
+    assert [row["group"] for row in rows] == [tool.group for tool in registry.load()]
     assert listed["status"] == "not set up" and "done" not in lines
     assert checked == []
     assert list(tmp_path.iterdir()) == []  # reading the lists writes nothing
@@ -159,7 +201,10 @@ def test_a_found_tool_runs_on_defaults_without_its_optional_config(
 
 def test_no_evidence_path_is_checked_in() -> None:
     # A path in the repo exists on a fresh clone, so it could never show a tool was set up.
-    paths = sorted({path for tool in registry.load() for path in tool.evidence})
+    # agents and copytone are the exceptions: their steps are all optional, so their
+    # checked-in files (AGENTS.md; the skill and samples) alone mean they are set up.
+    skip = {"agents", "copytone"}
+    paths = sorted({p for tool in registry.load() if tool.id not in skip for p in tool.evidence})
     git = shutil.which("git")
     listed = git and subprocess.run(
         [git, "ls-files", "--", *paths], cwd=REPO, capture_output=True, text=True
@@ -169,23 +214,24 @@ def test_no_evidence_path_is_checked_in() -> None:
     assert listed.stdout == ""
 
 
-# Nothing to run, so nothing to check: Signal's own rules (AGENTS.md) and copytone's samples.
-NO_PROGRAM = {"agents", "copytone"}
+# Tools whose `-c` check is a real file test (agents and copytone: all-optional steps).
+FILE_CHECKS = {"agents", "copytone"}
 # A check that only proves the program starts: help text, or `python -c "import x"`.
 STARTS_ONLY_ARGS = {"-h", "--help", "help", "-c"}
 
 
-@pytest.mark.parametrize(
-    "tool", [t for t in registry.load() if t.id not in NO_PROGRAM], ids=lambda t: t.id
-)
+@pytest.mark.parametrize("tool", registry.load(), ids=lambda t: t.id)
 def test_every_tool_has_a_real_check_and_a_fix(tool: registry.Tool) -> None:
-    assert tool.verify
-    assert not STARTS_ONLY_ARGS & set(tool.verify)
+    assert tool.verify and tool.evidence
+    assert all(not Path(p).is_absolute() and ".." not in Path(p).parts for p in tool.evidence)
+    # Their `-c` tests files (AGENTS.md; the copytone skill and samples), not a start-up.
+    banned = STARTS_ONLY_ARGS - ({"-c"} if tool.id in FILE_CHECKS else set())
+    assert not banned & set(tool.verify)
     assert not any(arg.startswith("import ") for arg in tool.verify)
     assert tool.fix
 
 
-SUMMARY_LINE = '{"words": "Turn hook: missing", "fix": "Add it.", "command": "setup console"}'
+SUMMARY_LINE = '{"words": "Session hook: missing", "fix": "Add it.", "command": "setup console"}'
 REGISTRY_FIX = "Set brief up again."
 STDERR_LINE = "ModuleNotFoundError: No module named 'brief'"
 
@@ -196,8 +242,8 @@ STDERR_LINE = "ModuleNotFoundError: No module named 'brief'"
         # The last stdout line is the check's summary: its words, fix and command win.
         (
             1,
-            f"FAIL  Turn hook\n{SUMMARY_LINE}\n",
-            verify.CheckResult(False, "Turn hook: missing", "Add it.", "setup console"),
+            f"FAIL  Session hook\n{SUMMARY_LINE}\n",
+            verify.CheckResult(False, "Session hook: missing", "Add it.", "setup console"),
         ),
         # A plain last line (here help text) is never the words: a pass is "installed".
         (0, "usage: brief [-h] {away}\n", verify.CheckResult(True, verify.PASS_WORDS)),
@@ -245,3 +291,77 @@ def test_verify_check_reads_the_summary_line(
     assert "VIRTUAL_ENV" not in seen["env"]
     # Regression: locale decoding (cp1252) raised on a character it can't decode.
     assert (seen["env"]["PYTHONIOENCODING"], seen["errors"]) == ("utf-8", "replace")
+
+
+@pytest.mark.parametrize(
+    ("tool_id", "files", "skipped"),
+    [
+        ("agents", ["AGENTS.md"], False),
+        # The live bug: copytone's record said skipped though its skill and samples exist.
+        (
+            "copytone",
+            [
+                ".claude/skills/copytone-alex/SKILL.md",
+                ".claude/skills/copytone-alex/samples/a.md",
+            ],
+            True,
+        ),
+        # Setup's own samples step saves under skills/copytone; a skill of the owner's own
+        # (copytone-<name>) counts for the check too.
+        (
+            "copytone",
+            [
+                ".claude/skills/copytone-alex/SKILL.md",
+                ".claude/skills/copytone-alex/samples/README.md",
+                ".claude/skills/copytone/SKILL.md",
+                ".claude/skills/copytone/samples/a.md",
+            ],
+            True,
+        ),
+    ],
+)
+def test_all_optional_tools_are_found_from_their_files(
+    tmp_path: Path, tool_id: str, files: list[str], skipped: bool
+) -> None:
+    # The real verify command runs (uv, no fakes): their checked-in files alone mean set up.
+    for name in files:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x")
+    data = progress.load(tmp_path)
+    if skipped:
+        progress.set_skipped(data, tool_id)
+
+    # Only the lists ask for a skip to be looked through: wiring keeps honouring it.
+    assert skipped is False or detect.find(tmp_path, data).ids == frozenset()
+    found = detect.find(tmp_path, data, include_skipped=True)
+
+    assert found.ids == {tool_id} and found.checks[tool_id].passed
+    assert not skipped or data["tools"][tool_id]["skipped"]  # the saved record is untouched
+
+
+@pytest.mark.parametrize("tool", registry.load(), ids=lambda t: t.id)
+def test_every_tool_reads_as_set_up_from_its_evidence_and_wiring(
+    tmp_path: Path, monkeypatch, tool: registry.Tool
+) -> None:
+    # With its evidence on disk, its servers and hooks written and a passing check, any
+    # tool is found, even when its record says skipped (the shape of the live bug).
+    if not platforms.is_supported(tool, platforms.current()):
+        pytest.skip("not on this OS")
+    for path in tool.evidence:
+        target = tmp_path / path
+        if target.suffix:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("x")
+        else:
+            target.mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".claude").mkdir(exist_ok=True)
+    (tmp_path / ".mcp.json").write_text(json.dumps({"mcpServers": {n: {} for n in tool.mcp}}))
+    hooks = {
+        h.event: [{"hooks": [{"type": "command", "args": ["-m", h.module]}]}] for h in tool.hooks
+    }
+    (tmp_path / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": hooks}))
+    _fake_checks(monkeypatch, passes=True)
+    data = progress.load(tmp_path)
+    progress.set_skipped(data, tool.id)
+
+    assert tool.id in detect.find(tmp_path, data, include_skipped=True).ids

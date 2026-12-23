@@ -94,8 +94,8 @@ def _is_one_run(notice: Announcement, now: int) -> bool:
     return notice.key.endswith(f"|{now}")
 
 
-def record_crash(state_path: Path, notify: Callable[[str], bool], run_start: int) -> None:
-    """Count a crashed run as a failed one, and speak its alerts.
+def record_crash(state_path: Path, notify: Callable[[str], bool], run_start: int) -> int:
+    """Count a crashed run as a failed one, speak its alerts, and return the failure count.
 
     That's the review alert while a file is flagged (as on every run), and the
     failure alert when it's due. Raises OSError if the state file can't be read or
@@ -113,3 +113,4 @@ def record_crash(state_path: Path, notify: Callable[[str], bool], run_start: int
     alert = failure_alert(state.failures, run_start)
     notices += [alert] if alert else []
     save_state(state_path, announce_once(state, notices, notify, run_start))
+    return state.failures

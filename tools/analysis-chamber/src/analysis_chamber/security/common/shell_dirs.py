@@ -8,9 +8,10 @@ started ("."), so `cd data/raw; cd signal` ends in "data/raw/signal".
 import posixpath
 import re
 
-# A change of folder (also as a `(cd x && ...)` subshell).
+# A change of folder (also as a `(cd x && ...)` subshell). The `(` group keeps it
+# linear: `\s*\(?\s*` split a long run of spaces every way before failing.
 _CHANGE_DIR = re.compile(
-    r"^\s*\(?\s*(?:cd|chdir|pushd|Push-Location|Set-Location|sl)\b", re.IGNORECASE
+    r"^\s*(?:\(\s*)?(?:cd|chdir|pushd|Push-Location|Set-Location|sl)\b", re.IGNORECASE
 )
 _PUSH_DIR = re.compile(r"^\s*(?:pushd|Push-Location)\b", re.IGNORECASE)
 _POP_DIR = re.compile(r"^\s*(?:popd|Pop-Location)\b", re.IGNORECASE)

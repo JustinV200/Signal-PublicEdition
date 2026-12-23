@@ -2,14 +2,29 @@
 
 import pytest
 
-from audiohub.audio.ducking.saved_volumes import SavedVolume, load_saved_volumes, save_volumes
+from audiohub.audio.ducking.saved_volumes import (
+    SavedVolume,
+    StreamVolume,
+    load_saved_volumes,
+    save_volumes,
+)
 
 
 def test_save_then_load_round_trips_and_creates_the_folder(tmp_path):
     path = tmp_path / ".cache" / "ducking.json"
-    volumes = {"Spotify.exe": SavedVolume(0.8, 0.12), "chrome.exe": SavedVolume(0.4, 0.06)}
+    streams = {"7": StreamVolume(1.5, (1.0, 0.5))}
+    volumes = {
+        "Spotify.exe": SavedVolume(0.8, 0.12),
+        "spotify": SavedVolume(1.5, 0.225, (1.0, 0.5), streams, is_fading=True),
+    }
     save_volumes(path, volumes)
     assert load_saved_volumes(path) == volumes
+
+
+def test_a_file_from_before_streams_and_fading_still_loads(tmp_path):
+    path = tmp_path / "ducking.json"
+    path.write_text('{"Spotify.exe": {"original": 0.8, "ducked": 0.12}}')
+    assert load_saved_volumes(path) == {"Spotify.exe": SavedVolume(0.8, 0.12)}
 
 
 def test_missing_file_means_nothing_to_restore(tmp_path):
@@ -21,8 +36,10 @@ def test_missing_file_means_nothing_to_restore(tmp_path):
     [
         "not json",
         '{"Spotify.exe": [{"original": 0.8, "ducked": 0.2}]}',
-        '{"Spotify.exe": {"original": 1.5, "ducked": 0.2}}',
+        '{"Spotify.exe": {"original": 5, "ducked": 0.2}}',
         '{"Spotify.exe": {"original": NaN, "ducked": 0.2}}',
+        '{"Spotify.exe": {"original": 0.8, "ducked": 0.2, "balance": [2]}}',
+        '{"Spotify.exe": {"original": 0.8, "ducked": 0.2, "streams": {"7": 1}}}',
     ],
 )
 def test_invalid_file_is_ignored_and_deleted(tmp_path, text):

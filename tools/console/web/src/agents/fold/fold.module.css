@@ -1,0 +1,26 @@
+/* The subagent disclosure; tokens only; the words carry the state, the caret only repeats it. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75ch;
+  min-height: var(--row);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--fg-2);
+  font: inherit;
+  font-size: var(--font-small);
+  text-align: left;
+  cursor: pointer;
+}
+/* Underline is the hover cue, so it doesn't rest on colour. */
+.toggle:hover .words { text-decoration: underline; text-underline-offset: 0.2em; }
+.toggle:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: 2px; }
+.caret { display: inline-flex; transition: transform var(--duration) var(--ease-out); }
+.toggle[aria-expanded="true"] .caret { transform: rotate(90deg); }
+/* A page's list class may set display (agents.module.css .subs is a grid); hidden must win. */
+.list[hidden] { display: none; }
+/* Phone width: a 44px touch target. */
+@media (max-width: 720px) { .toggle { min-height: 44px; min-width: 44px; } }
+@media (prefers-reduced-motion: reduce) { .caret { transition: none; } }

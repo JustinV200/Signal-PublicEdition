@@ -37,15 +37,15 @@ def test_name_prefers_wasapi_over_mme(fake_portaudio):
     assert resolve_device("bt-glasses", "input") == 5
 
 
-def test_one_glasses_spec_resolves_in_both_directions(fake_portaudio):
-    # The real glasses: one "BT-Glasses" spec picks the mic for input and the
+def test_one_headset_spec_resolves_in_both_directions(fake_portaudio):
+    # A real headset: one "BT-Glasses" spec picks the mic for input and the
     # single shared endpoint for output.
     assert resolve_device("BT-Glasses", "input") == 5
     assert resolve_device("BT-GLASSES", "output") == 6
 
 
 def test_hands_free_name_only_exists_under_wdm_ks(fake_portaudio):
-    # Windows has no "Hands-Free" WASAPI/MME endpoint for the glasses.
+    # Windows has no "Hands-Free" WASAPI/MME endpoint for the headset.
     with pytest.raises(DeviceNotFoundError):
         resolve_device("Hands-Free", "output")
 

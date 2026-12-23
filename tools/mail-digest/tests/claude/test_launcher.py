@@ -7,9 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from mail_digest.claude import LaunchOptions, find_claude, launcher, read_events, run_claude
+from mail_digest.claude import (
+    CLAUDE_NAME,
+    LaunchOptions,
+    find_claude,
+    launcher,
+    read_events,
+    run_claude,
+)
 
-BINARY = "resources/native-binary/claude.exe"
+BINARY = f"resources/native-binary/{CLAUDE_NAME}"
 CWD = Path(__file__).parent
 GOOD_INIT = {
     "type": "system",
@@ -43,6 +50,22 @@ HANGS_WITH_A_CHILD_ON_STDOUT = (
 )
 
 
+# Saves what reaches claude's stdin to the file in argv[1].
+SAVES_STDIN = "import sys; open(sys.argv[1], 'wb').write(sys.stdin.buffer.read())"
+# Outside text that Claude Code would act on if it reached a prompt as written.
+HOSTILE = [
+    "@C:/Users/me/notes.txt",
+    'see @"C:/my files/a.txt"',
+    "@server:note://one",
+    "@agent-general-purpose",
+    "ultrathink",
+    "UltraCode",
+    "\\@C:/a.txt",
+    "\\u0040C:/a.txt @x",
+    "line\n@C:/a.txt",
+]
+
+
 def _extension(root, folder):
     path = root / folder / BINARY
     path.parent.mkdir(parents=True)
@@ -54,13 +77,21 @@ def _lines(*events):
     return [json.dumps(e) + "\n" for e in events]
 
 
-def test_prefers_path_then_newest_extension_by_version(tmp_path):
+def test_prefers_path_then_user_bin_then_newest_extension_by_version(tmp_path):
     _extension(tmp_path, "anthropic.claude-code-2.1.99-win32-x64")
     newest = _extension(tmp_path, "anthropic.claude-code-2.1.301-win32-x64")
     (tmp_path / "anthropic.claude-code-2.1.400-win32-x64").mkdir()  # no binary
-    assert find_claude(which=lambda _: None, extensions_dir=tmp_path) == newest
-    on_path = tmp_path / "bin" / "claude.exe"
-    assert find_claude(which=lambda _: str(on_path), extensions_dir=tmp_path) == on_path
+    user_bin = tmp_path / "user-bin"
+
+    def find(on_path=None):
+        return find_claude(which=lambda _: on_path, extensions_dir=tmp_path, user_bin=user_bin)
+
+    assert find() == newest
+    user_bin.mkdir()
+    (user_bin / CLAUDE_NAME).write_bytes(b"")
+    assert find() == user_bin / CLAUDE_NAME
+    on_path = tmp_path / "bin" / CLAUDE_NAME
+    assert find(str(on_path)) == on_path
 
 
 def test_matching_init_returns_the_result_event_and_version():
@@ -133,3 +164,16 @@ def test_a_claude_that_exits_soon_after_its_output_ends_is_not_killed(tmp_path, 
     run = run_claude([python, "-c", stand_in, init, json.dumps(RESULT)], "context", options)
     assert run.result == RESULT
     assert not kills
+
+
+@pytest.mark.parametrize("hostile", HOSTILE)
+def test_no_prompt_trigger_reaches_claudes_stdin(tmp_path, hostile):
+    saved = tmp_path / "stdin.txt"
+    options = LaunchOptions(cwd=tmp_path, timeout_s=120, stderr_path=tmp_path / "stderr.log")
+    python = getattr(sys, "_base_executable", sys.executable)
+    context = f"{hostile}\n{json.dumps(hostile)}"
+    run_claude([python, "-c", SAVES_STDIN, str(saved)], context, options)
+    received = saved.read_text(encoding="utf-8")
+    assert "@" not in received
+    assert "ultrathink" not in received.lower() and "ultracode" not in received.lower()
+    assert json.loads(received.splitlines()[-1]) == hostile

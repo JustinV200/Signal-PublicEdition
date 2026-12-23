@@ -3,9 +3,9 @@
 Start: open desk.db (migrated) on the worker thread, sync the books rows, connect each
 book to Alpaca, give the watcher the [stream] watchlists, read and reconcile every book
 (adopt orphans, re-arm code watches, pin held symbols in the watcher), load today's
-research brief if it already ran, then run the timers (loops.py). The local HTTP API
-(trading_desk.api, handlers in views.py) is served on the same loop from just before the
-first book read until the desk stops. The CLI's `run` calls main().
+research brief if it already ran and the cached earnings, then run the timers (loops.py).
+The local HTTP API (trading_desk.api, handlers in views.py) is served on the same loop
+from just before the first book read until the desk stops. The CLI's `run` calls main().
 """
 
 import asyncio
@@ -14,12 +14,13 @@ import sqlite3
 import sys
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
 from typing import Any
 
 from trading_desk.agents.decider import CallConfig, DeciderConfig
-from trading_desk.agents.research import run_research
+from trading_desk.agents.research import ask_research, run_research
 from trading_desk.agents.review import ReviewSetup, decide_and_review
 from trading_desk.agents.runtime import DecisionLog
 from trading_desk.agents.triage import triage
@@ -41,14 +42,17 @@ from trading_desk.daemon.cycles import (
     Desk,
     ExitTracker,
     Offload,
+    load_earnings_cache,
     load_research,
     refresh_books,
+    research_on_demand,
 )
 from trading_desk.daemon.lock import DaemonRunningError, hold_daemon_lock, release_daemon_lock
 from trading_desk.daemon.logs import setup_logging
 from trading_desk.daemon.loops import run_loops
 from trading_desk.daemon.prices import PricedWatcher
 from trading_desk.daemon.views import api_handlers
+from trading_desk.fundamentals import build_earnings
 from trading_desk.notify import build_notifier
 from trading_desk.store import open_db
 from trading_desk.watcher import AlpacaDayStats, MarketFeeds, build_feeds, data_book
@@ -98,6 +102,7 @@ async def run_daemon(
         async with serve_api(api_handlers(desk), STATE_DIR):
             await refresh_books(desk)
             await load_research(desk)
+            await load_earnings_cache(desk)
             logger.info("trading desk running: %s", ", ".join(desk.brokers))
             await run_loops(desk, feeds, stop_event)
     finally:
@@ -115,7 +120,9 @@ def _build_desk(
     decider = CallConfig(models.decider, models.call_timeout_seconds, log)
     reviewer = CallConfig(models.reviewer, models.call_timeout_seconds, log)
     setup = ReviewSetup(DeciderConfig(decider, settings.leveraged_etfs), reviewer)
-    researcher = CallConfig(models.research, settings.research.timeout_seconds, log)
+    research = settings.research
+    researcher = CallConfig(models.research, research.timeout_seconds, log)
+    asker = CallConfig(models.research, research.on_demand_timeout_seconds, log)
     watcher = PricedWatcher(settings.stream, settings.signals, utc_now)
     # Set once: refresh_books only replaces held symbols, so the watchlists stay.
     watcher.set_watchlist(settings.stream.watchlist_stocks, settings.stream.watchlist_crypto)
@@ -136,8 +143,15 @@ def _build_desk(
         triage=partial(triage, models=models, log=log),
         day_stats=AlpacaDayStats(data_book(settings), utc_now),
         exits={b.name: ExitTracker(b.name) for b in settings.books},
-        research=partial(run_research, config=researcher) if settings.research.enabled else None,
+        research=partial(run_research, config=researcher) if research.enabled else None,
+        earnings=build_earnings(settings.fundamentals),
+        ask=partial(ask_research, config=asker) if research.enabled else None,
     )
+    if desk.ask is not None:
+        # The deciders' research lookup needs the desk (its db, clock and ask), so it's
+        # bound once the desk exists.
+        lookup = partial(research_on_demand, desk)
+        desk.decide = partial(decide_and_review, setup=replace(setup, lookup=lookup))
     return desk, build_feeds(settings, watcher, utc_now)
 
 

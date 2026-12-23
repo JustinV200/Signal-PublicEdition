@@ -1,28 +1,28 @@
 """Desk DB rows for the thesis side of a trade: the theses row and its usage-out marks.
 
 The broker writes trades/orders_log; this module adds what the decider said about the
-trade (spec 9's theses table), the trade's code-set source tag (migration 0005) and the
-usage-out executor's marks (migration 0003, spec 7.11). Each write commits before
+trade (spec 9's theses table), the trade's code-set source tag (migration 0005), its readable
+reasoning and the reviewer's verdict reason (migration 0010) and the usage-out executor's
+marks (migration 0003, spec 7.11). Each write commits before
 returning, so a crash right after can't lose it.
 """
 
 import sqlite3
 from datetime import UTC, datetime
 
-from trading_desk.agents.decider import SOURCE_UNKNOWN, USAGE_OUT_SELL, Thesis
+from trading_desk.agents.decider import USAGE_OUT_SELL, ProposedTrade
+from trading_desk.agents.reasoning import REASONING_BY_DECIDER
 
 
-def store_thesis(
-    db: sqlite3.Connection, client_order_id: str, thesis: Thesis, source: str = SOURCE_UNKNOWN
-) -> bool:
-    """Write the thesis and source tag for the trade opened by `client_order_id`; a second
-    write of the thesis is a no-op.
+def store_thesis(db: sqlite3.Connection, client_order_id: str, trade: ProposedTrade) -> bool:
+    """Write the trade's thesis, readable-reasoning fields, review note and source tag for
+    the trade opened by `client_order_id`; a second write of the thesis is a no-op.
 
     Args:
         db: desk.db.
         client_order_id: The opening leg's id (the broker wrote its trades row).
-        thesis: The decider's thesis.
-        source: The code-set tag for what started the trade (trades.source).
+        trade: The approved trade: its thesis, the reviewer's reason (review_note) and the
+            code-set source tag (trades.source).
 
     Returns:
         True if the trade exists (thesis now stored), False if there's no such trade.
@@ -31,12 +31,14 @@ def store_thesis(
     found = row.fetchone()
     if found is None:
         return False
+    thesis = trade.thesis
     with db:
-        db.execute("UPDATE trades SET source = ? WHERE id = ?", (source, found[0]))
+        db.execute("UPDATE trades SET source = ? WHERE id = ?", (trade.source, found[0]))
         db.execute(
             "INSERT OR IGNORE INTO theses (trade_id, expected_gain_pct, stop, target, "
-            "probability, horizon, rationale, usage_out_action, priced_in) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "probability, horizon, rationale, usage_out_action, priced_in, catalyst, why, "
+            "risks, exit_plan, sizing, review_note, reasoning_by) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 found[0],
                 thesis.expected_gain_pct,
@@ -47,6 +49,13 @@ def store_thesis(
                 thesis.rationale,
                 thesis.usage_out,
                 thesis.priced_in,
+                thesis.catalyst,
+                thesis.why,
+                thesis.risks,
+                thesis.exit_plan,
+                thesis.sizing,
+                trade.review_note,
+                REASONING_BY_DECIDER,
             ),
         )
     return True

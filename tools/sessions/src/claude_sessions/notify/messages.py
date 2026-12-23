@@ -9,6 +9,8 @@ from signal_hub_notify import MAX_SOURCE_CHARS, HubNote
 from claude_sessions.text import first_sentences, truncate
 
 SOURCE_PREFIX = "session:"
+# A private job's notes name neither it nor its repo: the hub and its kernel get them.
+PRIVATE_SOURCE = "sessions"
 # Sentences of the final reply that are read out when a turn finishes.
 SUMMARY_SENTENCES = 2
 MAX_SUMMARY_CHARS = 300
@@ -19,7 +21,7 @@ def source_for(repo_name: str) -> str:
     """The hub source for a repo's session, cut to the hub's 64-character limit.
 
     Args:
-        repo_name: The repo folder name, e.g. "OtherRepo".
+        repo_name: The repo folder name, e.g. "webshop".
 
     Returns:
         "session:<repo name>".
@@ -35,7 +37,7 @@ def turn_finished_note(repo_name: str, final_reply: str) -> HubNote:
         final_reply: Claude's final reply text for the turn ("" when there was none).
 
     Returns:
-        E.g. "OtherRepo session finished: Tests pass. I pushed the fix."
+        E.g. "webshop session finished: Tests pass. I pushed the fix."
     """
     summary = first_sentences(final_reply, SUMMARY_SENTENCES, MAX_SUMMARY_CHARS)
     text = (
@@ -52,7 +54,7 @@ def session_failed_note(repo_name: str, detail: str) -> HubNote:
         detail: A short reason, e.g. "the Claude CLI exited".
 
     Returns:
-        E.g. "OtherRepo session hit an error: the Claude CLI exited."
+        E.g. "webshop session hit an error: the Claude CLI exited."
     """
     reason = truncate(detail, MAX_DETAIL_CHARS) or "unknown error"
     return HubNote(source_for(repo_name), f"{repo_name} session hit an error: {reason}", "high")
@@ -69,10 +71,25 @@ def approval_needed_note(repo_name: str, description: str) -> HubNote:
         description: The approval description (see approvals.describe_tool_call).
 
     Returns:
-        E.g. "OtherRepo session needs approval: Claude wants to run git push. Answer the
+        E.g. "webshop session needs approval: Claude wants to run git push. Answer the
         dialog on the PC."
     """
     headline = truncate(description.splitlines()[0] if description else "", MAX_DETAIL_CHARS)
     what = f": {headline.rstrip('.')}." if headline else "."
     text = f"{repo_name} session needs approval{what} Answer the dialog on the PC."
     return HubNote(source_for(repo_name), text, "high")
+
+
+def private_finished_note() -> HubNote:
+    """That some private job finished, with nothing about it."""
+    return HubNote(PRIVATE_SOURCE, "A private job finished.", "normal")
+
+
+def private_failed_note() -> HubNote:
+    """That some private job hit an error, with nothing about it."""
+    return HubNote(PRIVATE_SOURCE, "A private job hit an error.", "high")
+
+
+def private_approval_note() -> HubNote:
+    """That some private job waits for the owner, with nothing about the call."""
+    return HubNote(PRIVATE_SOURCE, "A private job needs you.", "high")

@@ -3,7 +3,7 @@
 Each click shows at once as a "you" action message, then a `delivery` event
 (`running`), then exactly one more: `done` with `result` (what happened, in
 words) or `failed` with `error`. Actions that share a lock (all voice ones, all
-board ones) never overlap: a click while one runs is refused with ActionBusy,
+board ones, both sleep ones) never overlap: a click while one runs is refused with ActionBusy,
 so a double click can't start two hubs or two calibrations. A voice start frees
 its lock once the hub is spawned, so Stop works while the hub loads.
 """
@@ -21,6 +21,7 @@ UNEXPECTED_ERROR = "The console hit an unexpected error running this; see the se
 _BUSY_WORDS = {
     "voice": "Voice is still starting or stopping; wait for that to finish.",
     "board": "The whiteboard is still busy with the last button; wait for that to finish.",
+    "sleep": "Sleep mode is still turning on or off; wait for that to finish.",
 }
 
 log = logging.getLogger(__name__)
@@ -87,6 +88,8 @@ class ActionRunner:
             "text": plan.display_text,
             "at": now_iso(),
             "kind": "action",
+            # Which tool's page the click belongs to (its activity row); the web ignores it.
+            "tool": plan.tool,
         }
         self._events.publish("message", message)
         self._publish_delivery(message_id, "running")

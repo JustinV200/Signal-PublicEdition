@@ -3,7 +3,7 @@ r"""require_inside_roots: the one check that a session folder is a local folder 
 A managed session loads the folder's project and local settings, and with them
 its hooks, which run without any dialog. So a session may only start, resume
 or be adopted in a folder that, after following every link and junction, is
-inside one of the configured roots (C:\src by default).
+inside one of the configured roots (the folder holding Signal by default).
 
 Network (UNC) and device (\\?\, \\.\) paths are refused before the disk is
 touched: even resolving a UNC path opens an SMB connection, which can leak

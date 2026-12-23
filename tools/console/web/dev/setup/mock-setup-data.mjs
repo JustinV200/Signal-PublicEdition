@@ -39,17 +39,6 @@ export const MISSING_PREREQS = [
 
 const CONSOLE_CLI = "uv run --project tools/console --frozen --no-sync console";
 const CONSOLE_TASKS = `${CONSOLE_CLI} tasks:*`;
-// The registry's console hooks: the turn hook on four events, the session hook on two.
-const CONSOLE_HOOKS = [
-  ...["UserPromptSubmit", "Stop", "StopFailure", "Notification"].map((event) => ({
-    event,
-    module: "signal_console.hooks.turn",
-  })),
-  ...["SessionStart", "PostModelSwitch"].map((event) => ({
-    event,
-    module: "signal_console.hooks.session",
-  })),
-];
 
 /**
  * A fresh copy of the registry, so the mock's clicks never change the module's data.
@@ -99,7 +88,6 @@ export function freshTools({ isFirstRun = false } = {}) {
       {
         prereqs: ["uv", "node", "edge"],
         allow: [`Bash(${CONSOLE_TASKS})`, `PowerShell(${CONSOLE_TASKS})`],
-        hooks: CONSOLE_HOOKS,
       },
       [
         install("console"),
@@ -122,12 +110,6 @@ export function freshTools({ isFirstRun = false } = {}) {
             status: "done",
           },
         ),
-        step("claim", "Claim your main session", "manual", {
-          optional: true,
-          text: `Paste this into Claude Code (your main session, not a plain terminal):\n  Run this with your Bash tool: ${CONSOLE_CLI} claim\nThe setup skill does this for you. Then open the console with:\n  ${CONSOLE_CLI} open`,
-          doc: "tools/console/README.md",
-          status: "done",
-        }),
       ],
     ),
     tool(

@@ -68,10 +68,24 @@ def build_command(
         *(["--mcp-config", str(lockdown.mcp_config)] if lockdown.mcp_config else []),
         "--append-system-prompt-file", str(lockdown.prompt_path),
         "--json-schema", output_schema,
-        "--model", lockdown.model,
+        *(["--model", lockdown.model] if lockdown.model else []),
         "--max-budget-usd", lockdown.max_budget_usd,
         "--disable-slash-commands",
         "--no-session-persistence",
         "--output-format", "stream-json",
         "--verbose",
     ]  # fmt: skip
+
+
+def with_denied(argv: list[str], names: Iterable[str]) -> list[str]:
+    """A copy of a build_command argv that also denies names (init_check.unknown_tools)."""
+    argv = list(argv)
+    values = list(names)
+    if "--disallowedTools" in argv:
+        at = argv.index("--disallowedTools") + 1
+    else:
+        # A lockdown that denied nothing has no flag: it goes where build_command puts it.
+        at = argv.index("--strict-mcp-config")
+        values = ["--disallowedTools", *values]
+    argv[at:at] = values
+    return argv

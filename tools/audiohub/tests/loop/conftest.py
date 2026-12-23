@@ -1,4 +1,4 @@
-"""Shared fakes for loop tests: TTS, speaker, ducker, dispatcher, brain, hearing, music.
+"""Shared fakes for loop tests: TTS, speaker, ducker, dispatcher, relay, hearing, music.
 
 Nothing here touches audio devices, models or the network. Test modules can't
 import conftest directly, so the fakes are handed out through fixtures.
@@ -14,9 +14,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from audiohub.brain import ReplyText, TurnDone
 from audiohub.kernel import Decision
 from audiohub.loop import Heard, VoiceOutput
+from audiohub.main_link import ReplyText, TurnDone
 from audiohub.music import NowPlaying
 
 TTS_RATE = 24000
@@ -109,14 +109,19 @@ class FakeDispatcher:
         ]
 
 
-class FakeBrain:
-    """A VoiceBrain whose replies come from `script(request, brain)`, an async generator."""
+class FakeRelay:
+    """A VoiceBrain (the link to main) whose replies come from `script(request, relay)`.
+
+    `script` is an async generator of ReplyText and TurnDone, standing in for main's turn.
+    """
 
     def __init__(self, script=None) -> None:
         self.script = script or _echo_script
         self.requests: list[str] = []
-        self.interrupt_count = 0
+        self.interrupt_count = self.clear_count = 0
         self.started = self.closed = False
+        # Raised by interrupt() when set (the daemon down or refusing the stop).
+        self.interrupt_error: Exception | None = None
 
     async def start(self) -> None:
         self.started = True
@@ -131,9 +136,14 @@ class FakeBrain:
 
     async def interrupt(self) -> None:
         self.interrupt_count += 1
+        if self.interrupt_error is not None:
+            raise self.interrupt_error
+
+    async def clear(self) -> None:
+        self.clear_count += 1
 
 
-async def _echo_script(request: str, brain: FakeBrain) -> AsyncIterator[ReplyText | TurnDone]:
+async def _echo_script(request: str, relay: FakeRelay) -> AsyncIterator[ReplyText | TurnDone]:
     yield ReplyText(f"You said: {request}")
     yield DONE
 
@@ -244,7 +254,7 @@ def fakes() -> SimpleNamespace:
         Speaker=FakeSpeaker,
         Ducker=FakeDucker,
         Dispatcher=FakeDispatcher,
-        Brain=FakeBrain,
+        Relay=FakeRelay,
         Hearing=FakeHearing,
         Music=FakeMusic,
         DONE=DONE,

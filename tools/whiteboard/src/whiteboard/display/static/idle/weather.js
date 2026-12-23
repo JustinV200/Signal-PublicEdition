@@ -2,7 +2,7 @@
 // column (condition, high and low, rain chance, and the place, or "as of" when the
 // reading is an older cached one). Glyphs are thin outlines in a 48-unit box, built
 // with createElementNS (no markup strings); the condition word always shows beside
-// them, so it also works for colourblind users; a glyph is only a second cue.
+// them, for colourblind users, so a glyph is only a second cue.
 
 import { LAYOUT } from "./layout.js";
 import { div, region, span, svgElement } from "./parts.js";
@@ -22,10 +22,10 @@ export function weatherElement(weather) {
   const el = region("weather", LAYOUT.weather);
   const glyph = div("glyph");
   const words = div("words");
-  if (!weather) {
+  if (!weather || weather.unset) {
     glyph.append(GLYPHS.unknown());
     words.classList.add("wide");
-    words.append(span("condition meta", "Weather unavailable"));
+    words.append(span("condition meta", weather ? "Set [idle] place, lat, lon" : "Weather unavailable"));
     el.append(glyph, words);
     return el;
   }
@@ -39,7 +39,9 @@ export function weatherElement(weather) {
   } else if (weather.place) {
     words.append(span("meta cut", weather.place));
   }
-  el.append(glyph, span("temp", `${weather.temp}°`), words);
+  const temp = span("temp", `${weather.temp}°`);
+  temp.append(span("unit", weather.unit ?? "")); // small, so the words column keeps its room
+  el.append(glyph, temp, words);
   return el;
 }
 

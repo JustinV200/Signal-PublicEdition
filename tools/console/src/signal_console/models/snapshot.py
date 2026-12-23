@@ -1,51 +1,49 @@
 """The `models` block of /api/state: what the model strip shows.
 
-- orchestrator.now: the claimed session's model (session-models.json, by the
-  id its turn hooks report) and the effort its last Stop carried. Null with no
-  claim; either value is null while unknown.
 - orchestrator.next: the `model` and `effortLevel` in settings.local.json,
   which every new Signal session starts with (null = the user settings decide).
   The whole block is null when the file can't be read as a JSON object.
-- voice: brain-choice.json's validated pick (null = audiohub.toml decides).
+- agents: the model ceiling, `{ceiling: alias | null, unreadable: bool}` (ceiling_writer).
 - choices: the lists a pick's index points into (signal_console.models.picks).
+- settings: model-settings.json as Settings > Models shows it (choices_reader).
 """
 
 import json
+import re
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 
 from signal_jsonstate import read_bytes_retrying
-from signal_modelchoice import read_brain_choice
 
+from signal_console.models.ceiling_writer import ceiling_state
+from signal_console.models.choices_reader import settings_block
 from signal_console.models.files import ModelFiles
-from signal_console.models.picks import FIELDS, TARGETS, pick_options
-from signal_console.models.session_models import is_model_id, read_session_model
+from signal_console.models.picks import TARGET_FIELDS, pick_options
 
 # Shown for a settings value the strip can't vouch for (not a short model id or effort).
 UNRECOGNISED = "unrecognised"
+# A short model id, alias or effort word, e.g. "claude-opus-5-5" or "opus[1m]".
+MODEL_ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9.\-\[\]]{0,63}")
 
 
-def models_state(
-    files: ModelFiles, session_id: str | None, effort: str | None, *, is_claimed: bool
-) -> dict[str, Any]:
+def is_model_id(value: object) -> TypeGuard[str]:
+    """Whether `value` is a string shaped like a model id (the only kind shown)."""
+    return isinstance(value, str) and MODEL_ID_PATTERN.fullmatch(value) is not None
+
+
+def models_state(files: ModelFiles) -> dict[str, Any]:
     """The `models` block.
 
     Args:
-        files: Where the settings, session models and voice pick live.
-        session_id: The claimed session's id from its turn hooks, or None before any.
-        effort: The effort level from that session's last Stop, or None.
-        is_claimed: Whether a session has claimed the console.
+        files: Where the settings and the ceiling live.
     """
-    now = None
-    if is_claimed:
-        model = read_session_model(files.session_models, session_id) if session_id else None
-        now = {"model": model, "effort": effort}
     return {
-        "orchestrator": {"now": now, "next": _next_session(files.settings)},
-        "voice": read_brain_choice(files.brain_choice).as_json(),
+        "orchestrator": {"next": _next_session(files.settings)},
+        "agents": ceiling_state(files.ceiling),
+        "settings": settings_block(files.choices),
         "choices": {
-            target: {field: list(pick_options(target, field)) for field in FIELDS}
-            for target in TARGETS
+            target: {field: list(pick_options(target, field)) for field in fields}
+            for target, fields in TARGET_FIELDS.items()
         },
     }
 

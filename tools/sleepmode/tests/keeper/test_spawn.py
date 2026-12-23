@@ -7,6 +7,9 @@ import pytest
 import sleepmode.keeper.spawn as spawn
 from sleepmode.keeper import KeeperOptions, start_keeper
 
+if sys.platform != "win32":
+    pytest.skip("Windows only; Linux starts a systemd unit", allow_module_level=True)
+
 OPTIONS = KeeperOptions("session", rects=(), keep_display_on=False, grace_s=5.0)
 
 

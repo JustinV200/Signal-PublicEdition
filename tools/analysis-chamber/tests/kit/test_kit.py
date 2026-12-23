@@ -17,6 +17,7 @@ from analysis_chamber.kit import (
     run_env,
 )
 from analysis_chamber.kit import run_venv as run_venv_module
+from analysis_chamber.kit.paths import venv_bin, venv_python
 from analysis_chamber.kit.shell import run_cmd
 
 
@@ -31,7 +32,7 @@ def test_build_kit_runs_torch_first_then_skips_when_unchanged(tmp_path, monkeypa
     def fake_run(cmd):
         calls.append(cmd)
         if cmd[:3] == ["uv", "venv", "--allow-existing"]:
-            python = Path(cmd[-1]) / "Scripts" / "python.exe"
+            python = venv_python(Path(cmd[-1]))
             python.parent.mkdir(parents=True)
             python.touch()
         return "numpy==2.5.5\n" if "freeze" in cmd else ""
@@ -52,7 +53,7 @@ def test_run_env_targets_run_venv(tmp_path):
     config = _config(tmp_path)
     env = run_env(tmp_path / "run", config)
     assert env["VIRTUAL_ENV"] == str(tmp_path / "run" / ".venv")
-    run_scripts = str(tmp_path / "run" / ".venv" / "Scripts")
+    run_scripts = str(venv_bin(tmp_path / "run" / ".venv"))
     tool_scripts = str(Path(sys.executable).parent)
     assert env["PATH"].startswith(run_scripts + os.pathsep + tool_scripts)
     assert env["JUPYTER_PATH"] == str(config.kit_venv / "share" / "jupyter")
@@ -80,14 +81,14 @@ def test_list_installs_drops_same_version_as_kit(tmp_path, monkeypatch):
 REAL_KIT = load_config(Path("missing.toml")).kit_venv
 
 
-@pytest.mark.skipif(not (REAL_KIT / "Scripts" / "python.exe").exists(), reason="kit not built")
+@pytest.mark.skipif(not venv_python(REAL_KIT).exists(), reason="kit not built")
 def test_real_run_venv_sees_kit_and_lists_only_new_installs(tmp_path):
     config = load_config(tmp_path / "missing.toml")
     run_dir = tmp_path / "run"
     run_dir.mkdir()
     venv = make_run_venv(run_dir, config)
     out = subprocess.run(
-        [str(venv / "Scripts" / "python.exe"), "-c", "import pandas; print(pandas.__name__)"],
+        [str(venv_python(venv)), "-c", "import pandas; print(pandas.__name__)"],
         capture_output=True,
         text=True,
         check=True,

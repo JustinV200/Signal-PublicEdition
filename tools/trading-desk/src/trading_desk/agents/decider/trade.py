@@ -33,6 +33,9 @@ class Thesis:
         priced_in: Why the edge isn't already in the price, citing the pack's move since
             the news and since the previous close. Required for anything that may open a
             position; "" only on a close-only trade.
+        catalyst, why, risks, exit_plan, sizing: The decider's short plain fields for the
+            owner (reasoning.py). Display only: "" when it gave none, never a reason to
+            drop the trade.
     """
 
     expected_gain_pct: float
@@ -43,6 +46,11 @@ class Thesis:
     rationale: str
     usage_out: str
     priced_in: str = ""
+    catalyst: str = ""
+    why: str = ""
+    risks: str = ""
+    exit_plan: str = ""
+    sizing: str = ""
 
 
 @dataclass(frozen=True)
@@ -55,12 +63,19 @@ class ProposedTrade:
         call_id: The decision-log id of the decider call that proposed it (log_orders key).
         source: What started it (news, big_move, ..., see agents.review.trade_source). Set
             by code after review, never by the model; SOURCE_UNKNOWN until then.
+        through_earnings: The decider's acknowledgement that this entry will hold through
+            an earnings report within the next 2 trading days; without it code blocks
+            such an entry (agents.execution).
+        review_note: The day reviewer's verdict reason for this order once approved; set by
+            agents.review, never by the model.
     """
 
     proposal: Proposal
     thesis: Thesis
     call_id: str
     source: str = SOURCE_UNKNOWN
+    through_earnings: bool = False
+    review_note: str = ""
 
 
 def trade_view(trade: ProposedTrade) -> dict[str, Any]:
@@ -80,6 +95,7 @@ def trade_view(trade: ProposedTrade) -> dict[str, Any]:
         "limit_price": proposal.limit_price,
         "extended_hours": proposal.extended_hours,
         "close_only": proposal.close_only,
+        "through_earnings": trade.through_earnings,
     }
     return {key: _plain(value) for key, value in order.items()} | {
         "thesis": {key: _plain(value) for key, value in vars(thesis).items()}

@@ -1,8 +1,11 @@
 """run_decision: one decision cycle for one book (spec 7.6, 7.16, 7.17).
 
 Fresh read of the book (order statuses, ledger, snapshot, marks) -> context pack ->
-decider and day reviewer (decide_and_review) -> execution.place_approved -> texts: every
-order sent, each limit trip once, and the drawdown halt stored with books.set_halted.
+decider and day reviewer (decide_and_review) -> execution.place_approved (with the stocks
+reporting earnings soon, whose new entries need through_earnings) -> texts: the decision
+(activity.text_decision: each trade's outcome and reason, which stands in for the
+per-order trade texts when [notifier] decisions is on; a pass goes in the digest), each
+limit trip once, and the drawdown halt stored with books.set_halted.
 A paused or halted book is skipped; a pause that lands while the decider runs drops
 that cycle's approved trades. Usage running out places nothing (usage_out.py). The
 EOD daily summary text is daemon/summary.py, sent even when this cycle is skipped or fails.
@@ -10,17 +13,16 @@ EOD daily summary text is daemon/summary.py, sent even when this cycle is skippe
 
 import logging
 from datetime import datetime
-from decimal import Decimal
-from typing import Any
 
 from trading_desk.agents.execution import PlacementReport, place_approved
 from trading_desk.books import set_halted, trading_day
-from trading_desk.broker import Proposal
+from trading_desk.daemon.cycles.activity import sent_trade, text_decision
 from trading_desk.daemon.cycles.book_view import read_book
 from trading_desk.daemon.cycles.desk import Desk
+from trading_desk.daemon.cycles.earnings import earnings_soon_symbols
 from trading_desk.daemon.cycles.pack import CycleRequest, build_pack
 from trading_desk.daemon.cycles.usage_out import agent_call
-from trading_desk.notify import Trade, limit_trip_text, trade_text
+from trading_desk.notify import limit_trip_text, trade_text
 
 logger = logging.getLogger(__name__)
 
@@ -46,28 +48,42 @@ async def run_decision(desk: Desk, book: str, request: CycleRequest) -> None:
         packet_id = f"{book}-{request.trigger}-{now:%Y%m%dT%H%M%S}"
         pack = build_pack(desk, book, view, request)
         batch = await agent_call(desk, desk.decide(pack, packet_id))
-        if batch is not None and batch.approved and not desk.state.can_trade(book):
-            # Paused (or halted) while the decider ran: nothing from this cycle may go out.
-            dropped = len(batch.approved)
-            logger.info("%s paused mid-cycle; dropped %d approved trades", book, dropped)
+        report = None
+        # Paused (or halted) while the decider ran: nothing from this cycle may go out.
+        is_dropped = batch is not None and batch.approved and not desk.state.can_trade(book)
+        if is_dropped:
+            logger.info(
+                "%s paused mid-cycle; dropped %d approved trades", book, len(batch.approved)
+            )
         elif batch is not None and batch.approved:
             ledger_for = desk.ledger_for(book)
+            reporting = earnings_soon_symbols(desk)
             report = await desk.offload(
-                lambda: place_approved(broker, batch.approved, ledger_for, desk.log, packet_id)
+                lambda: place_approved(
+                    broker, batch.approved, ledger_for, desk.log, packet_id, reporting
+                )
             )
+        if batch is not None and not is_dropped:
+            # Before the follow-up, so placed orders are texted even if it fails.
+            await text_decision(desk, book, request, batch, report)
+        if report is not None:
             await _after_placement(desk, book, report, now)
+        if batch is not None and batch.reason:
+            # The decider's one-line why (traded or passed); model text, only logged.
+            logger.info("%s %s decision: %s", book, request.trigger, batch.reason)
         if batch is not None and batch.daily_summary:
             logger.info("%s daily summary: %s", book, batch.daily_summary)
         status.last_cycle, status.last_trigger = now, request.trigger
 
 
 async def _after_placement(desk: Desk, book: str, report: PlacementReport, now: datetime) -> None:
-    """Text each order sent and each limit trip (once per limit, book and ET day); store a
-    drawdown halt."""
-    for trade, outcomes in report.results:
-        for outcome in outcomes:
-            if outcome.order is not None:
-                await desk.text(trade_text(_trade(book, trade.proposal, outcome.order)))
+    """Text each order sent (unless the decision text carries them) and each limit trip
+    (once per limit, book and ET day); store a drawdown halt."""
+    if not desk.settings.notifier.decisions:
+        for trade, outcomes in report.results:
+            for outcome in outcomes:
+                if outcome.order is not None:
+                    await desk.text(trade_text(sent_trade(book, trade.proposal, outcome.order)))
     day = trading_day(now)
     for trip in report.trips:
         await desk.text_once(("trip", book, trip.limit, day), limit_trip_text(trip))
@@ -78,17 +94,3 @@ async def _after_placement(desk: Desk, book: str, report: PlacementReport, now: 
     if report.errors:
         logger.error("%s placement errors: %s", book, "; ".join(report.errors))
         desk.record_error(book, "; ".join(report.errors))
-
-
-def _trade(book: str, proposal: Proposal, order: dict[str, Any]) -> Trade:
-    """The text's view of a sent order: Alpaca's side and size, the limit price if any."""
-    size = f"${order['notional']}" if order.get("notional") else str(order.get("qty", ""))
-    price = order.get("filled_avg_price") or order.get("limit_price")
-    return Trade(
-        book=book,
-        status="placed",
-        side=str(order.get("side", proposal.side)),
-        symbol=proposal.symbol,
-        size=size,
-        price=None if price is None else Decimal(str(price)),
-    )

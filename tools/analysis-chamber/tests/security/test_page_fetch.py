@@ -77,6 +77,7 @@ FETCH_TABLE = [
     ("Edit", {"file_path": "code/old_fetch.py", "old_string": "x.csv", "new_string": "y.parquet"}, True),
     ("MultiEdit", {"file_path": "code/new.py", "edits": [{"old_string": "a", "new_string": "U = 'https://example.org/blog'"}, {"old_string": "b", "new_string": "import requests\nrequests.get(U)"}]}, False),
     ("NotebookEdit", {"notebook_path": "code/old.ipynb", "cell_id": "c2", "new_source": "URL = 'https://example.org/blog'"}, False),
+    ("Write", {"file_path": "code/get.py", "content": "x = 1;\fimport requests as rq\nrq.get(url)"}, False),  # form feed (regression)
 ]  # fmt: skip
 
 

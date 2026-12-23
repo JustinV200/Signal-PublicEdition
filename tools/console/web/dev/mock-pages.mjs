@@ -4,6 +4,8 @@
 // out on the stream like the real server's) and a camera stream that answers
 // like the whiteboard's 2-viewer cap. Used by mock-server.mjs and
 // mock-state.mjs.
+import { USAGE_READING } from "./toolpages/toolpages-data.mjs";
+
 const MS_PER_MINUTE = 60_000;
 const at = (minutesAgo) => new Date(Date.now() - minutesAgo * MS_PER_MINUTE).toISOString();
 const later = (minutes) => new Date(Date.now() + minutes * MS_PER_MINUTE).toISOString();
@@ -25,22 +27,23 @@ export const TASKS = {
     task("console-p2", "Console phase 2", 80, "review", 1, "fresh reviewer on the web diff"),
     task("brief-p2", "Brief phase 2", 60, "needs_you", 3, "live test", "say yes to the hook"),
     task("mcp", "MCP re-read audit", 20, "building", 2, "sessions server"),
+    // A room-marked manager: the server holds its text and its name back.
+    task("s-1a2b3c4d", "Manager s-1a2b3c4d", 40, "needs_you", 3, "", "Open it on the console."),
   ],
   queued: [task("checker", "Checker v2", 0, "queued", 4, "")],
   done: [task("hub", "Hub stop fix", 100, "done", 5, "")],
-  needsYou: 1,
+  needsYou: 2,
   overallPct: 40,
   usage: {
-    fiveHour: { usedPct: 42, resetsAt: later(130) },
-    sevenDay: null,
-    agents: 5,
-    updatedAt: at(2),
+    fiveHour: USAGE_READING.fiveHour,
+    sevenDay: USAGE_READING.sevenDay,
+    agents: USAGE_READING.agents,
+    updatedAt: USAGE_READING.updatedAt,
   },
 };
 
-// `--many-tasks`: a crowded scope, five tasks waiting on the owner among twelve
-// (the scope's readout lists three and folds the other two into `+2 more`; its
-// radar counts all five in one `5 NEED YOU`).
+// `--many-tasks`: a crowded Home, five tasks waiting on the owner among twelve
+// (the Needs you list shows them all; the header counts all five).
 const MANY_ACTIVE = [
   task("wake", "Wake word tuning", 100, "needs_you", 3, "ship it", "confirm the wake word"),
   task("rules", "Checker rules pass", 100, "needs_you", 3, "merge", "approve the rule list"),

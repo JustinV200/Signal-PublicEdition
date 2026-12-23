@@ -21,6 +21,15 @@ def _flag(symbol: str, kind: str) -> FlagLine:
         ("escalation", [("XYZ", "volume_spike"), ("XYZ", "near_stop")], "XYZ", "near_stop"),
         ("escalation", [("XYZ", "volume_spike"), ("XYZ", "big_move")], "XYZ", "big_move"),
         ("escalation", [("XYZ", "volume_spike"), ("XYZ", "day_move")], "XYZ", "day_move"),
+        # A fresh report ranks just under news; an upcoming one under everything.
+        (
+            "escalation",
+            [("XYZ", "near_stop"), ("XYZ", "earnings_reported")],
+            "XYZ",
+            "earnings_reported",
+        ),
+        ("escalation", [("XYZ", "earnings_soon"), ("XYZ", "volume_spike")], "XYZ", "volume_spike"),
+        ("escalation", [("XYZ", "earnings_soon")], "XYZ", "earnings_soon"),
         # An option counts as its underlying; crypto matches across spellings.
         ("escalation", [("TSLA", "news_hit")], "TSLA261218C00300000", "news"),
         ("escalation", [("BTC/USD", "near_target")], "BTCUSD", "near_target"),

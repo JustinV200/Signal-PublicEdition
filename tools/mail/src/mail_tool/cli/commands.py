@@ -30,8 +30,11 @@ def add_account(args: argparse.Namespace) -> int:
 
 
 def list_accounts(args: argparse.Namespace) -> int:
-    """`mail accounts`: one line per account with its live status."""
+    """`mail accounts [--json]`: one line per account with its live status (or the rows as JSON)."""
     rows = build_service().list_accounts()
+    if args.json:  # the console's page reads this; the padded columns can't be parsed safely
+        print(json.dumps(rows, ensure_ascii=False))
+        return EXIT_OK
     if not rows:
         print("No accounts configured. Add one with `mail add <alias> --email <address>`.")
         return EXIT_OK

@@ -8,6 +8,7 @@ import pytest
 
 from claude_sessions.config import Settings, daemon_token_file
 from claude_sessions.ipc import DaemonStartError, encode_error, encode_ok, ensure_daemon
+from claude_sessions.ipc.launcher import popen_platform_kwargs
 from claude_sessions.tokens import create_token_file
 
 
@@ -76,3 +77,9 @@ async def test_a_port_that_refuses_our_token_fails_at_once_without_spawning(tmp_
             await ensure_daemon(settings, spawn=_must_not_spawn)
     finally:
         server.close()
+
+
+def test_popen_flags_never_pass_creationflags_on_posix() -> None:
+    # A nonzero creationflags makes Popen raise ValueError on Linux.
+    assert popen_platform_kwargs(0x08000200, is_windows=False) == {"start_new_session": True}
+    assert popen_platform_kwargs(0x08000200, is_windows=True) == {"creationflags": 0x08000200}

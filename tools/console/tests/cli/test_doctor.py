@@ -13,7 +13,7 @@ from signal_console.health import ATTENTION, FAIL, OK, HealthRow
 
 ATTENTION_ROW = HealthRow("server", "Console server", ATTENTION, "not running", "Off.", "Start it.")
 FAIL_ROW = HealthRow("edge", "Microsoft Edge", FAIL, "missing", "No Edge.", "Install it.")
-LATER_FAIL_ROW = HealthRow("turn-hook", "Turn hook", FAIL, "missing", "Not added.", "Add it.")
+LATER_FAIL_ROW = HealthRow("whiteboard", "Whiteboard", FAIL, "off", "Off.", "Start it.")
 OK_ROW = HealthRow("web-build", "Console page", OK, "built", "Built.")
 FAIL_SUMMARY = {"words": "Microsoft Edge: No Edge.", "fix": "Install it.", "command": None}
 

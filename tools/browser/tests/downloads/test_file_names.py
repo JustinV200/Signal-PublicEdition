@@ -1,5 +1,7 @@
 """Download file names: the page's suggestion never leaves the folder or overwrites a file."""
 
+import sys
+
 import pytest
 
 from browser_tool.downloads import reserve_path, safe_file_name
@@ -55,3 +57,11 @@ def test_reserve_path_never_overwrites_and_stays_in_the_folder(tmp_path):
     assert {path.parent for path in (first, second, third)} == {folder}
     with pytest.raises(ValueError):
         reserve_path(folder, "../escape.txt")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="ext4 limits bytes, NTFS characters")
+def test_a_long_non_ascii_name_fits_ext4(tmp_path):
+    name = safe_file_name("\u6f22" * 120 + ".ipynb")
+    assert len(name.encode()) <= 230 and name.endswith("\u6f22.ipynb")
+    assert reserve_path(tmp_path, name).exists()
+    assert reserve_path(tmp_path, name).name.endswith(" (1).ipynb")

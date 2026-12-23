@@ -14,7 +14,7 @@ EXPECTED_TOOLS = {
     "navigate", "snapshot", "click", "type_text", "select_option", "press_key", "back",
     "tabs", "switch_tab", "screenshot", "wait_for_duo", "click_at", "drag", "hover", "scroll",
     "forward", "reload", "new_tab", "close_tab", "list_credentials", "fill_login",
-    "find", "wait_for", "answer_dialog", "upload_file", "read_download",
+    "request_login", "find", "wait_for", "answer_dialog", "upload_file", "read_download",
 }  # fmt: skip
 
 
@@ -34,6 +34,7 @@ async def test_server_exposes_exactly_the_designed_tools(make_ctx):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("desktop_session")
 async def test_fill_login_returns_only_ok_or_error_never_the_secret(
     make_ctx, fixture_server, caplog
 ):
@@ -69,3 +70,16 @@ async def test_credential_tools_report_missing_vault(make_ctx, fixture_server):
     await call(server, "navigate", {"url": fixture_server.url(ALLOWED_HOST, "/login.html")})
     result = await call(server, "fill_login", {"credential_id": "demo"})
     assert result == ("vault not installed", False)
+
+
+@pytest.mark.asyncio
+async def test_request_login_takes_no_secret_parameter(make_ctx):
+    server = build_server(await make_ctx())
+    [tool] = [t for t in await server.list_tools() if t.name == "request_login"]
+    assert set(tool.input_schema["properties"]) == {"credential_id", "name", "origin"}
+    text, is_error = await call(
+        server,
+        "request_login",
+        {"credential_id": "gh", "name": "GitHub", "origin": "https://g.test"},
+    )
+    assert text.startswith("added gh:") and not is_error

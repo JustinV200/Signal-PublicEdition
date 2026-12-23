@@ -1,6 +1,6 @@
 # audiohub.kernel
 
-Every message bound for the user passes through here: brain replies and notifications from other agents. A Sonnet dispatcher decides the order and timing. It passes text through verbatim and condenses only what is too long to listen to, so the user gets all the information without being overwhelmed.
+Every message bound for the user passes through here: main's spoken replies, fast-path answers and notifications from other agents. A Sonnet dispatcher decides the order and timing. It passes text through verbatim and condenses only what is too long to listen to, so the user gets all the information without being overwhelmed.
 
 ## Public API (`from audiohub.kernel import ...`)
 

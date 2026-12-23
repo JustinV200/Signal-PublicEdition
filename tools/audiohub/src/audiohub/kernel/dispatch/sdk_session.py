@@ -8,6 +8,7 @@ replace) lives in backend.py.
 import asyncio
 import logging
 import tempfile
+from pathlib import Path
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -17,7 +18,12 @@ from claude_agent_sdk import (
     TextBlock,
 )
 
+from .model_ceiling import cap_model, ceiling_file_for
+
 logger = logging.getLogger(__name__)
+
+# The owner's model ceiling, in the main checkout (tests monkeypatch this).
+CEILING_FILE = ceiling_file_for(Path(__file__))
 
 # TODO: move to KernelSettings once audiohub.config is free to edit.
 DISCONNECT_TIMEOUT_S = 5.0
@@ -31,14 +37,18 @@ def session_options(model: str, system_prompt: str) -> ClaudeAgentOptions:
     """SDK options for a fast, isolated, tool-less single-turn dispatcher.
 
     Args:
-        model: Model alias or id, e.g. "sonnet".
+        model: Model alias or id, e.g. "sonnet", capped at the model ceiling. The ceiling is
+            read at each call, so a lowered one applies when the dispatcher next connects.
         system_prompt: The dispatcher's system prompt.
 
     Returns:
         Options for `ClaudeSDKClient`.
     """
+    capped = cap_model(model, CEILING_FILE)
+    if capped.words:
+        logger.info("dispatcher model: %s", capped.words)
     return ClaudeAgentOptions(
-        model=model,
+        model=capped.model,
         system_prompt=system_prompt,
         tools=[],  # no built-in tools at all
         # No user/project settings or CLAUDE.md: irrelevant to ordering, and slow.

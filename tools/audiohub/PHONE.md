@@ -1,6 +1,6 @@
 # Phone bridge setup
 
-Use the full voice assistant from anywhere: the glasses pair with your phone, and a page on the phone sends your voice to audiohub on this PC and plays Claude's replies. Whisper, Kokoro, Claude, the kernel and every MCP tool still run on the PC. Tailscale provides private HTTPS between the phone and the PC.
+Use the full voice assistant from anywhere: your audio device (a headset, or smart glasses for example) pairs with your phone, and a page on the phone sends your voice to audiohub on this PC and plays Claude's replies. Whisper, Kokoro, Claude, the kernel and every MCP tool still run on the PC. Tailscale provides private HTTPS between the phone and the PC.
 
 ## One-time setup
 
@@ -30,7 +30,7 @@ Use the full voice assistant from anywhere: the glasses pair with your phone, an
 
    The page refuses any other host name, so this step is required.
 
-4. **Pair the glasses with the phone.** Disconnect them from the PC first if they connect there automatically. They must be the phone's current audio output and input.
+4. **Pair your audio device with the phone.** Disconnect it from the PC first if they connect there automatically. They must be the phone's current audio output and input.
 
 ## Every time
 
@@ -57,7 +57,7 @@ Use the full voice assistant from anywhere: the glasses pair with your phone, an
 
 - **The screen must stay on, with the page in front.** The page holds a screen wake lock (iOS 16.4+, recent Android Chrome). If the screen locks or you switch apps, the phone stops the mic and the connection. Come back to the page and it reconnects by itself. If the browser can't hold the wake lock, the page says so; turn auto-lock off instead.
 - **Latency.** Your voice and Claude's replies cross the network, so expect about 0.1 to 0.5 s more each way than at the PC, more on a weak mobile signal. There can be a short pause between sentences.
-- **Barge-in works as at the PC.** With `[audio] barge_in` on (the default) the page keeps the mic on while Claude speaks, so you can say "stop" or "Hey Claude, ..." over it. While Claude is still playing, the hub drops what merely repeats its sentences from the last `[phone] echo_tail_s` (2.5 s, longer than at the PC because the network adds lag) plus a 1 s margin; once you could have heard it stop (`[audio] reply_after_s` after its audio ends, plus the phone's extra lag, `[phone] echo_tail_s` minus `[audio] echo_tail_s`: 1.8 s by default), only an echo of its last words is dropped, so quick replies get through. The phone browser's own echo cancellation, which the page turns on, helps keep Claude's voice out of the mic. How well that works with Bluetooth glasses depends on the phone. With `barge_in = false` the page mutes the mic while Claude speaks and for 2.5 s after.
+- **Barge-in works as at the PC.** With `[audio] barge_in` on (the default) the page keeps the mic on while Claude speaks, so you can say "stop" or "Hey Claude, ..." over it. While Claude is still playing, the hub drops what merely repeats its sentences from the last `[phone] echo_tail_s` (2.5 s, longer than at the PC because the network adds lag) plus a 1 s margin; once you could have heard it stop (`[audio] reply_after_s` after its audio ends, plus the phone's extra lag, `[phone] echo_tail_s` minus `[audio] echo_tail_s`: 1.8 s by default), only an echo of its last words is dropped, so quick replies get through. The phone browser's own echo cancellation, which the page turns on, helps keep Claude's voice out of the mic. How well that works with a Bluetooth headset depends on the phone. With `barge_in = false` the page mutes the mic while Claude speaks and for 2.5 s after.
 - **The PC must be on and awake**, with `audiohub run --phone` running and Tailscale connected. Set Windows not to sleep while you use it.
 - **A new token each run.** After the hub restarts, the page can't reconnect. It suggests opening the new link from `audiohub phone-link`.
 - **One phone at a time.** Opening the page somewhere else takes over, and the older page stops.

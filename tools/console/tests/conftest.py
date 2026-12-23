@@ -1,4 +1,4 @@
-"""Shared fixture: the console app on a real loopback test server, with fake status, inbox
+"""Shared fixture: the console app on a real loopback test server, with fake status, daemon
 and action tools (no real hub or whiteboard is ever touched)."""
 
 import asyncio
@@ -13,13 +13,18 @@ import aiohttp
 import pytest
 import pytest_asyncio
 from aiohttp.test_utils import TestClient, TestServer
+from fakes.fake_daemon import FakeDaemon
 from signal_brief import BriefPaths
 
 from signal_console.actions import ActionTools
+from signal_console.agents import DaemonClient, MainChat, messages
+from signal_console.agents.bridge import AgentBridge, ViewerPresence
+from signal_console.desktop import DesktopKey
 from signal_console.health import HealthPaths
 from signal_console.hub import HubRecord
 from signal_console.models import ModelFiles
-from signal_console.orchestrator import Claim, messages
+from signal_console.paths import MODEL_RANKING_PATH
+from signal_console.rooms import make_rooms_service
 from signal_console.server import (
     SESSION_TOKEN_HEADER,
     ActionRunner,
@@ -31,8 +36,8 @@ from signal_console.server import (
 )
 from signal_console.server.tasks_feed import TasksFeed
 from signal_console.setup_cli import SetupRunner
+from signal_console.setup_snapshot import status_cache_for
 from signal_console.status import DeviceReader
-from signal_console.turns import TurnReport
 from signal_console.updates import PostStepTools, UpdateService
 
 LOCAL_KEY = "local-key-for-tests"
@@ -42,14 +47,13 @@ FAKE_SETUP_CLI = Path(__file__).parent / "fakes" / "fake_setup_cli.py"
 
 @dataclass
 class FakeStatus:
-    """Stands in for StatusWatcher: fixed state, one save, records turn reports."""
+    """Stands in for StatusWatcher: fixed state and one save."""
 
     saves_now: dict[str, str | None] = field(default_factory=lambda: {"lecture": None})
-    turn_reports: list[TurnReport] = field(default_factory=list)
     board_reads: int = 0
 
     async def snapshot(self) -> dict[str, Any]:
-        return {"orchestrator": {"claimed": False, "alive": False, "label": None, "turn": None}}
+        return {"voice": self.voice_status()}
 
     async def saves(self) -> dict[str, str | None]:
         self.board_reads += 1
@@ -61,26 +65,10 @@ class FakeStatus:
     def voice_status(self) -> dict[str, Any]:
         return {"running": False, "phase": "off", "startedBy": None}
 
-    def record_turn(self, report: TurnReport) -> None:
-        self.turn_reports.append(report)
-
-
-@dataclass
-class FakeInbox:
-    """Stands in for the orchestrator's inbox: records sends, or raises `error` if set."""
-
-    sent: list[tuple[Claim, str]] = field(default_factory=list)
-    error: Exception | None = None
-
-    async def send(self, claim: Claim, text: str) -> None:
-        if self.error is not None:
-            raise self.error
-        self.sent.append((claim, text))
-
 
 @dataclass
 class FakeTools:
-    """Stands in for the hub and whiteboard CLI: records calls, raises `error` if set.
+    """Stands in for the hub, whiteboard and sleepmode CLIs: records calls, raises `error` if set.
 
     `gate`, when set, holds every whiteboard command until a test sets it;
     `hub_ready`, when set, holds a voice start's wait (which sets `hub_waiting`) until set;
@@ -115,8 +103,19 @@ class FakeTools:
         self._record(("whiteboard", *args))
         return "calibrated: reprojection error 0.4 px\nboard outline found"
 
+    async def run_sleepmode(self, args: Sequence[str]) -> str:
+        self._record(("sleepmode", *args))
+        return ""
+
     def as_tools(self) -> ActionTools:
-        return ActionTools(self.start_hub, self.stop_hub, self.run_whiteboard, self.wait_for_hub)
+        # By keyword for every field, so no real runner can stay wired by position.
+        return ActionTools(
+            start_hub=self.start_hub,
+            stop_hub=self.stop_hub,
+            run_whiteboard=self.run_whiteboard,
+            wait_for_hub=self.wait_for_hub,
+            run_sleepmode=self.run_sleepmode,
+        )
 
     def _record(self, call: tuple[str, ...]) -> bool:
         self.calls.append(call)
@@ -137,9 +136,10 @@ class Console:
     services: Services
     status: FakeStatus
     state_dir: Path
-    inbox: FakeInbox
+    daemon: FakeDaemon
     token: str
     tools: FakeTools
+    presence: ViewerPresence  # wired to the feed, but not running until a test runs it
 
     @property
     def origin(self) -> str:
@@ -170,14 +170,23 @@ class Console:
         return int(status_line.split()[1]), rest.partition(b"\r\n\r\n")[2]
 
 
+def _ranking_copy(folder: Path) -> Path:
+    """A copy of the real ranking table under `folder`, so no test edits the tracked one."""
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / "model-ranking.md"
+    target.write_bytes(MODEL_RANKING_PATH.read_bytes())
+    return target
+
+
 def tmp_model_files(folder: Path) -> ModelFiles:
     """The model strip's files under `folder`, never the repo's real settings."""
     return ModelFiles(
         settings=folder / "settings.local.json",
         backup=folder / "settings.local.bak.json",
-        session_models=folder / "session-models.json",
-        brain_choice=folder / "brain-choice.json",
         lock=folder / "models.lock",
+        ceiling=folder / "model-ceiling.json",
+        choices=folder / "model-settings.json",
+        ranking=_ranking_copy(folder),
     )
 
 
@@ -204,7 +213,6 @@ def tmp_health_paths(folder: Path) -> HealthPaths:
     return HealthPaths(
         state_dir=folder,
         web_dist_dir=folder / "dist",
-        settings_files=(folder / "settings.json", folder / "settings.local.json"),
         edge_path=folder / "msedge.exe",
         whiteboard_dir=folder / "whiteboard",
         tool_root=folder / "console",
@@ -217,10 +225,15 @@ def tmp_health_paths(folder: Path) -> HealthPaths:
 async def console(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Console]:
     # Never the repo's real .env: with no file there, the chat marker names "the owner".
     monkeypatch.setattr(messages, "ENV_FILE_PATH", tmp_path / ".env")
-    events = EventHub(tmp_path / "history.jsonl")
     status = FakeStatus()
-    inbox = FakeInbox()
-    dispatcher = Dispatcher(events, tmp_path, inbox.send)
+    # Not listening yet: the first send "starts" it, as the real console does.
+    daemon = FakeDaemon(tmp_path)
+    daemon_client = DaemonClient(tmp_path, daemon.port, daemon.spawn)
+    presence = ViewerPresence(lambda present: daemon_client.call("viewers", {"present": present}))
+    events = EventHub(tmp_path / "history.jsonl", presence.listeners_changed)
+    dispatcher = Dispatcher(events, MainChat(daemon_client).send)
+    # Not running: the shared fixture's pages get an empty live view; bridge tests run their own.
+    bridge = AgentBridge(daemon_client, events, dispatcher.fail_dropped, presence)
     tools = FakeTools()
     auth = SessionAuth()
     token = auth.log_in(auth.issue_login_key())
@@ -241,9 +254,17 @@ async def console(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncItera
             tmp_model_files(tmp_path / "models"),
             SetupRunner([sys.executable, str(FAKE_SETUP_CLI)], tmp_path),
             tmp_health_paths(tmp_path),
-            # No .signal-edition in tmp_path: the private edition, so the update routes 404.
+            # No .signal-edition in tmp_path, so the update routes 404.
             UpdateService(tmp_path, tmp_path / "update.json", fake_post_tools()),
+            daemon_client,
+            bridge,
+            tmp_path / "appearance.json",
+            # Never the real rooms daemon's folder.
+            make_rooms_service(session, tmp_path / "rooms-daemon", tmp_path, events.publish),
+            DesktopKey(tmp_path),
         )
         app = build_app(services, tmp_path / "dist")
         async with TestClient(TestServer(app, host="127.0.0.1")) as client:
-            yield Console(client, services, status, tmp_path, inbox, token, tools)
+            yield Console(client, services, status, tmp_path, daemon, token, tools, presence)
+    await status_cache_for(services.setup).aclose()
+    await daemon.stop()

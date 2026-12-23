@@ -2,6 +2,13 @@
 # assignment-check.toml (gitignored) and asks you for every value; nothing here is
 # real, and the checker isn't marked set up while a placeholder is left.
 
+[school]
+# Optional. Your school's mail domain: the mail digest ticks a todo off for a submission
+# receipt only from this domain (or a subdomain), or from Classroom.
+# mail_domain = "school.example.edu"
+
+# A check can visit four courses per site, so list at most four under each.
+
 [moodle]
 # Your school's Moodle address, https and no trailing slash.
 base = "https://lms.example.edu"

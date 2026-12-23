@@ -17,6 +17,7 @@ the server starts.
 
 import hmac
 import logging
+import math
 import secrets
 import time
 from collections import deque
@@ -50,27 +51,45 @@ class SessionAuth:
     """Issues and redeems login keys, and checks page session tokens."""
 
     def __init__(
-        self, digest_file: Path | None = None, clock: Callable[[], float] = time.monotonic
+        self,
+        digest_file: Path | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        *,
+        max_sessions: int = MAX_SESSIONS,
+        max_age_s: float | None = None,
     ) -> None:
         """Start with no keys, and the sessions saved in `digest_file` (if any).
 
         Args:
             digest_file: Where the token digests are saved; None keeps them in memory only.
             clock: Monotonic seconds, for key expiry (tests pass a fake).
+            max_sessions: How many sessions are kept; the phone door keeps fewer.
+            max_age_s: A session ends this long after its login (the phone door's);
+                None keeps it until it's pushed out or forgotten.
         """
         self._clock = clock
         self._digest_file = digest_file
         self._expiry_by_key: dict[str, float] = {}
         saved = load_digests(digest_file) if digest_file is not None else []
         # deque(maxlen) drops the oldest digest when a new one goes in past the cap.
-        self._digests: deque[str] = deque(saved, maxlen=MAX_SESSIONS)
+        self._digests: deque[str] = deque(saved, maxlen=max_sessions)
+        self._max_age_s = max_age_s
+        # When each session logged in (clock seconds); a loaded one counts from now.
+        self._started_at = dict.fromkeys(saved, clock())
 
-    def issue_login_key(self) -> str:
-        """A new single-use login key, valid for LOGIN_KEY_TTL_S."""
+    def issue_login_key(self, ttl_s: float = LOGIN_KEY_TTL_S) -> str:
+        """A new single-use login key, valid for `ttl_s` (the phone's preview link lasts longer)."""
         self._drop_expired()
         key = secrets.token_urlsafe(LOGIN_KEY_BYTES)
-        self._expiry_by_key[key] = self._clock() + LOGIN_KEY_TTL_S
+        self._expiry_by_key[key] = self._clock() + ttl_s
         return key
+
+    def forget_all(self) -> None:
+        """End every session and drop every unused key (a phone revoke)."""
+        self._expiry_by_key.clear()
+        self._digests.clear()
+        self._started_at.clear()
+        self._save_digests()
 
     def log_in(self, supplied_key: str) -> str | None:
         """Use up a login key and start a page session.
@@ -81,16 +100,33 @@ class SessionAuth:
         if not self._redeem(supplied_key):
             return None
         token = secrets.token_urlsafe(SESSION_TOKEN_BYTES)
-        self._digests.append(token_digest(token))
+        digest = token_digest(token)
+        self._digests.append(digest)
+        self._started_at[digest] = self._clock()
+        # Drop the start times of sessions the cap just pushed out.
+        self._started_at = {kept: self._started_at[kept] for kept in self._digests}
         self._save_digests()
         return token
 
     def is_session_token(self, supplied: str) -> bool:
-        """True if `supplied` is one of the live session tokens."""
+        """True if `supplied` is a live session token (and, with a max age, a young enough one)."""
+        return self.seconds_left(supplied) is not None
+
+    def seconds_left(self, supplied: str) -> float | None:
+        """Clock seconds before the live session `supplied` reaches its max age.
+
+        Returns:
+            math.inf without a max age; None when `supplied` isn't a live session.
+        """
         supplied_digest = token_digest(supplied)
         # Check every digest, so the time taken doesn't say which one matched.
-        results = [secrets_match(supplied_digest, digest) for digest in self._digests]
-        return any(results)
+        matched = [digest for digest in self._digests if secrets_match(supplied_digest, digest)]
+        if not matched:
+            return None
+        if self._max_age_s is None:
+            return math.inf
+        left = self._started_at.get(matched[0], 0.0) + self._max_age_s - self._clock()
+        return left if left > 0 else None
 
     def _save_digests(self) -> None:
         if self._digest_file is None:

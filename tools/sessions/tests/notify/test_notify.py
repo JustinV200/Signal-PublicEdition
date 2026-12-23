@@ -13,14 +13,14 @@ from claude_sessions.notify import (
 def test_turn_finished_note_reads_the_first_two_sentences() -> None:
     reply = "All tests pass.  I pushed the fix to main!\nNext I would look at the CI cache. Bye."
 
-    note = turn_finished_note("OtherRepo", reply)
+    note = turn_finished_note("webshop", reply)
 
     assert note == HubNote(
-        "session:OtherRepo",
-        "OtherRepo session finished: All tests pass. I pushed the fix to main!",
+        "session:webshop",
+        "webshop session finished: All tests pass. I pushed the fix to main!",
         "normal",
     )
-    assert turn_finished_note("OtherRepo", "").text == "OtherRepo session finished."
+    assert turn_finished_note("webshop", "").text == "webshop session finished."
 
 
 def test_approval_and_failure_notes_are_high_priority() -> None:

@@ -8,7 +8,7 @@ import type { DeviceRow as Device } from "../../api";
 import { Mark } from "../../ui";
 import styles from "./devices.module.css";
 
-// `?` is plain text: Plex has it, and no shape says "unknown".
+// `?` is plain text: every font has it, and no shape says "unknown".
 const MARKS: Record<Device["state"], ReactNode> = {
   on: <Mark shape="disc" />,
   off: <Mark shape="ring" />,

@@ -19,6 +19,7 @@ from browser_tool.credentials import (
     VaultUnavailableError,
     format_credentials,
     format_fill_result,
+    linux_hint,
 )
 from browser_tool.policy import host_of, origin_of
 
@@ -50,7 +51,8 @@ async def fill_login(ctx: ActionContext, credential_id: str, submit: bool) -> st
     vault calls right before filling, so this side can run ensure_not_in_duo again.
 
     Returns:
-        "ok", "failed: <reason code>", or the vault-unavailable message.
+        "ok", "failed: <reason code>" (on Linux maybe with a hint), or the
+        vault-unavailable message.
 
     Raises:
         ActionError: On a bad id, a Duo tab, a blocked page or a login loop.
@@ -72,5 +74,7 @@ async def fill_login(ctx: ActionContext, credential_id: str, submit: bool) -> st
     if result.ok and site is not None:
         ctx.session.login_loop.note_fill(site)
     text = format_fill_result(result)
+    if not result.ok:  # "ok" stays exactly "ok": visit mode compares it
+        text += linux_hint(result.reason)
     logger.info("fill_login %s on %s: %s", credential_id, origin_of(page.url), text)
     return text

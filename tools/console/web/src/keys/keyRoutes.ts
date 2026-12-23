@@ -1,7 +1,5 @@
-// The window-level key decisions useGlobalKeys acts on, kept free of the DOM
-// so they can be tested: which typed keys belong to the input line, and what
-// Esc closes.
-import type { InputMode } from "../state";
+// The key decision the new shell's Home and ChatBox route, kept free of the DOM
+// so it can be tested: which typed keys belong to the Home composer.
 
 /** The parts of a KeyboardEvent the routing reads. */
 export interface KeyInfo {
@@ -11,12 +9,9 @@ export interface KeyInfo {
   altKey: boolean;
 }
 
-/** What Esc closes: the input mode (palette or confirm), else help, else nothing. */
-export type EscapeTarget = "mode" | "help" | "nothing";
-
 // Focused fields that take typed letters themselves (a select's type-ahead picks an option).
 const TEXT_FIELD_TAGS: ReadonlySet<string> = new Set(["TEXTAREA", "SELECT"]);
-// The input types that take typed text; a checkbox or radio takes none, so letters go on to the input line.
+// The input types that take typed text; a checkbox or radio takes none, so letters go on to the composer.
 const TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
   "",
   "text",
@@ -31,12 +26,12 @@ const TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
 const SPACE = " ";
 
 /** True for a key that types one character, with no Ctrl, Meta or Alt held. */
-export function isPrintable(key: KeyInfo): boolean {
+function isPrintable(key: KeyInfo): boolean {
   return key.key.length === 1 && !key.ctrlKey && !key.metaKey && !key.altKey;
 }
 
 /**
- * Whether a typed key goes to the input line: any printable key but Space,
+ * Whether a typed key goes to the composer: any printable key but Space,
  * unless focus is in a field that takes text itself (a text-like input, a
  * textarea or a select; a checkbox or radio doesn't count).
  *
@@ -57,17 +52,4 @@ export function sendsToInput(
 function isTextField(tag: string | undefined, inputType: string | undefined): boolean {
   if (tag === "INPUT") return TEXT_INPUT_TYPES.has((inputType ?? "").toLowerCase());
   return TEXT_FIELD_TAGS.has(tag ?? "");
-}
-
-/**
- * What Esc closes, nearest first: the palette or the confirm question (where
- * focus is), then help. With nothing open it closes nothing and only focuses
- * the input; it never changes view (Ctrl+1 is the way home).
- *
- * @param mode The input line's mode.
- * @param helpOpen Whether the help panel is open.
- */
-export function escapeCloses(mode: InputMode["kind"], helpOpen: boolean): EscapeTarget {
-  if (mode !== "text") return "mode";
-  return helpOpen ? "help" : "nothing";
 }

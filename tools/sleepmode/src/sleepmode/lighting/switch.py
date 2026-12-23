@@ -12,6 +12,8 @@ alone, while wake brings them back with the default settings.
 """
 
 import logging
+import shutil
+import sys
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -27,6 +29,7 @@ from sleepmode.lighting.commands import CommandBackend, RunCommand, run_command
 from sleepmode.lighting.deadline import run_with_deadline
 from sleepmode.lighting.lamparray import LampArrayBackend
 from sleepmode.lighting.openrgb_backend import OpenRgbBackend
+from sleepmode.lighting.openrgb_linux import OpenRgbCliBackend
 from sleepmode.lighting.openrgb_server import OpenRgbSession, open_openrgb, resolve_openrgb_path
 from sleepmode.lighting.step_guard import StepGuard
 
@@ -97,7 +100,7 @@ class Lighting:
             # so wake uses the defaults: OpenRGB at its default path, loading `day`.
             log.warning("lighting: %s; bringing the lights back with the defaults", error)
             note = f"The lights were brought back with the default settings: {error}"
-            return LightingSettings(), LightingReport(notes=(note,))
+            return LightingSettings(), LightingReport(notes=(note,), has_failed=True)
 
     def _run_backend(self, backend: Backend, step: str, call: StepCall) -> LightingReport:
         """One backend's step under the deadline; any failure becomes a note.
@@ -113,16 +116,22 @@ class Lighting:
             )
         except Exception as error:  # third-party backends raise anything; sleep must go on
             log.warning("lighting: %s failed: %s", label, error, exc_info=True)
-            return LightingReport(notes=(f"{backend.name} couldn't {_STEP_TEXT[step]}: {error}",))
+            note = f"{backend.name} couldn't {_STEP_TEXT[step]}: {error}"
+            return LightingReport(notes=(note,), has_failed=True)
 
     def _backends(self, settings: LightingSettings) -> list[Backend]:
         """The backends in order; none when lighting is disabled."""
         if not settings.enabled:
             log.info("lighting: disabled in sleepmode.toml; leaving the lights alone")
             return []
+        commands = CommandBackend(settings.off_commands, settings.restore_commands, self._run)
+        if sys.platform != "win32":
+            # The CLI alone, and no Dynamic Lighting (a Windows API).
+            exe = settings.openrgb_path or shutil.which("openrgb")
+            return [OpenRgbCliBackend(exe), commands]
         exe_path = resolve_openrgb_path(settings.openrgb_path)
         return [
             OpenRgbBackend(partial(self._open_session, exe_path)),
             LampArrayBackend(),
-            CommandBackend(settings.off_commands, settings.restore_commands, self._run),
+            commands,
         ]

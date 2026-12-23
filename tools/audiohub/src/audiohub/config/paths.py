@@ -20,15 +20,8 @@ MODELS_DIR: Path = TOOL_ROOT / "models"
 # Small runtime state files that must survive a crash (e.g. ducked volumes). Gitignored.
 CACHE_DIR: Path = TOOL_ROOT / ".cache"
 
-# Voice's model and effort pick, written by the console (format: signal_modelchoice).
-BRAIN_CHOICE_PATH: Path = CACHE_DIR / "brain-choice.json"
-
 # Optional per-machine config. Gitignored; see audiohub.example.toml.
 DEFAULT_CONFIG_PATH: Path = TOOL_ROOT / "audiohub.toml"
-
-# The claimed orchestrator's inbox, written by `console claim` (tools/console,
-# owner-only). The voice hand-off reads it to reach the main Signal session.
-ORCHESTRATOR_CLAIM_PATH: Path = REPO_ROOT / "tools" / "console" / ".state" / "orchestrator.json"
 
 # Other tools' state, read (never imported) to drop notifications while the owner
 # is asleep (sleepmode) or away (the brief tool's away mode). See kernel/ipc/presence.py.

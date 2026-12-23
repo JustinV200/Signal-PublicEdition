@@ -9,7 +9,6 @@ output line is kept for `setup verify` only.
 """
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -21,14 +20,12 @@ from typing import Any
 
 from signal_setup import platforms, progress, settings
 from signal_setup.registry import Tool
+from signal_setup.sync import MCP_FILE, SYNC_COMMAND, has_program, uses_shim
 
 VERIFY_TIMEOUT_S = 120
 # For a list someone is waiting on (`setup status`, `setup list`). Short on purpose: the
 # list waits on the slowest check, and a hung daemon reads as a failed one.
 QUICK_TIMEOUT_S = 8
-# Set by `uv run` for setup's own venv; passed on, a nested `uv run --project tools/x` warns
-# about it on stderr on every check.
-_PARENT_VENV_VARS = ("VIRTUAL_ENV",)
 # The words for a check that passes without a summary line (never its own output, which
 # for some tools is a line of --help text).
 PASS_WORDS = "installed"
@@ -64,7 +61,7 @@ class CheckResult:
 
 def _child_env() -> dict[str, str]:
     """This process's environment without setup's own venv, with UTF-8 output."""
-    env = {k: v for k, v in os.environ.items() if k not in _PARENT_VENV_VARS}
+    env = platforms.child_env()
     # A Python check prints UTF-8 even where the locale can't (cp1252 has no emoji).
     env["PYTHONIOENCODING"] = "utf-8"
     return env
@@ -130,14 +127,8 @@ def _result(tool: Tool, done: subprocess.CompletedProcess[str]) -> CheckResult:
     return CheckResult(passed, words, fix, summary.get("command"), output)
 
 
-def check(
-    root: Path, tool: Tool, data: dict[str, Any], timeout_s: float = VERIFY_TIMEOUT_S
-) -> CheckResult:
-    """Placeholders left fail the check; otherwise run the tool's verify command.
-
-    `timeout_s` caps the command (the System Tools list passes a short one). Never raises for
-    a failing check: a missing program or a timeout is a failed result.
-    """
+def _blocked(root: Path, tool: Tool, data: dict[str, Any]) -> CheckResult | None:
+    """The failure that makes running the tool's check pointless, or None."""
     left = settings.tool_leftovers(root, tool, data)
     if left:
         return CheckResult(
@@ -146,15 +137,39 @@ def check(
             "Fill them in with setup config.",
             f"uv run --project tools/setup --frozen setup config {tool.id}",
         )
-    if not tool.verify:
+    # The tool itself can be fine while every start of its MCP server fails. Only a server
+    # Claude Code has now counts: before wiring, the launcher isn't due yet.
+    if uses_shim(root, tool.mcp, MCP_FILE) and not has_program(root):
+        return CheckResult(
+            False,
+            "Claude can't start it: the launcher isn't installed",
+            "Install the launcher, then restart Claude Code.",
+            SYNC_COMMAND,
+        )
+    return None
+
+
+def check(
+    root: Path, tool: Tool, data: dict[str, Any], timeout_s: float = VERIFY_TIMEOUT_S
+) -> CheckResult:
+    """Placeholders left or a missing MCP launcher fail the check; otherwise run the
+    tool's verify command.
+
+    `timeout_s` caps the command (the System Tools list passes a short one). Never raises for
+    a failing check: a missing program or a timeout is a failed result.
+    """
+    if blocked := _blocked(root, tool, data):
+        return blocked
+    command = tool.verify_for(platforms.current())
+    if not command:
         return CheckResult(True, "nothing to check")
-    program = shutil.which(tool.verify[0])
+    program = shutil.which(command[0])
     if program is None:
-        return CheckResult(False, f"{tool.verify[0]} isn't available", tool.fix)
+        return CheckResult(False, f"{command[0]} isn't available", tool.fix)
     try:
         # The resolved path: Windows only finds .exe files by bare name (see steps/run.py).
         done = subprocess.run(
-            [program, *tool.verify[1:]],
+            [program, *command[1:]],
             cwd=root,
             env=_child_env(),
             capture_output=True,
@@ -169,15 +184,20 @@ def check(
 
 
 def check_all(
-    root: Path, tools: Sequence[Tool], data: dict[str, Any], timeout_s: float = QUICK_TIMEOUT_S
+    root: Path,
+    tools: Sequence[Tool],
+    data: dict[str, Any],
+    timeout_s: float = QUICK_TIMEOUT_S,
+    jobs: int | None = None,
 ) -> dict[str, CheckResult]:
-    """check() for every tool in `tools` at once (in threads), by tool id.
+    """check() for every tool in `tools` (in threads), by tool id.
 
-    The caller waits on the slowest check only, so a list stays quick to refresh.
+    `jobs` caps how many checks run at once; None means all at once. With no cap the
+    caller waits on the slowest check only, so a list stays quick to refresh.
     """
     if not tools:
         return {}
-    with ThreadPoolExecutor(max_workers=len(tools)) as pool:
+    with ThreadPoolExecutor(max_workers=min(len(tools), jobs) if jobs else len(tools)) as pool:
         results = pool.map(lambda tool: check(root, tool, data, timeout_s), tools)
         return {tool.id: result for tool, result in zip(tools, results, strict=True)}
 

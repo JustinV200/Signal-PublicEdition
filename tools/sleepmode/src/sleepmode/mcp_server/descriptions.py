@@ -5,20 +5,20 @@ what the tool does, which phrasings it's for, and what the arguments mean.
 """
 
 SERVER_INSTRUCTIONS = (
-    "sleepmode is the owner's sleep mode on this Windows PC. It darkens every monitor, turns "
-    "the RGB lights off and puts a dim night sky on the whiteboard projector, while the PC and "
-    "every agent keep running. "
+    "sleepmode is the owner's sleep mode on this PC. It darkens every monitor, turns "
+    "the RGB lights off and, if a whiteboard projector is set up, puts a dim night sky on it, "
+    "while the PC and every agent keep running. "
     "It never sleeps, hibernates or logs off the PC. The screens come back at the wake time, "
     'when the owner asks ("good morning"), or when the owner uses the keyboard or mouse '
     "(media keys, such as a headset's pause, don't count)."
 )
 
-SLEEP_MODE_ON = """Turn sleep mode on: monitors off (or black), RGB lights off, a night sky on the
-projector.
+SLEEP_MODE_ON = """Turn sleep mode on: monitors off (or black), RGB lights off,
+and a night sky on the whiteboard projector if one is set up.
 
 Use it for "sleep mode", "goodnight", "sleep mode until 7", "lights out". Calling it again while
-sleep mode is on updates it (e.g. a new wake time). The night sky always shows; there's no
-black option.
+sleep mode is on updates it (e.g. a new wake time). The projector always shows the night sky;
+there's no black option.
 
 Args:
     wake_at: When the screens come back, e.g. "07:00", "7am", "6:30" or an ISO date-time like

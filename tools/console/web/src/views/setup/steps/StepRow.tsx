@@ -7,7 +7,7 @@ import type { MarkShape } from "../../../ui";
 import styles from "../setup.module.css";
 import { StepControls } from "./StepControls";
 
-/** A step status's word and its ui `Mark` shape; skipped's dash is plain text (Plex has it). */
+/** A step status's word and its ui `Mark` shape; skipped's dash is plain text (every font has it). */
 interface StatusLook {
   mark: MarkShape | null;
   words: string;

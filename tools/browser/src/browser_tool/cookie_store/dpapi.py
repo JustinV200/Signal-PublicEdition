@@ -11,11 +11,13 @@ import functools
 from collections.abc import Callable
 from ctypes import wintypes
 
+from browser_tool.cookie_store.errors import SealError
+
 # Never show DPAPI's own (deprecated) prompt UI.
 CRYPTPROTECT_UI_FORBIDDEN = 0x1
 
 
-class DpapiError(Exception):
+class DpapiError(SealError):
     """DPAPI refused to protect or unprotect (wrong user, corrupt blob, wrong entropy)."""
 
 

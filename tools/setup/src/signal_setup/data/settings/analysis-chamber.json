@@ -20,7 +20,9 @@
       "type": "str",
       "level": "basic",
       "description": "The one mailbox (address) the signup agent may read for verification mails",
-      "hint": "leave empty to turn the API-key signup tool off"
+      "hint": "leave empty to turn the API-key signup tool off",
+      "choices_from": "mail/accounts",
+      "empty_label": "none (signup tool off)"
     },
     {
       "key": "max_parallel_runs",
@@ -30,7 +32,8 @@
       "description": "Most runs active at once",
       "hint": "more approved runs wait in the queue",
       "min": 1,
-      "max": 10
+      "max": 10,
+      "unit": "runs"
     },
     {
       "key": "analyses_root",
@@ -47,6 +50,46 @@
       "level": "advanced",
       "description": "Where the shared analysis kit venv lives",
       "hint": "changing it later means building the kit again"
+    },
+    {
+      "key": "lead_model",
+      "file": "tools/analysis-chamber/config.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "Model that plans each analysis and writes its synthesis",
+      "hint": "Opus recommended: planning and synthesis are where depth matters most. Applies after the chamber restarts.",
+      "is_model": true,
+      "recommended": "opus"
+    },
+    {
+      "key": "critic_model",
+      "file": "tools/analysis-chamber/config.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "Model that reviews the lead's work",
+      "hint": "Opus recommended: keep the reviewer at the lead's tier or higher. Applies after the chamber restarts.",
+      "is_model": true,
+      "recommended": "opus"
+    },
+    {
+      "key": "qa_model",
+      "file": "tools/analysis-chamber/config.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "Model that answers your questions about a run",
+      "hint": "Sonnet recommended: it answers from a finished run's files. Applies after the chamber restarts.",
+      "is_model": true,
+      "recommended": "sonnet"
+    },
+    {
+      "key": "fetch_model",
+      "file": "tools/analysis-chamber/config.toml",
+      "type": "str",
+      "level": "advanced",
+      "description": "Model that reads raw pages and signs up for API keys",
+      "hint": "Sonnet recommended: no deep reasoning needed. Applies after the chamber restarts.",
+      "is_model": true,
+      "recommended": "sonnet"
     }
   ]
 }

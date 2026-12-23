@@ -5,47 +5,33 @@
 // are in actions/mock-actions.mjs, a board run's effect in actions/mock-board.mjs).
 // The starting state is in mock-state.mjs, System's devices routes in
 // mock-pages.mjs, its console checks (/api/health) in mock-health.mjs, model
-// picks (/api/models) in mock-models.mjs, and Setup's and System's tools
+// picks (/api/models) in mock-models.mjs, Settings > Models (`--models <state>`) in
+// mock-model-settings.mjs, and Setup's and System's tools
 // list's in setup/mock-setup.mjs.
 // Any login key works except "bad" (the signed-out page); 401s and
 // `--down-after` are in session/mock-session.mjs.
-//
-//   node dev/mock-server.mjs                 # api only, for `npm run dev`
-//   node dev/mock-server.mjs --static dist   # also serve the build
-//   node dev/mock-server.mjs --old-whiteboard  # daemon up but board.view null, like an older build
-//   node dev/mock-server.mjs --whiteboard-off  # daemon down: no saves, no view, online false
-//   node dev/mock-server.mjs --empty-board     # `items` view with 0 items: a load asks nothing
-//   node dev/mock-server.mjs --night           # sleep mode's night view: calibration is off,
-//                                               # and boards sent stay hidden under it
-//   node dev/mock-server.mjs --many-saves      # 24 more saves: the list outgrows the view
-//   node dev/mock-server.mjs --action-ms 20000  # slower button runs (a second board
-//                                               # button meanwhile gets the busy refusal)
-//   node dev/mock-server.mjs --setup-fail     # `setup list` and `setup status` fail
-//   node dev/mock-server.mjs --setup-fresh    # first run: no picks, only the console built
-//   node dev/mock-server.mjs --setup-done     # every pick finished: no Setup tab
-//   node dev/mock-server.mjs --setup-all      # every tool picked: the wizard's longest strip
-//   node dev/mock-server.mjs --claude closed  # none | closed | quiet | unknown (see mock-seed)
-//   node dev/mock-server.mjs --away until     # until | default | asleep: start not Here
-//   node dev/mock-server.mjs --health hooks   # port (default) | hooks | ok (see mock-health)
-//   node dev/mock-server.mjs --empty-chat     # no seeded history: Chat and Voice open empty
-//   node dev/mock-server.mjs --empty-lists    # no saved boards and no tasks: their empty states
-//   node dev/mock-server.mjs --news-every 15  # a live unprompted reply or note every 15 s
-//   node dev/mock-server.mjs --news-every 15 --long-news  # each reply taller than the view
-//   node dev/mock-server.mjs --split-replay   # history arrives in two bursts 300 ms apart
-//   node dev/mock-server.mjs --down-after 20  # stop answering 20 s after start, for 60 s
-//   node dev/mock-server.mjs --many-tasks     # twelve active tasks, five need you: a crowded scope
-//   node dev/mock-server.mjs --port 8795      # screen checks: 8790 is the real console's port
-//   open http://127.0.0.1:8790/#k=dev
+// Each send lands in its agent's log (server/mock-send.mjs). Flags: server/mock-args.mjs.
 import http from "node:http";
 import { randomUUID } from "node:crypto";
-import { actionEcho, BUSY_WORDS, NOT_LINKED } from "./actions/mock-actions.mjs";
-import { runBoardAction } from "./actions/mock-board.mjs";
+import { makeActionHandler } from "./actions/mock-run.mjs";
+import { emitMainBusy, handleAgents, seedAgents } from "./mock-agents.mjs";
 import { healthBody } from "./mock-health.mjs";
 import { applyPick } from "./mock-models.mjs";
+import { handleModelSettings, mockSettings } from "./mock-model-settings.mjs";
 import { handlePages, tasksPayload } from "./mock-pages.mjs";
-import { REPLY, seedHistory, startNews, turnState } from "./mock-seed.mjs";
+import { handleQuestions, seedQuestions } from "./mock-questions.mjs";
+import { seedHistory, startNews } from "./mock-seed.mjs";
 import { mockSaves, startState } from "./mock-state.mjs";
 import { handleSetup } from "./setup/mock-setup.mjs";
+import { makeUiHandler } from "./mock-ui.mjs";
+import { handleCommands } from "./mock-commands.mjs";
+import { makeNeedsYouHandler } from "./needsyou/mock-needs-you.mjs";
+import { makeCommsHandler } from "./toolpages/comms/mock-comms.mjs";
+import { makeRoomsHandler } from "./toolpages/comms/rooms/mock-rooms.mjs";
+import { makeDeskHandler } from "./toolpages/desk/mock-desk.mjs";
+import { scheduleBoardError, seedVoiceFeed } from "./toolpages/mock-hardware.mjs";
+import { makeSchedulerHandler } from "./toolpages/mock-scheduler.mjs";
+import { makeToolPagesHandler } from "./toolpages/mock-toolpages.mjs";
 import {
   BAD_LOGIN_KEY,
   downSwitch,
@@ -53,20 +39,16 @@ import {
   refuseSignedOut,
 } from "./session/mock-session.mjs";
 import { serveStatic } from "./static-files.mjs";
+import { readArgs } from "./server/mock-args.mjs";
+import { json, readJson } from "./server/mock-http.mjs";
+import { ANSWER_AFTER_MS, makeSendHandler } from "./server/mock-send.mjs";
+import { makeStream } from "./server/mock-stream.mjs";
 
 const HOST = "127.0.0.1";
 const DEFAULT_PORT = 8790;
 const TOKEN_HEADER = "x-console-token";
-const MAX_BODY_BYTES = 64 * 1024;
-const REPLAY_LIMIT = 200;
-const HEARTBEAT_MS = 5_000;
-const SPLIT_REPLAY_MS = 300;
 
-const args = Object.fromEntries(
-  process.argv
-    .slice(2)
-    .map((arg, i, all) => (arg.startsWith("--") ? [arg.slice(2), all[i + 1] ?? true] : [])),
-);
+const args = readArgs(process.argv.slice(2));
 const port = Number(args.port ?? DEFAULT_PORT);
 const staticRoot = typeof args.static === "string" ? args.static : null;
 const oldWhiteboard = Boolean(args["old-whiteboard"]);
@@ -77,6 +59,13 @@ const night = Boolean(args.night);
 const emptyLists = Boolean(args["empty-lists"]);
 const saves = emptyLists ? [] : mockSaves(Boolean(args["many-saves"]));
 const setupFail = Boolean(args["setup-fail"]);
+const handleUi = makeUiHandler(args);
+const handleComms = makeCommsHandler(args);
+const handleRooms = makeRoomsHandler(args);
+const handleDesk = makeDeskHandler(args);
+const handleNeedsYou = makeNeedsYouHandler(args);
+const handleToolPages = makeToolPagesHandler(args);
+const handleScheduler = makeSchedulerHandler(args);
 const setupFresh = Boolean(args["setup-fresh"]);
 const setupDone = Boolean(args["setup-done"]);
 const setupAll = Boolean(args["setup-all"]);
@@ -87,151 +76,59 @@ const actionMs = Number(args["action-ms"] ?? DEFAULT_ACTION_MS);
 const now = () => new Date().toISOString();
 
 const state = startState({
-  claude: args.claude,
   away: args.away,
   whiteboardOff,
   oldWhiteboard,
   emptyBoard,
   night,
   saves,
+  voiceMode: args["hw-voice"],
+  boardError: Boolean(args["hw-board-error"]),
+  align: typeof args["wb-align"] === "string" ? args["wb-align"] : undefined,
+  ceiling: args.ceiling,
+  theme: args.theme,
+  highContrast: Boolean(args["high-contrast"]),
 });
 
+const modelsMode = typeof args.models === "string" ? args.models : "untouched";
+state.models.settings = mockSettings(modelsMode);
+
 const tokens = new Set();
-const replay = [];
-const clients = new Set();
 let nextId = 1;
 const newId = (prefix) => `${prefix}-${nextId++}`;
 
-function emit(event, data) {
-  replay.push({ event, data });
-  if (replay.length > REPLAY_LIMIT) replay.shift();
-  for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-}
+const stream = makeStream({ splitReplay: Boolean(args["split-replay"]) });
+const { emit } = stream;
 
 function emitDelivery(messageId, status, error) {
   emit("delivery", { id: newId("d"), messageId, status, ...(error ? { error } : {}) });
 }
 
 function setBusy(busy) {
-  state.orchestrator.turn = turnState(busy);
-  emit("state", state);
+  emitMainBusy(emit, busy);
 }
 
-function readJson(req) {
-  return new Promise((resolve, reject) => {
-    let body = "";
-    req.on("data", (chunk) => {
-      body += chunk;
-      if (body.length > MAX_BODY_BYTES)
-        reject(Object.assign(new Error("body too large"), { status: 413 }));
-    });
-    req.on("end", () => {
-      try {
-        resolve(body ? JSON.parse(body) : {});
-      } catch {
-        reject(Object.assign(new Error("bad json"), { status: 400 }));
-      }
-    });
-  });
-}
-
-const json = (res, status, body) => {
-  res.writeHead(status, { "content-type": "application/json" });
-  res.end(JSON.stringify(body));
+// The send flow's reply: its wait, a queued delivery, a streamed start (server/mock-send.mjs).
+const answer = {
+  ms: Number(args["answer-ms"] ?? ANSWER_AFTER_MS),
+  queued: Boolean(args["send-queued"]),
+  stream: Boolean(args["stream-answer"]),
 };
+const handleSend = makeSendHandler({ emit, emitDelivery, newId, now, json, setBusy, answer });
 
-function handleSend(res, text) {
-  if (typeof text !== "string" || !text.trim()) return json(res, 400, { error: "text required" });
-  const id = newId("m");
-  emit("message", { id, role: "you", kind: "chat", at: now(), text });
-  json(res, 202, { id });
-  // "fail" in the text simulates Claude's inbox rejecting the message.
-  if (/fail/i.test(text)) {
-    setTimeout(() => emitDelivery(id, "failed", NOT_LINKED), 300);
-    return;
-  }
-  setTimeout(() => emitDelivery(id, "sent"), 300);
-  setTimeout(() => setBusy(true), 400);
-  setTimeout(() => {
-    emit("message", {
-      id: newId("m"),
-      role: "claude",
-      kind: "chat",
-      at: now(),
-      text: `You said: ${text}\n\n${REPLY}`,
-    });
-    setBusy(false);
-  }, 4000);
-}
-
-// Like the real server: one action per lock (voice, board) at a time, 409 for a second.
-const busyLocks = new Set();
-
-// What the fake run changes and says; null result means it fails with `error`.
-function applyAction(action, name) {
-  if (action === "voice.start") {
-    if (state.voice.running) return { error: "Voice is already running" };
-    state.voice = { running: true, phase: "listening", startedBy: "console" };
-    emit("voice", { id: newId("v"), kind: "note", at: now(), text: "Voice started" });
-    return { result: "Voice is running." };
-  }
-  if (action === "voice.stop") {
-    state.voice = { running: false, phase: "off", startedBy: null };
-    return { result: "Voice stopped." };
-  }
-  const { board, result } = runBoardAction(state.board, { action, name, saves, oldWhiteboard });
-  state.board = board;
-  return { result };
-}
-
-function handleAction(res, action, actionArgs) {
-  const name = actionArgs?.name;
-  const echo = actionEcho(action, name);
-  if (!echo) return json(res, 400, { error: "unknown action" });
-  if (action === "board.load" && !saves.some((save) => save.name === name)) {
-    return json(res, 400, { error: "board.load needs the name of a current saved board" });
-  }
-  const lock = action.split(".")[0];
-  if (busyLocks.has(lock)) return json(res, 409, { error: BUSY_WORDS[lock] });
-  busyLocks.add(lock);
-  const id = newId("m");
-  emit("message", { id, role: "you", kind: "action", at: now(), text: echo });
-  emitDelivery(id, "running");
-  json(res, 202, { id });
-  setTimeout(() => {
-    busyLocks.delete(lock);
-    const { result, error } = applyAction(action, name);
-    emit("state", state);
-    if (error) emitDelivery(id, "failed", error);
-    else emit("delivery", { id: newId("d"), messageId: id, status: "done", result });
-  }, actionMs);
-}
-
-function handleEvents(req, res) {
-  res.writeHead(200, {
-    "content-type": "text/event-stream",
-    "cache-control": "no-cache",
-    connection: "keep-alive",
-  });
-  res.write(`event: state\ndata: ${JSON.stringify(state)}\n\n`);
-  res.write(
-    `event: tasks\ndata: ${JSON.stringify(tasksPayload(Boolean(args["many-tasks"]), emptyLists))}\n\n`,
-  );
-  const write = ({ event, data }) =>
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-  // `--split-replay`: the history's second half lands a beat later, as the real
-  // server's one-write-per-event replay can reach the page in several chunks.
-  const cut = args["split-replay"] ? Math.ceil(replay.length / 2) : replay.length;
-  const rest = replay.slice(cut);
-  replay.slice(0, cut).forEach(write);
-  if (rest.length) setTimeout(() => rest.forEach(write), SPLIT_REPLAY_MS);
-  clients.add(res);
-  const heartbeat = setInterval(() => res.write(": keepalive\n\n"), HEARTBEAT_MS);
-  req.on("close", () => {
-    clients.delete(res);
-    clearInterval(heartbeat);
-  });
-}
+// A button's run (the lock rules and the state it changes) is in actions/mock-run.mjs.
+const handleAction = makeActionHandler({
+  state,
+  saves,
+  emit,
+  emitDelivery,
+  newId,
+  now,
+  json,
+  actionMs,
+  oldWhiteboard,
+  failAction: typeof args["hw-action-fail"] === "string" ? args["hw-action-fail"] : undefined,
+});
 
 async function handleApi(req, res, url) {
   if (req.method === "POST") {
@@ -251,13 +148,40 @@ async function handleApi(req, res, url) {
   if (!tokens.has(req.headers[TOKEN_HEADER])) return refuseSignedOut(json, res, NOT_SIGNED_IN);
   if (url.pathname === "/api/state") return json(res, 200, state);
   if (url.pathname === "/api/health")
-    return json(res, 200, healthBody({ variant: args.health, claude: args.claude, whiteboardOff }));
-  if (url.pathname === "/api/events") return handleEvents(req, res);
+    return json(res, 200, healthBody({ variant: args.health, whiteboardOff }));
+  if (url.pathname === "/api/events")
+    return stream.handleEvents(req, res, [
+      ["state", state],
+      ["tasks", tasksPayload(Boolean(args["many-tasks"]), emptyLists)],
+    ]);
   if (await handlePages(req, res, url, { json, readJson, state, emit })) return;
+  if (await handleUi(req, res, url, { json, readJson })) return;
+  const modelOptions = { json, readJson, state, emit, mode: modelsMode };
+  if (await handleModelSettings(req, res, url, modelOptions)) return;
+  // Rooms first, then the comms group: toolpages answers 404 for a tool it doesn't know.
+  if (await handleRooms(req, res, url, { json, readJson, emit, newId })) return;
+  if (await handleComms(req, res, url, { json, readJson, emit, newId })) return;
+  // Before handleToolPages: its handler answers 404 for a desk tool.
+  if (await handleDesk(req, res, url, { json, readJson, emit, newId })) return;
+  // Before handleToolPages, which answers 404 for a tool it has no canned page for.
+  if (await handleScheduler(req, res, url, { json, readJson, emit, newId })) return;
+  if (await handleToolPages(req, res, url, { json, readJson, emit, newId })) return;
   const setupOptions = { json, readJson, setupFail, setupFresh, setupDone, setupAll };
   if (await handleSetup(req, res, url, setupOptions)) return;
-  if (url.pathname === "/api/send" && req.method === "POST")
-    return handleSend(res, (await readJson(req)).text);
+  // A pick in the look switcher also updates the state's `appearance`, as the server does.
+  const isLookPick = url.pathname === "/api/settings/appearance" && req.method === "POST";
+  const answerAgents = isLookPick
+    ? (to, status, body) => {
+        state.appearance = body;
+        json(to, status, body);
+      }
+    : json;
+  if (await handleAgents(req, res, url, { json: answerAgents, readJson, emit, args })) return;
+  if (await handleCommands(req, res, url, { json, readJson, emit, newId, args })) return;
+  if (await handleQuestions(req, res, url, { json, readJson, emit, args })) return;
+  if (await handleNeedsYou(req, res, url, { json, readJson })) return;
+  if (["/api/send", "/api/agent/send"].includes(url.pathname) && req.method === "POST")
+    return handleSend(res, await readJson(req));
   if (url.pathname === "/api/models" && req.method === "POST") {
     const refused = applyPick(state.models, await readJson(req));
     if (refused) return json(res, 400, { error: refused });
@@ -272,12 +196,14 @@ async function handleApi(req, res, url) {
 }
 
 if (!args["empty-chat"]) seedHistory(emit, newId);
+seedAgents(emit, args);
+seedQuestions(emit, args);
+seedVoiceFeed(args, emit, newId);
+scheduleBoardError(args, state, emit);
 if (args["news-every"])
   startNews(emit, newId, Number(args["news-every"]), { long: Boolean(args["long-news"]), setBusy });
 // A down mock drops every request and open stream, like a stopped server.
-const outage = downSwitch(Number(args["down-after"]), () => {
-  for (const res of clients) res.destroy();
-});
+const outage = downSwitch(Number(args["down-after"]), stream.dropAll);
 http
   .createServer(async (req, res) => {
     if (outage.isDown()) return req.socket.destroy();

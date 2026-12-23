@@ -1,0 +1,99 @@
+/* Home's tree column: scrolls inside itself (the sheet beside it keeps its
+   composer in view). The rows are agents.module.css's; the empty, reading
+   and can't-read sentences sit where the rows would. */
+.tree {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-2);
+  min-height: 0;
+  overflow: auto;
+  padding-block: var(--sp-4);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* What stands in for the rows: the title, the sentence and New manager. */
+.words {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.eyebrow {
+  padding: 0 var(--sp-5) var(--sp-3);
+  color: var(--fg-2);
+  font: 600 var(--font-small) / var(--row) var(--font-text);
+}
+
+.note {
+  padding: 0 var(--sp-5);
+  color: var(--fg-2);
+}
+
+/* Beside the `Agents` title: Mark all read and Close all inactive, with their lines under them. */
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+/* With the New manager form open, the header's actions take a full line of their own. */
+.headerActions:has([data-new-manager]) {
+  flex-basis: 100%;
+}
+
+/* Under a manager's row: Pin and Close (or the confirm that replaces Close), at the row's indent. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  padding: 0 var(--sp-5) var(--sp-2);
+}
+
+/* A full-width result or failure line: `Closed 3 managers.`, `Couldn't pin: ...`. */
+.line {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* Throttled mode under the list: it stays at the column's foot while a long list scrolls, and
+   grows upward, so a failure's line goes above the controls and moves none of them. Stacked above the chat the column is too short for that, so there it scrolls with the list. */
+.throttled:has(> *) {
+  padding: var(--sp-4) var(--sp-5);
+  border-top: 1px solid var(--rule);
+}
+
+@media (min-width: 861px) {
+  /* The list (or its sentence) takes the height the switch leaves. */
+  .tree {
+    grid-template-rows: auto 1fr;
+    /* About the switch's height: a row reached with Tab scrolls clear of it. */
+    scroll-padding-bottom: calc(8 * var(--row));
+  }
+
+  .throttled [role="alert"] {
+    order: -1;
+  }
+
+  .throttled {
+    position: sticky;
+    align-self: end;
+    /* The column's own bottom padding would show rows under it. */
+    bottom: calc(-1 * var(--sp-4));
+    background: var(--bg);
+  }
+}
+
+/* Phone widths: every button here is a 48px target. */
+@media (max-width: 720px) {
+  .actions button,
+  .headerActions button {
+    height: auto;
+    min-height: 48px;
+  }
+}

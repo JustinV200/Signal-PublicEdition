@@ -6,10 +6,11 @@ requests, so:
   blocks DNS rebinding (evil.example resolving to 127.0.0.1).
 - An Origin, when sent, must be this server's own. Requests that change
   something (not GET/HEAD) from a page must send one; only the local routes
-  (turn hook, CLI), which aren't browsers, may leave it out.
+  (the CLI) and the desktop ones, which aren't browsers, may leave it out.
 - /api/* needs a live session token in the X-Console-Token header (401
   without), except /api/login, and the local routes, which need the local key
-  header instead. A header rather than a cookie, because browsers send
+  header instead, and /api/desktop/*, which needs the desktop key (signal_console.desktop)
+  and takes nothing else. A header rather than a cookie, because browsers send
   127.0.0.1 cookies to every local port (see sessions.py). A 401 body is the
   reason and the `console open` command line (signed_out_body), never a secret.
 No CORS headers are ever sent. Copied in spirit from tools/whiteboard's
@@ -21,9 +22,10 @@ from collections.abc import Awaitable, Callable
 
 from aiohttp import web
 
-from signal_console.local_api import HOOK_TURN_PATH, LOGIN_KEY_PATH
+from signal_console.desktop import DesktopKey
+from signal_console.local_api import LOGIN_KEY_PATH, PHONE_LOCAL_PATH, SKILLS_PROPOSE_PATH
 from signal_console.open_hint import open_command
-from signal_console.paths import LOCAL_KEY_HEADER
+from signal_console.paths import DESKTOP_KEY_HEADER, LOCAL_KEY_HEADER
 from signal_console.server.security.sessions import (
     SESSION_TOKEN_HEADER,
     SessionAuth,
@@ -32,7 +34,8 @@ from signal_console.server.security.sessions import (
 
 API_PREFIX = "/api/"
 LOGIN_PATH = "/api/login"
-LOCAL_PATHS = frozenset({HOOK_TURN_PATH, LOGIN_KEY_PATH})
+DESKTOP_PREFIX = "/api/desktop/"
+LOCAL_PATHS = frozenset({LOGIN_KEY_PATH, PHONE_LOCAL_PATH, SKILLS_PROPOSE_PATH})
 SAFE_METHODS = frozenset({"GET", "HEAD"})
 OWN_HOST_NAMES = ("127.0.0.1", "localhost")
 NOT_SIGNED_IN = "not signed in"
@@ -51,12 +54,13 @@ Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 Middleware = Callable[[web.Request, Handler], Awaitable[web.StreamResponse]]
 
 
-def build_guard(auth: SessionAuth, local_key: str) -> Middleware:
+def build_guard(auth: SessionAuth, local_key: str, desktop_key: DesktopKey) -> Middleware:
     """Make the middleware that admits only this server's own page and local callers.
 
     Args:
         auth: Checks the page's session token.
         local_key: The secret the local routes require as X-Console-Key.
+        desktop_key: The key the desktop routes require as X-Console-Desktop.
 
     Returns:
         An aiohttp middleware. Rejections are 403, or 401 for "not signed in"
@@ -73,7 +77,10 @@ def build_guard(auth: SessionAuth, local_key: str) -> Middleware:
             return _refuse(request, 403, refusal)
         if not request.path.startswith(API_PREFIX) or request.path == LOGIN_PATH:
             return await handler(request)
-        if request.path in LOCAL_PATHS:
+        if request.path.startswith(DESKTOP_PREFIX):
+            if not desktop_key.matches(request.headers.get(DESKTOP_KEY_HEADER, "")):
+                return _refuse(request, 403, f"missing or wrong {DESKTOP_KEY_HEADER} header")
+        elif request.path in LOCAL_PATHS:
             if not secrets_match(request.headers.get(LOCAL_KEY_HEADER, ""), local_key):
                 return _refuse(request, 403, f"missing or wrong {LOCAL_KEY_HEADER} header")
         elif not auth.is_session_token(request.headers.get(SESSION_TOKEN_HEADER, "")):
@@ -122,7 +129,8 @@ def _origin_refusal(request: web.Request, own_hosts: frozenset[str]) -> str | No
     if origin is not None and origin not in {f"http://{host}" for host in own_hosts}:
         return "cross-origin requests are refused"
     is_unsafe = request.method not in SAFE_METHODS
-    if origin is None and is_unsafe and request.path not in LOCAL_PATHS:
+    is_local = request.path in LOCAL_PATHS or request.path.startswith(DESKTOP_PREFIX)
+    if origin is None and is_unsafe and not is_local:
         return "requests from the page must carry its Origin"
     return None
 

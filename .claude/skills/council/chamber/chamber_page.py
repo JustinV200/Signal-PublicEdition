@@ -62,7 +62,7 @@ TRANSCRIPT_SLOT = "/*__TRANSCRIPT__*/null"
 
 
 class ChamberError(Exception):
-    """A problem the user can fix: missing folder, missing or broken transcript."""
+    """A problem the owner can fix: missing folder, missing or broken transcript."""
 
 
 def read_transcript(folder: Path) -> dict:

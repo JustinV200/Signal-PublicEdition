@@ -1,0 +1,39 @@
+# Scheduler settings. Setup copies this to config.toml (gitignored); edit the copy.
+
+[limits]
+# Most runs an hour across every item. An item's own max_runs_per_hour can't go over it.
+global_runs_per_hour = 30
+# Shortest repeat a time trigger may use, and the most often an event trigger is polled.
+min_interval_minutes = 5
+
+[history]
+# history.jsonl drops runs older than this many days...
+max_age_days = 90
+# ...and its oldest runs once it passes this many bytes.
+max_bytes = 2_000_000
+
+[daemon]
+# A run missed while the PC was off (or the daemon stopped) runs once at start if it's
+# less than this many hours late; older ones are logged as missed.
+catchup_hours = 12
+
+[usage]
+# A run that would start agent work is skipped when the 5-hour or weekly plan usage is at
+# or over these percentages (1-100; the sessions daemon's defaults), and also when the
+# usage reading is unknown (no fresh reading, or the usage tool can't be asked).
+five_hour_pct = 90
+weekly_pct = 90
+
+[commands]
+# Tool commands items may run, by name. Change them on the page (Scheduler > Advanced >
+# Allowed commands), which asks on the desktop. An edit made anywhere else stops every
+# tool command until the list is approved there again. Each argv starts with a Signal
+# tool CLI and runs as `uv run [--env-file .env] --project tools/<tool> --frozen --no-sync
+# <argv>` from the repo root (`--env-file` only when the repo-root .env exists).
+todo-board-sync = ["whiteboard", "todo", "sync", "--if-running"]
+mail-digest-now = ["mail-digest", "--now"]
+
+# The model for scheduled agent runs (start_manager items) that don't pick their own.
+# "default" leaves it to the sessions daemon (its manager model setting). Read at each run.
+[agents]
+model = "default"

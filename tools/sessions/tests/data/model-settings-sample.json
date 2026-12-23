@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "style": "saver",
+ "sources": {"claude": true, "codex": false, "local": true},
+ "usage_cap": 50,
+ "roles": {
+  "orchestration": "opus",
+  "planning": "fable",
+  "building": "local/example-27b",
+  "reviewing": "sonnet",
+  "design": "haiku"
+ },
+ "trials": {"building": {"model": "local/example-27b", "passed_on": "2027-01-25"}},
+ "local": {"base_url": "http://127.0.0.1:1234"},
+ "abliterated": {}
+}

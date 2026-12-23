@@ -10,11 +10,11 @@ license = "PolyForm-Noncommercial-1.0.0"
 dependencies = [
     "cryptography==50.0.2",
     "signal-confirm",
-    "winrt-runtime==3.2.1",
-    "winrt-Windows.Foundation==3.2.1",
-    "winrt-Windows.Security.Credentials==3.2.1",
-    "winrt-Windows.Security.Cryptography==3.2.1",
-    "winrt-Windows.Storage.Streams==3.2.1",
+    "winrt-runtime==3.2.1; sys_platform == 'win32'",
+    "winrt-Windows.Foundation==3.2.1; sys_platform == 'win32'",
+    "winrt-Windows.Security.Credentials==3.2.1; sys_platform == 'win32'",
+    "winrt-Windows.Security.Cryptography==3.2.1; sys_platform == 'win32'",
+    "winrt-Windows.Storage.Streams==3.2.1; sys_platform == 'win32'",
 ]
 
 [project.scripts]

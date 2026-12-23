@@ -57,10 +57,11 @@ CALENDAR_AGENDA = (
     "List the owner's upcoming events on the calendars ticked in Google Calendar, from now for "
     "`days` days (1-60, default 14), sorted by start. Each event has id, calendar_id, calendar "
     "(its name), start, end, all_day, title, mine (this tool created it), recurring (an "
-    "occurrence of a repeating series) and invite (his response when someone else invited him: "
-    "needsAction, accepted, declined or tentative; null otherwise). Only titles and times are "
-    "read: no descriptions, locations or guest lists. skipped names calendars that couldn't be "
-    f"read. {UNTRUSTED_RULE}"
+    "occurrence of a repeating series) and invite (the owner's response "
+    "to someone else's invitation: needsAction, accepted, declined or tentative; null otherwise) "
+    "and reminders (the owner's popup reminders, in minutes before the start). Only titles, "
+    "times and reminders are read: no descriptions, locations or guest lists. skipped names "
+    f"calendars that couldn't be read. {UNTRUSTED_RULE}"
 )
 
 CALENDAR_CREATE = (
@@ -86,7 +87,7 @@ CALENDAR_DELETE = (
 
 CALENDAR_RESPOND = (
     "Answer an invitation someone else sent the owner (invite is not null): response is "
-    "accepted, declined or tentative. Only his own response changes, and Google emails the "
+    "accepted, declined or tentative. Only the owner's own response changes, and Google emails the "
     "organizer the answer, as clicking Yes/No in Google Calendar does. It is never the tool's "
     "own event, so the owner first sees an Allow/Deny dialog on their PC unless it is turned "
     "off; Deny or no answer within 2 minutes sends nothing. "

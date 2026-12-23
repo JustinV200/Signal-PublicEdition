@@ -1,0 +1,22 @@
+/* Settings > Skills: the section root and the header's words. */
+
+/* The root takes focus after an install (so the reader lands on the section); the
+   shared focus ring stays for keyboard focus. */
+.root:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.meta {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.errWord {
+  font-weight: 600;
+  color: var(--error);
+}
+
+.sent {
+  padding: var(--sp-3) 0;
+  color: var(--fg-2);
+}

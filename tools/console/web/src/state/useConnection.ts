@@ -8,6 +8,8 @@ import { useEffect, useRef } from "react";
 import type { Dispatch } from "react";
 import { connectEvents, getState, login } from "../api";
 import type { EventStream } from "../api";
+// The bus file alone: the store only passes room events on, and needs no rooms read or write.
+import { isRoomEvent, publishRoomEvent, publishRoomResync } from "../api/rooms/bus";
 import type { Auth, StoreAction } from "./types";
 import { startSession, takeHashKey } from "./session";
 
@@ -51,8 +53,14 @@ function useEventStream(auth: Auth, dispatch: Dispatch<StoreAction>, refreshTick
   useEffect(() => {
     if (auth !== "in") return;
     const stream = connectEvents({
-      onEvent: (event) => dispatch({ type: "server", event, now: Date.now() }),
-      onOnline: () => dispatch({ type: "connection", connection: { status: "online" } }),
+      onEvent: (event) => {
+        if (isRoomEvent(event)) publishRoomEvent(event);
+        else dispatch({ type: "server", event, now: Date.now() });
+      },
+      onOnline: () => {
+        dispatch({ type: "connection", connection: { status: "online" } });
+        publishRoomResync();
+      },
       onOffline: (retryInSeconds) => {
         const now = Date.now();
         const retryAt = now + retryInSeconds * MS_PER_SECOND;

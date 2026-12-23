@@ -54,7 +54,7 @@ class Repo:
     """One discovered repo folder.
 
     Attributes:
-        name: The folder's name, e.g. "OtherRepo".
+        name: The folder's name, e.g. "webshop".
         path: Absolute path of the folder.
         is_git: True for a git repo; False for a folder known only from Claude sessions.
     """

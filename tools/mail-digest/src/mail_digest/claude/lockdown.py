@@ -27,6 +27,7 @@ DISALLOWED_TOOLS = (
     "Write",
     "NotebookEdit",
     "Agent",
+    "mcp__mail__mail_attachment",
     "mcp__mail__mail_draft",
     "mcp__mail__mail_send_draft",
 )
@@ -45,7 +46,8 @@ class Lockdown:
       run that edits life/ it's composed just before launch (prompt.py).
     expected_tools: exactly the tools the init event must list.
     expected_mcp_servers: exactly the {name, status} entries it must list.
-    model, max_budget_usd: --model and --max-budget-usd.
+    model: --model, or None to pass no --model (Claude Code picks).
+    max_budget_usd: --max-budget-usd.
     """
 
     tools: tuple[str, ...]
@@ -55,7 +57,7 @@ class Lockdown:
     prompt_path: Path
     expected_tools: frozenset[str]
     expected_mcp_servers: tuple[dict, ...]
-    model: str
+    model: str | None
     max_budget_usd: str
 
 

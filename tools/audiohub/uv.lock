@@ -99,7 +99,7 @@ source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
     { name = "claude-agent-sdk" },
-    { name = "comtypes" },
+    { name = "comtypes", marker = "sys_platform == 'win32'" },
     { name = "faster-whisper" },
     { name = "kokoro-onnx" },
     { name = "mcp" },
@@ -107,17 +107,15 @@ dependencies = [
     { name = "nvidia-cublas-cu12" },
     { name = "nvidia-cudnn-cu12" },
     { name = "psutil" },
-    { name = "pycaw" },
+    { name = "pycaw", marker = "sys_platform == 'win32'" },
     { name = "pysilero-vad" },
-    { name = "signal-modelchoice" },
-    { name = "signal-orchestrator" },
     { name = "sounddevice" },
     { name = "soxr" },
     { name = "spotipy" },
-    { name = "winrt-runtime" },
-    { name = "winrt-windows-foundation" },
-    { name = "winrt-windows-foundation-collections" },
-    { name = "winrt-windows-media-control" },
+    { name = "winrt-runtime", marker = "sys_platform == 'win32'" },
+    { name = "winrt-windows-foundation", marker = "sys_platform == 'win32'" },
+    { name = "winrt-windows-foundation-collections", marker = "sys_platform == 'win32'" },
+    { name = "winrt-windows-media-control", marker = "sys_platform == 'win32'" },
 ]
 
 [package.dev-dependencies]
@@ -131,7 +129,7 @@ dev = [
 requires-dist = [
     { name = "aiohttp", specifier = "==3.14.5" },
     { name = "claude-agent-sdk", specifier = "==0.2.168" },
-    { name = "comtypes", specifier = "==1.4.17" },
+    { name = "comtypes", marker = "sys_platform == 'win32'", specifier = "==1.4.17" },
     { name = "faster-whisper", specifier = "==1.2.1" },
     { name = "kokoro-onnx", specifier = "==0.6.1" },
     { name = "mcp", specifier = "==2.3.0" },
@@ -139,17 +137,15 @@ requires-dist = [
     { name = "nvidia-cublas-cu12", specifier = "==12.9.2.10" },
     { name = "nvidia-cudnn-cu12", specifier = "==9.27.0.42" },
     { name = "psutil", specifier = "==7.2.2" },
-    { name = "pycaw", specifier = "==20260927" },
+    { name = "pycaw", marker = "sys_platform == 'win32'", specifier = "==20260927" },
     { name = "pysilero-vad", specifier = "==3.4.0" },
-    { name = "signal-modelchoice", editable = "../../packages/modelchoice" },
-    { name = "signal-orchestrator", editable = "../../packages/orchestrator" },
     { name = "sounddevice", specifier = "==0.5.6" },
     { name = "soxr", specifier = "==1.1.0" },
     { name = "spotipy", specifier = "==2.26.0" },
-    { name = "winrt-runtime", specifier = "==3.2.1" },
-    { name = "winrt-windows-foundation", specifier = "==3.2.1" },
-    { name = "winrt-windows-foundation-collections", specifier = "==3.2.1" },
-    { name = "winrt-windows-media-control", specifier = "==3.2.1" },
+    { name = "winrt-runtime", marker = "sys_platform == 'win32'", specifier = "==3.2.1" },
+    { name = "winrt-windows-foundation", marker = "sys_platform == 'win32'", specifier = "==3.2.1" },
+    { name = "winrt-windows-foundation-collections", marker = "sys_platform == 'win32'", specifier = "==3.2.1" },
+    { name = "winrt-windows-media-control", marker = "sys_platform == 'win32'", specifier = "==3.2.1" },
 ]
 
 [package.metadata.requires-dev]
@@ -1126,33 +1122,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/0a/e8/1e186578076aff7a80735f625005fde678412ab609cd323ed182eb7d6b87/ruff-0.17.1-py3-none-win32.whl", hash = "sha256:1de0030a8aa78c65c5fecb84b2e5c390ac684c0452875a02afc7c083d49a496a", size = 9895093, upload-time = "2026-10-15T15:23:10.582Z" },
     { url = "https://files.pythonhosted.org/packages/6a/2e/da3d9589bae8e8b58f3a48bd5bc0b980232fb14a83bf02c3be7660f87c1b/ruff-0.17.1-py3-none-win_amd64.whl", hash = "sha256:5df76f16580fab58d0f6c98a3ac254a4abceb7b2489b8b678335869cff77b3d7", size = 10097955, upload-time = "2026-10-15T15:23:13.309Z" },
     { url = "https://files.pythonhosted.org/packages/df/c9/0f2a4dea06a5e12c1191ee3d96b1e1233797d0d5e18f97a2b909a95a9836/ruff-0.17.1-py3-none-win_arm64.whl", hash = "sha256:42400b9a6ff8515ff27796f07f92e0195be011c86e81e381606f58ea5502fef4", size = 9853542, upload-time = "2026-10-15T15:23:16.05Z" },
-]
-
-[[package]]
-name = "signal-modelchoice"
-version = "0.1.0"
-source = { editable = "../../packages/modelchoice" }
-
-[package.metadata]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = "==9.1.1" },
-    { name = "ruff", specifier = "==0.17.1" },
-]
-
-[[package]]
-name = "signal-orchestrator"
-version = "0.1.0"
-source = { editable = "../../packages/orchestrator" }
-
-[package.metadata]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = "==9.1.1" },
-    { name = "pytest-asyncio", specifier = "==1.4.0" },
-    { name = "ruff", specifier = "==0.17.1" },
 ]
 
 [[package]]

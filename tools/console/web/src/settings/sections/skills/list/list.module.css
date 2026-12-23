@@ -1,0 +1,101 @@
+/* The Skills list (ds2 2, 7): the search box, the two eyebrows, and rows that are one
+   grid line (name, description, tag or buttons) with an optional note under. State is
+   in words; the colours (--warn, --error) only repeat it. */
+.search {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--col);
+  height: var(--control-height);
+  padding: 0 1.5ch;
+  color: var(--fg);
+  font: inherit;
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.eyebrow {
+  padding: var(--sp-6) 0 var(--sp-3);
+  color: var(--fg-2);
+  font: 600 var(--font-small) / var(--row) var(--font-text);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+}
+
+.list {
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 22ch) minmax(0, 1fr) auto;
+  gap: var(--sp-1) 2ch;
+  align-items: baseline;
+  padding: var(--sp-4) 0;
+  border-bottom: var(--border-width) solid var(--rule);
+}
+
+.name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.desc {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 1ch;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.with {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.note {
+  grid-column: 1 / -1;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.warnWord,
+.errWord {
+  font-weight: 600;
+}
+
+.warnWord {
+  color: var(--warn);
+}
+
+.errWord {
+  color: var(--error);
+}
+
+.line {
+  padding: var(--sp-4) 0;
+  color: var(--fg-2);
+}
+
+/* Narrow: the name and the tag share the first line, the description wraps under. */
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .desc {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+}

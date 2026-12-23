@@ -21,13 +21,14 @@ from analysis_chamber.agents.fetch import (
 )
 from analysis_chamber.agents.nested import SdkExtractor, SdkSearcher, SdkSignup
 from analysis_chamber.agents.options.base import role_options
+from analysis_chamber.agents.options.capping import run_model
 from analysis_chamber.agents.options.prompts import critic_prompt, lead_prompt, qa_prompt
 from analysis_chamber.agents.signal_mcp import load_signal_servers
 
 
 def default_io(ctx: RunContext) -> ChamberIO:
     """The real downloader, extractor and searcher for a run."""
-    model = ctx.config.fetch_model
+    model = run_model(ctx.config.fetch_model)
     return ChamberIO(
         download=HttpDownloader(),
         extract=SdkExtractor(model, ctx.run_dir),
@@ -52,7 +53,8 @@ def lead_options(
     io = io or default_io(ctx)
     tools = ChamberTools(ctx.run_dir, io, on_source or ctx.manifest.sources.append)
     servers = load_signal_servers(ctx.config.repo_root, security.mcp_servers_for("lead"))
-    servers[SERVER_NAME] = build_chamber_server(tools, SdkSignup(ctx))
+    signup = SdkSignup(ctx, model=run_model(ctx.config.fetch_model))
+    servers[SERVER_NAME] = build_chamber_server(tools, signup)
     swap = signal_swap_matcher(ctx, io.extract)
     failure = signal_failure_matcher()
     extra = {"PostToolUse": [swap], "PostToolUseFailure": [failure]}

@@ -1,6 +1,7 @@
-"""The page's JSON routes: /api/login, /api/state, /api/health, /api/send and /api/action.
+"""The page's JSON routes: /api/login, /api/state, /api/health and /api/action.
 
-/api/send goes to the orchestrator; /api/action runs a button in the server itself.
+/api/action runs a button in the server itself. /api/send (chat to main) is
+with the other agent routes, in agents.py.
 
 The guard (server/security) has already checked Host, Origin and, except for
 login, the X-Console-Token header.
@@ -8,27 +9,19 @@ login, the X-Console-Token header.
 
 import asyncio
 import json
+from typing import Any
 
 from aiohttp import web
 
 from signal_console.actions import SAVE_ACTIONS, ActionError, plan_action
 from signal_console.health import health_rows
-from signal_console.orchestrator import RequestError, chat_request
 from signal_console.server.action_runner import ActionBusy
 from signal_console.server.routes.json_body import bad_request, read_json_object
+from signal_console.server.routes.registry import LOCAL, REMOTE, RouteSpec
 from signal_console.server.security import HTTP_UNAUTHORIZED, LOGIN_PATH, signed_out_body
-from signal_console.server.services import SERVICES_KEY
+from signal_console.server.services import SERVICES_KEY, Services
 
 BAD_LOGIN_KEY = "that login key is wrong, used or expired"
-
-
-def add_api_routes(app: web.Application) -> None:
-    """Register the page's JSON routes."""
-    app.router.add_post(LOGIN_PATH, login)
-    app.router.add_get("/api/state", state)
-    app.router.add_get("/api/health", health)
-    app.router.add_post("/api/send", send)
-    app.router.add_post("/api/action", action)
 
 
 async def login(request: web.Request) -> web.Response:
@@ -46,7 +39,7 @@ async def login(request: web.Request) -> web.Response:
 
 
 async def state(request: web.Request) -> web.Response:
-    """The orchestrator, voice and board status."""
+    """The voice, board, models and away status."""
     return web.json_response(await request.app[SERVICES_KEY].status.snapshot())
 
 
@@ -61,24 +54,29 @@ async def health(request: web.Request) -> web.Response:
     return web.json_response({"rows": [row.as_json() for row in rows]})
 
 
-async def send(request: web.Request) -> web.Response:
-    """`{text}` -> 202 `{id}`; the text goes to the orchestrator in the background."""
-    services = request.app[SERVICES_KEY]
-    try:
-        console_request = chat_request((await read_json_object(request)).get("text"))
-    except RequestError as error:
-        raise bad_request(str(error)) from error
-    return web.json_response({"id": services.dispatcher.submit(console_request)}, status=202)
-
-
 async def action(request: web.Request) -> web.Response:
     """`{action, args?}` -> 202 `{id}`; the server runs the button itself, in the background.
 
     400 for an unknown action or a bad argument, 409 while an action sharing
     its lock (voice, or board) still runs. The result comes as `delivery` events.
     """
-    services = request.app[SERVICES_KEY]
-    body = await read_json_object(request)
+    return await run_action(request.app[SERVICES_KEY], await read_json_object(request))
+
+
+async def run_action(services: Services, body: dict[str, Any]) -> web.Response:
+    """Plan and start the action a request body names (the local and phone action routes).
+
+    Args:
+        services: The app's services.
+        body: The request's JSON object, `{action, args?}`.
+
+    Returns:
+        202 `{id}`.
+
+    Raises:
+        web.HTTPBadRequest: An unknown action or a bad argument.
+        web.HTTPConflict: An action sharing its lock still runs.
+    """
     args = body.get("args") or {}
     if not isinstance(args, dict):
         raise bad_request("args must be a JSON object")
@@ -98,3 +96,12 @@ async def action(request: web.Request) -> web.Response:
             text=json.dumps({"error": str(error)}), content_type="application/json"
         ) from error
     return web.json_response({"id": message_id}, status=202)
+
+
+# The phone door has its own login, state and action handlers (server/remote/app.py).
+ROUTES = (
+    RouteSpec("POST", LOGIN_PATH, login, REMOTE),
+    RouteSpec("GET", "/api/state", state, REMOTE),
+    RouteSpec("GET", "/api/health", health, LOCAL),  # local paths in the rows
+    RouteSpec("POST", "/api/action", action, REMOTE),  # the phone: voice start and stop only
+)

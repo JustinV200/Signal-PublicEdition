@@ -42,12 +42,14 @@ class DigestEmail:
     body: str
 
 
-def build_digest_email(life_dir: Path, today: date, new_lines: dict[str, list[str]]) -> DigestEmail:
+def build_digest_email(
+    life_dir: Path, today: date, new_lines: dict[str, list[str]], warnings: tuple[str, ...] = ()
+) -> DigestEmail:
     """The email for today: this week's and next week's open todos, then new_lines by file.
 
     new_lines maps a path relative to life/ to the lines a run added or changed in it
-    (files with none are left out). Raises OSError or UnicodeDecodeError if a plan
-    exists but can't be read as UTF-8.
+    (files with none are left out); each warning goes above the rest of the body.
+    Raises OSError or UnicodeDecodeError if a plan exists but can't be read as UTF-8.
     """
     subject = SUBJECT_FORMAT.format(day=today.isoformat())
     lines = []
@@ -62,7 +64,8 @@ def build_digest_email(life_dir: Path, today: date, new_lines: dict[str, list[st
         lines.append(NOTHING)
     has_site_lines = any(line.rstrip().endswith(SITE_SUFFIX) for line in lines)
     notes = [TRUST_NOTE, SITE_TRUST_NOTE] if has_site_lines else [TRUST_NOTE]
-    return DigestEmail(subject, _capped("\n".join([subject, "", *notes, *lines])))
+    problems = [*(f"WARNING: {warning}" for warning in warnings), ""] if warnings else []
+    return DigestEmail(subject, _capped("\n".join([subject, "", *problems, *notes, *lines])))
 
 
 def _open_todos(life_dir: Path, day: date) -> list[str]:

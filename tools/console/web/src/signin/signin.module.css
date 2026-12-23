@@ -1,0 +1,11 @@
+/* The signed-out page: the app name, why it is signed out, then the command
+   that opens a signed-in window. */
+/* It fills every row of the desktop window: there is no header or composer. */
+.signIn {
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-4);
+  color: var(--fg-2);
+}

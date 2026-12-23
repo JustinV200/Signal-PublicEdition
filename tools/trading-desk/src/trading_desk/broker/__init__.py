@@ -6,7 +6,13 @@ from trading_desk.broker.agent_trades import (
     core_trade_symbols,
     managed_core,
 )
-from trading_desk.broker.fields import decimal_field, signed_qty, symbol_key
+from trading_desk.broker.fields import (
+    crypto_pair,
+    decimal_field,
+    signed_qty,
+    symbol_key,
+    underlying,
+)
 from trading_desk.broker.orders.legs import CLOSE, OPEN
 from trading_desk.broker.orders.place import NOTHING_TO_CLOSE, LegOutcome, place
 from trading_desk.broker.orders.pricing import notional_cost
@@ -65,5 +71,7 @@ __all__ = [
     "managed_core",
     "signed_qty",
     "snapshot",
+    "crypto_pair",
     "symbol_key",
+    "underlying",
 ]

@@ -31,6 +31,17 @@ def test_expired_login_key_is_refused():
     assert auth.log_in(stale_key) is None
 
 
+def test_session_with_a_max_age_ends_after_it():
+    # The phone door's sessions: 12 hours at most, then a new login.
+    now = [0.0]
+    auth = SessionAuth(clock=lambda: now[0], max_age_s=100)
+    token = auth.log_in(auth.issue_login_key())
+    now[0] += 99
+    assert auth.is_session_token(token)
+    now[0] += 2
+    assert not auth.is_session_token(token)
+
+
 def test_tokens_survive_a_restart_as_digests_and_the_oldest_drops_past_the_cap(tmp_path):
     digest_file = tmp_path / "session-digests.json"
     auth = SessionAuth(digest_file)

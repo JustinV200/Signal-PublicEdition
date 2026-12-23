@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { jsonDocs, parseSampleCount } from "../../../api";
 import type { SampleKind, SetupRequest, SetupStep } from "../../../api";
-import { Button } from "../../../ui";
+import { Button, Select } from "../../../ui";
 import { OutputLog, useSetupRun } from "../run";
 import styles from "../setup.module.css";
 import { useSetupDraft } from "../useSetupDraft";
@@ -72,15 +72,12 @@ export function SamplesPanel({ toolId, step, onDone }: SamplesPanelProps) {
         </Button>
         <label className={styles.check}>
           kind{" "}
-          <select
-            className={styles.input}
+          <Select
+            id="sample-kind"
+            options={KINDS.map((name) => ({ value: name, label: name }))}
             value={kind}
-            onChange={(event) => setKind(event.target.value as SampleKind)}
-          >
-            {KINDS.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
+            onChange={(name) => setKind(name as SampleKind)}
+          />
         </label>
       </div>
       <label className={styles.fieldLabel} htmlFor="sample-paste">

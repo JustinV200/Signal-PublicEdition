@@ -1,0 +1,110 @@
+/* A row's run history (ds7 4): HUD label, then rows on the activity grid (time, result, reason
+   and link). Tokens only; the bottom padding leaves room for a hard control shadow
+   (Sticker Sheet) so a link's shadow never sits on the next row's rule. */
+.hist {
+  grid-column: 2 / -1;
+  margin-top: var(--sp-3);
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--sp-2);
+}
+
+.runs {
+  list-style: none;
+}
+
+.run {
+  display: grid;
+  grid-template-columns: 12ch var(--label-col) minmax(0, 1fr);
+  gap: 0 1ch;
+  padding: var(--sp-1) 0 calc(var(--sp-1) + var(--shadow-control));
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--font-small);
+}
+
+.run:last-child {
+  border-bottom-color: transparent;
+}
+
+.time {
+  color: var(--fg-2);
+}
+
+.result {
+  align-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  font-weight: 600;
+}
+
+.bad {
+  color: var(--error);
+}
+
+.why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1.5ch;
+  overflow-wrap: anywhere;
+}
+
+.was {
+  color: var(--fg-2);
+}
+
+/* An event's payload: a native disclosure on its own line, the text wrapped in its own scroller. */
+.payload {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.payload summary {
+  display: list-item; /* keeps the browser's open/closed marker */
+  line-height: var(--control-height); /* a 48px target on a phone */
+  cursor: pointer;
+}
+
+.payload pre {
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: var(--font-small);
+}
+
+.none,
+.reading {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1ch;
+  color: var(--error);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+/* Narrow: the buttons go under line 3 (order 9), so the block comes after them. */
+@container schedlist (max-width: 760px) {
+  .hist {
+    grid-column: 1;
+    order: 10;
+  }
+
+  .run {
+    grid-template-columns: var(--label-col) minmax(0, 1fr);
+  }
+
+  .time {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,6 +1,6 @@
 # Browser container image: Edge for Linux under Xvfb, behind a token-checking
 # CDP relay and an entrypoint firewall. The guest of browser-tool's docker
-# backend (refdocs/research/docker-browser.md); see README.md in this folder.
+# backend; see README.md in this folder.
 #
 # Build: docker build --pull --no-cache -t signal-browser:latest tools/browser/docker
 #

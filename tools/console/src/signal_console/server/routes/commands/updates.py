@@ -1,7 +1,7 @@
 """The public edition's update routes (spec 10): /api/updates and its check, apply, undo, prompt.
 
 All are 404 outside the public edition (the edition gate), and all sit behind the
-local app's guard (Host, Origin and X-Console-Token checked).
+local app's guard (Host, Origin and X-Console-Token checked), never on the phone door.
 Apply and undo stream their log as NDJSON like /api/setup/run: `{"line"}` per
 line, then `{"exit"}` (0 worked, 1 didn't). The update itself runs in a worker
 thread, and finishes even if the page goes away.
@@ -16,21 +16,13 @@ from collections.abc import Callable
 from aiohttp import web
 
 from signal_console.server.routes.commands.ndjson import Send, close_ndjson, open_ndjson
+from signal_console.server.routes.registry import LOCAL, RouteSpec
 from signal_console.server.services import SERVICES_KEY
 from signal_console.updates import UpdateBusy, UpdateService
 
 UNEXPECTED_WORDS = "The update hit an unexpected error; see the server log."
 
 log = logging.getLogger(__name__)
-
-
-def add_updates_routes(app: web.Application) -> None:
-    """Register the update routes."""
-    app.router.add_get("/api/updates", get_updates)
-    app.router.add_post("/api/updates/check", check_updates)
-    app.router.add_post("/api/updates/apply", apply_update)
-    app.router.add_post("/api/updates/undo", undo_update)
-    app.router.add_get("/api/updates/prompt", get_prompt)
 
 
 def _service(request: web.Request) -> UpdateService:
@@ -93,8 +85,8 @@ async def _stream_job(
     # Only now, with `{"exit"}` written and the reply ended, may the server restart.
     try:
         request.app[SERVICES_KEY].updates.stream_ended()
-    except OSError:
-        log.exception("couldn't start the console's restart after an update")
+    except OSError as error:
+        log.error("The console wasn't restarted and still runs the old version: %s", error)
     return response
 
 
@@ -118,3 +110,13 @@ async def _send_quietly(send: Send, record: dict) -> None:
     # A closed page only means nobody reads the rest; the job runs to the end.
     with contextlib.suppress(ConnectionError, RuntimeError):
         await send(record)
+
+
+# The update button changes the checkout and restarts the server: PC only.
+ROUTES = (
+    RouteSpec("GET", "/api/updates", get_updates, LOCAL),
+    RouteSpec("POST", "/api/updates/check", check_updates, LOCAL),
+    RouteSpec("POST", "/api/updates/apply", apply_update, LOCAL),
+    RouteSpec("POST", "/api/updates/undo", undo_update, LOCAL),
+    RouteSpec("GET", "/api/updates/prompt", get_prompt, LOCAL),
+)

@@ -3,7 +3,7 @@
 // at a time too: the button that started it reads "Working…", and every other
 // button is off with the quiet reason "another step is running" (a tooltip;
 // the running log already says so). Each button has a key, so two buttons of
-// one control (Yes / No) tell apart. Outside the wizard (System's tools
+// one control (Yes / No) tell apart. Outside the wizard (Settings' tools
 // list) each runner keeps its own state.
 import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
@@ -29,8 +29,7 @@ const RunningContext = createContext<RunningState | null>(null);
 
 /**
  * Claiming the running state for the button keyed `key`: it gets it only when it's
- * free (a run started without a click, such as the claim step's self-tick, must never
- * take it from another). Returns the new state.
+ * free (a run started without a click must never take it from another). Returns the new state.
  */
 export function claim(active: string | null, key: string): string | null {
   return active ?? key;

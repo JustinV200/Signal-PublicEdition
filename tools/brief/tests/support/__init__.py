@@ -22,10 +22,11 @@ def at(day: int, hour: int, minute: int = 0) -> datetime:
     return datetime(2026, 10, day, hour, minute).astimezone()
 
 
-def log(paths: BriefPaths, kind: str, title: str, now: datetime) -> None:
-    """Append one entry (decisions get an undo)."""
+def log(paths: BriefPaths, kind: str, title: str, now: datetime, **fields: Any) -> None:
+    """Append one entry (decisions get an undo); `fields` set other NewEntry fields."""
     undo = {"tool": "Bash", "args": {"command": "git revert 1a2b3c4"}}
-    append_entry(paths, NewEntry(kind, title, undo=undo if kind == "decision" else None), now)
+    fields.setdefault("undo", undo if kind == "decision" else None)
+    append_entry(paths, NewEntry(kind, title, **fields), now)
 
 
 def run_hook(

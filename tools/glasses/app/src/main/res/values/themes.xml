@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The console screen's theme: the app's day/night theme without the action bar, so the
+     page gets the whole screen and ui/Insets.kt is the only thing placing it. -->
+<resources>
+    <style name="ConsoleTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

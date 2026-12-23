@@ -7,9 +7,13 @@ launcher kills the run before the model can act.
 """
 
 import os
+import re
 from pathlib import Path
 
 from mail_digest.claude.lockdown import DIGEST_LOCKDOWN, EXPECTED_PERMISSION_MODE, Lockdown
+
+# A tool name safe to put back on the command line (never a flag, a list or a rule).
+TOOL_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,127}")
 
 
 def init_problems(event: dict, cwd: Path, lockdown: Lockdown = DIGEST_LOCKDOWN) -> list[str]:
@@ -24,8 +28,7 @@ def init_problems(event: dict, cwd: Path, lockdown: Lockdown = DIGEST_LOCKDOWN) 
     if mode != EXPECTED_PERMISSION_MODE:
         problems.append(f"permissionMode is {mode!r}")
     tools = event.get("tools")
-    is_str_list = isinstance(tools, list) and all(isinstance(t, str) for t in tools)
-    if not is_str_list or set(tools) != lockdown.expected_tools:
+    if not _is_str_list(tools) or set(tools) != lockdown.expected_tools:
         problems.append(f"tools are {tools!r}")
     servers = event.get("mcp_servers")
     if _server_states(servers) != list(lockdown.expected_mcp_servers):
@@ -37,6 +40,27 @@ def init_problems(event: dict, cwd: Path, lockdown: Lockdown = DIGEST_LOCKDOWN) 
     if not _is_same_folder(event.get("cwd"), cwd):
         problems.append(f"cwd is {event.get('cwd')!r}")
     return problems
+
+
+def unknown_tools(event: dict, cwd: Path, lockdown: Lockdown = DIGEST_LOCKDOWN) -> tuple[str, ...]:
+    """The tools listed beyond the lockdown's, sorted, if they're the only problem.
+
+    () when there are none, when anything else is wrong (a missing expected tool
+    included), or when a name isn't a plain tool name.
+    """
+    tools = event.get("tools")
+    if not _is_str_list(tools):
+        return ()
+    extra = set(tools) - lockdown.expected_tools
+    if not extra or not all(TOOL_NAME.fullmatch(name) for name in extra):
+        return ()
+    without = {**event, "tools": [t for t in tools if t not in extra]}
+    return () if init_problems(without, cwd, lockdown) else tuple(sorted(extra))
+
+
+def _is_str_list(value: object) -> bool:
+    """True for a list of strings."""
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
 
 
 def _server_states(servers: object) -> list[dict] | None:

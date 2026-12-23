@@ -15,6 +15,10 @@
 
 [browser]
 # Playwright channel: "msedge" uses the installed Microsoft Edge (no download).
+# On Linux "msedge" means the first browser on PATH of chromium, chromium-browser,
+# google-chrome-stable, google-chrome, microsoft-edge-stable, microsoft-edge,
+# brave, brave-browser. Sign-ins there are protected by file permissions and disk
+# encryption only (see README.md, "Linux").
 channel = "msedge"
 # Show the window. Keep false so you can watch, log in, and solve CAPTCHAs.
 headless = false
@@ -25,7 +29,8 @@ headless = false
 # Sites still expire sessions themselves; nothing keeps them alive.
 profile_dir = ".profile"
 # The desktop browser saves its cookies here on a clean close, encrypted with
-# DPAPI for your Windows login and readable by your account only, and adds its
+# DPAPI for your Windows login (on Linux, with a key file in
+# ~/.local/share/signal/) and readable by your account only, and adds its
 # session cookies (for allowed hosts) back at the next launch. Visit mode (the
 # checker) borrows the ones its own allowlist allows. Docker jobs never use it.
 # Treat it as a secret, like the profile. Relative to tools/browser. Gitignored.
@@ -90,11 +95,14 @@ allow_all = false
 # what a click on it bubbles up to. [] asks for nothing. Either way the vault
 # still asks before each login fill (unless that credential's vault policy
 # is confirm=never, set with `vault policy`), the Duo lockout stays on, and
-# every action re-checks [policy] right before it runs. Only this file sets these; nothing a
-# page or Claude does can change them.
+# every action re-checks [policy] right before it runs. Change these on the console's
+# Browser page: anything that lets the browser do more waits for your Allow in a dialog
+# on this PC. A hand edit that lets it do more is ignored until you allow it there.
+# Ask rules apply at the next action; [policy] when the browser tool next starts.
 always_confirm = ["purchase", "send", "delete"]
 # Your own extra case-insensitive regexes. A click, key press or dropdown choice
-# whose target text matches one always asks, e.g. ['\bcancel\b'].
+# whose target text matches one always asks, e.g. ['\bcancel\b']. The built-in
+# words are English: add your sites' buy, send and delete words in other languages.
 patterns = []
 # Seconds before an unanswered confirmation dialog closes and counts as "No".
 confirm_timeout_s = 120
@@ -103,7 +111,7 @@ confirm_timeout_s = 120
 # and Delete key rules still apply there.
 no_confirm_origins = []
 # true lets type_text type into password and one-time-code fields. It is ONLY for
-# the job runner's dedicated job-site accounts (browser-jobs.toml), whose
+# the job runner's throwaway job-site accounts (browser-jobs.toml), whose
 # passwords tools/jobhunt/account.ps1 makes up. Keep it false here in
 # browser.toml: your real logins go through the vault and fill_login only. The
 # docker browser refuses to start with it on.
@@ -161,12 +169,12 @@ code_relay_sites = []
 code_relay_timeout_s = 45
 code_poll_interval_s = 1
 # Names to say instead of a login page's hostname, in the spoken heads-up
-# ("Duo push for the school login, approve on your phone."), Claude's notice and
+# ("Duo push for school login, approve on your phone."), Claude's notice and
 # the signed-out note. Keys are exact hostnames (no wildcards). Names are
 # letters, digits, spaces, dots and hyphens, at most 40 characters. A host not
 # listed is said as its hostname. For example:
 #
-# site_names = { "sso.example.edu" = "the school login" }
+# site_names = { "sso.example.edu" = "school login" }
 site_names = {}
 
 [downloads]
@@ -212,6 +220,12 @@ max_mb = 25.0
 # Hosts where landing means a Google sign-in is needed (nothing is filled there):
 #
 # signin_hosts = ["accounts.google.com"]
+#
+# With signin_hosts, both of these are required: the school's SSO host (a failed hop
+# there means a sign-in is needed) and its cookie domain (cleared before the launch).
+#
+# sso_host = "sso.example.edu"
+# school_domain = "example.edu"
 #
 # After the fill, wait this long for the tab to leave the login host and Duo.
 login_wait_s = 150

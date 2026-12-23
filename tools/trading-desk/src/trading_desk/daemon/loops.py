@@ -5,23 +5,30 @@
 - triage: every [cadence] triage_batch_seconds in regular hours, overnight_triage_seconds
   otherwise, each wait cut at the open or close: the streamed symbols' day moves are
   checked (one snapshot fetch), then the flags triaged, only when the watcher has any.
-- schedule: the pre-market and end-of-day decision runs on trading days; after the EOD
-  run every book's daily summary is texted (summary.py), whatever its cycle did. A run
-  found more than MAX_LATE past its time (the PC slept) is skipped with a log line and
-  one text; after a sleep only the latest run already due counts (the first missed one
-  is texted as skipped too), so a run still within MAX_LATE still runs. The daily
+- schedule (scheduled/): the pre-market and end-of-day decision runs on trading days
+  (holidays skipped, the EOD run moved with an early close, from the Alpaca calendar);
+  after the EOD run every book's daily summary is texted (summary.py), whatever its cycle
+  did. A pre-market run, or any run after the PC slept, found more than MAX_LATE past its
+  time is skipped with a log line and one text ("PC asleep" only if it did); a late EOD
+  run with no sleep (the calendar moved its slot) still runs. After a sleep only the
+  latest run already due counts (the first missed one is texted as skipped too), so a
+  run still within MAX_LATE still runs. See scheduled/README.md. The daily
   summaries go after any run handled past today's EOD time (a skipped EOD run, or a
   skipped pre-market one when the PC slept through both).
-- research: once per trading day at [research] time (before the pre-market run), the
-  web research call whose ideas ride in that day's packs; only when [research] is on. A
+- research (scheduled/): once per trading day at [research] time (before the pre-market
+  run), the web research call whose ideas ride in that day's packs; only when [research] is on. A
   run found more than MAX_LATE late is skipped (logged); a failure never stops the desk.
+- earnings: every EARNINGS_CHECK_SECONDS on trading days, only when [fundamentals] is on
+  with a key: a due Finnhub fetch slot (pre-market, after the open, after the close) and
+  the earnings flags (cycles/earnings.py). Its own timer: a fetch takes a while (paced calls).
 - exits: every EXIT_CHECK_SECONDS, crossed code exits fire at the latest streamed price.
   A timer rather than a hook on each price update: placing an exit blocks on the broker,
   and a few seconds' delay is small next to a market order's own latency.
 - maintenance: every MAINTENANCE_SECONDS, books are re-read (marks, halted flag, held
   symbols, code watches, exit follow-ups), each book's core rebalanced once per day on
   the first tick in regular hours (code only, no model), stale sources noted, usage-out
-  actions re-run while the allowance is out, and desk.db is backed up once per New York day.
+  actions re-run while the allowance is out, the pass digest texted when due, and desk.db
+  is backed up once per New York day.
 
 Every tick catches and logs its own errors, so one failure never stops the desk.
 """
@@ -30,44 +37,32 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime, timedelta
+from datetime import date
 
 from trading_desk.books import trading_day
 from trading_desk.config import BACKUPS_DIR, DB_PATH
 from trading_desk.daemon.cycles import (
-    CycleRequest,
     Desk,
     check_day_moves,
     check_exits,
     rebalance_cores,
     refresh_books,
-    research_day,
-    run_cycle_safely,
+    refresh_earnings,
     run_usage_out_actions,
+    send_digest,
     triage_batch,
 )
-from trading_desk.daemon.schedule import (
-    is_past_eod,
-    is_regular_hours,
-    latest_due,
-    latest_research,
-    next_decision,
-    next_research,
-    triage_seconds,
-)
-from trading_desk.daemon.summary import send_daily_summary
+from trading_desk.daemon.market_calendar import refresh_calendar, session_on
+from trading_desk.daemon.schedule import is_regular_hours, triage_seconds
+from trading_desk.daemon.scheduled import nap, research_loop, schedule_loop
 from trading_desk.store import backup_db
 from trading_desk.watcher import MarketFeeds
 
 logger = logging.getLogger(__name__)
 
 EXIT_CHECK_SECONDS = 5
+EARNINGS_CHECK_SECONDS = 60
 MAINTENANCE_SECONDS = 60
-# Longest single sleep while waiting for a scheduled run, so a PC waking from sleep
-# notices the time within a minute.
-MAX_NAP_SECONDS = 60
-# A scheduled run found later than this (the PC was asleep) is skipped, not fired late.
-MAX_LATE = timedelta(minutes=30)
 FEEDS_RESTART_MIN_SECONDS = 5
 FEEDS_RESTART_MAX_SECONDS = 300
 
@@ -81,7 +76,7 @@ async def run_loops(desk: Desk, feeds: MarketFeeds, stop: asyncio.Event) -> None
     tasks = [
         asyncio.create_task(_feeds_loop(desk, feeds), name="feeds"),
         asyncio.create_task(_every(stop, _triage_wait(desk), _triage_tick(desk)), name="triage"),
-        asyncio.create_task(_schedule_loop(desk, stop), name="schedule"),
+        asyncio.create_task(schedule_loop(desk, stop), name="schedule"),
         asyncio.create_task(
             _every(stop, lambda: EXIT_CHECK_SECONDS, _exits_tick(desk)), name="exits"
         ),
@@ -91,7 +86,10 @@ async def run_loops(desk: Desk, feeds: MarketFeeds, stop: asyncio.Event) -> None
         ),
     ]
     if desk.research is not None:
-        tasks.append(asyncio.create_task(_research_loop(desk, stop), name="research"))
+        tasks.append(asyncio.create_task(research_loop(desk, stop), name="research"))
+    if desk.earnings is not None:
+        tick = _every(stop, lambda: EARNINGS_CHECK_SECONDS, _earnings_tick(desk))
+        tasks.append(asyncio.create_task(tick, name="earnings"))
     for task in tasks:
         task.add_done_callback(_log_timer_crash)
     try:
@@ -106,15 +104,6 @@ def _log_timer_crash(task: asyncio.Task) -> None:
     """Log a timer that ended with an error (a dead timer must not be silent)."""
     if not task.cancelled() and task.exception() is not None:
         logger.error("timer %s stopped", task.get_name(), exc_info=task.exception())
-
-
-async def nap(stop: asyncio.Event, seconds: float) -> bool:
-    """Sleep up to seconds; True as soon as stop is set."""
-    try:
-        await asyncio.wait_for(stop.wait(), timeout=max(seconds, 0))
-    except TimeoutError:
-        return False
-    return True
 
 
 async def _every(
@@ -146,7 +135,7 @@ async def _feeds_loop(desk: Desk, feeds: MarketFeeds) -> None:
 
 def _triage_wait(desk: Desk) -> Callable[[], float]:
     """Seconds to the next triage batch (market hours or overnight)."""
-    return lambda: triage_seconds(desk.clock(), desk.settings.cadences)
+    return lambda: triage_seconds(desk.clock(), desk.settings.cadences, desk.calendar)
 
 
 def _triage_tick(desk: Desk) -> Callable[[], Awaitable[None]]:
@@ -161,80 +150,15 @@ def _triage_tick(desk: Desk) -> Callable[[], Awaitable[None]]:
     return tick
 
 
-async def _schedule_loop(desk: Desk, stop: asyncio.Event) -> None:
-    """Run every book's pre-market and end-of-day decisions at their times. After a sleep
-    only the latest run already due is handled (run if within MAX_LATE, else skipped); the
-    first missed one, if earlier, gets a skip text too."""
-    after = desk.clock()
-    while True:
-        first, first_trigger = next_decision(after, desk.settings.cadences)
-        if await _nap_until(desk, stop, first):
-            return
-        now = desk.clock()  # one reading, so a run crossing midnight keeps its own ET day
-        when, trigger = latest_due(after, now, desk.settings.cadences)
-        if when != first:
-            await _text_skipped(desk, first, first_trigger, now)
-        await _handle_run(desk, when, trigger, now)
-        after = now
+def _earnings_tick(desk: Desk) -> Callable[[], Awaitable[None]]:
+    """Fetch earnings when a slot is due and raise earnings flags, on trading days only
+    (holidays skipped through the market calendar)."""
 
+    async def tick() -> None:
+        if session_on(trading_day(desk.clock()), desk.calendar) is not None:
+            await refresh_earnings(desk)
 
-async def _research_loop(desk: Desk, stop: asyncio.Event) -> None:
-    """Run the pre-market research once per trading day at [research] time. A run found
-    more than MAX_LATE late (the PC slept) is skipped: its ideas would be stale by then.
-    After a sleep spanning days only the latest slot counts, like the schedule timer."""
-    after = desk.clock()
-    while True:
-        at = desk.settings.research.time
-        if await _nap_until(desk, stop, next_research(after, at)):
-            return
-        now = desk.clock()
-        when = latest_research(after, now, at)  # after a long sleep, today's slot
-        if now - when > MAX_LATE:
-            logger.warning("skipped the research run due %s: %s late", when, now - when)
-        else:
-            await research_day(desk)
-        after = now
-
-
-async def _nap_until(desk: Desk, stop: asyncio.Event, when: datetime) -> bool:
-    """Sleep until when in naps of at most MAX_NAP_SECONDS; True as soon as stop is set."""
-    while (left := (when - desk.clock()).total_seconds()) > 0:
-        if await nap(stop, min(left, MAX_NAP_SECONDS)):
-            return True
-    return False
-
-
-async def _text_skipped(desk: Desk, when: datetime, trigger: str, now: datetime) -> None:
-    """Log and text (once) a run the PC slept through."""
-    logger.warning("skipped the %s run due %s: %s late", trigger, when, now - when)
-    await desk.text_once(("skipped", trigger, when), f"skipped {trigger} run (PC asleep)")
-
-
-async def _handle_run(desk: Desk, when: datetime, trigger: str, now: datetime) -> None:
-    """Run (or skip, when found more than MAX_LATE late) one scheduled run for every book,
-    then the daily summaries if they are due."""
-    is_late = now - when > MAX_LATE
-    if is_late:
-        # The PC slept through it: a pre-market run at noon would act on a stale plan.
-        await _text_skipped(desk, when, trigger, now)
-    # Past today's EOD time rather than "this was the EOD run": a PC asleep through both
-    # runs skips the pre-market one and the next run is tomorrow's, so today's summaries go
-    # now (when is the latest run due, so no EOD run is still to come today).
-    is_summary_due = is_past_eod(now, desk.settings.cadences)
-    for book in desk.brokers:
-        if not is_late:
-            await run_cycle_safely(desk, book, CycleRequest(trigger))
-        if is_summary_due:
-            await _summary_safely(desk, book, now)
-
-
-async def _summary_safely(desk: Desk, book: str, as_of: datetime) -> None:
-    """send_daily_summary, with an error logged and kept on the book's status."""
-    try:
-        await send_daily_summary(desk, book, as_of)
-    except Exception as error:  # noqa: BLE001 - one book's summary must not stop the rest
-        logger.exception("daily summary for %s failed", book)
-        desk.record_error(book, f"daily summary: {type(error).__name__}: {error}")
+    return tick
 
 
 def _exits_tick(desk: Desk) -> Callable[[], Awaitable[None]]:
@@ -243,16 +167,19 @@ def _exits_tick(desk: Desk) -> Callable[[], Awaitable[None]]:
 
 
 def _upkeep_tick(desk: Desk, feeds: MarketFeeds) -> Callable[[], Awaitable[None]]:
-    """Re-read books, note stale sources, re-run usage-out, back up once a day."""
+    """Re-read books, note stale sources, re-run usage-out, send a due digest, back up once
+    a day."""
     last_backup: list[date] = []
 
     async def tick() -> None:
         desk.state.stale_sources = feeds.stale_sources()
         await refresh_books(desk)
-        if is_regular_hours(desk.clock()):
+        await refresh_calendar(desk)
+        if is_regular_hours(desk.clock(), desk.calendar):
             await rebalance_cores(desk)
         if desk.state.is_usage_out:
             await run_usage_out_actions(desk)
+        await send_digest(desk)
         day = trading_day(desk.clock())
         if day not in last_backup:
             path = await desk.offload(lambda: backup_db(DB_PATH, BACKUPS_DIR, day))

@@ -8,15 +8,18 @@ never name the SSO host itself.
 
 import re
 
-# Matches nothing: an empty sso_host or school_domain turns its check off.
-NEVER = re.compile(r"(?!)")
-
 
 def _host_or_subdomain(host: str) -> re.Pattern[str]:
-    """host itself or any subdomain of it, exactly; NEVER if host is empty."""
-    if not host:
-        return NEVER
-    return re.compile(r"(^|\.)" + re.escape(host.lower().strip(".")) + "$")
+    """host itself or any subdomain of it, exactly.
+
+    Raises:
+        ValueError: If host is empty. The config loader refuses that first; here it
+            stops a launch that would otherwise check nothing.
+    """
+    name = host.lower().strip(". ")
+    if not name:
+        raise ValueError("no SSO host or school domain to match")
+    return re.compile(r"(^|\.)" + re.escape(name) + "$")
 
 
 def school_cookie_domain(school_domain: str) -> re.Pattern[str]:

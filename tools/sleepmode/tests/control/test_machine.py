@@ -3,15 +3,23 @@
 import subprocess
 import threading
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 from signal_displays import Monitor
-from support.fakes import KEEPER_PID, PRIMARY, PROJECTOR, SIDE, make_rig
+from support.fakes import KEEPER_PID, MAIN, PROJECTOR, SIDE, make_rig
 
 import sleepmode.control.machine as machine
-from sleepmode.control import SleepModeError, SleepState, load_state, save_state
+from sleepmode import wiring
+from sleepmode.control import (
+    SleepModeError,
+    SleepState,
+    describe_status,
+    load_state,
+    save_state,
+)
 from sleepmode.control.projector_step import WAITING_FOR_WHITEBOARD
 from sleepmode.lighting import Lighting, OpenRgbSession
 from sleepmode.screens import BLACK_WINDOW, DDC_OFF, NIGHT_SKY
@@ -20,7 +28,7 @@ TONIGHT_SEED = 20261019
 
 
 def test_sleep_then_wake_then_wake_again(tmp_path) -> None:
-    rig = make_rig(tmp_path, monitors=(PRIMARY, PROJECTOR, SIDE))
+    rig = make_rig(tmp_path, monitors=(MAIN, PROJECTOR, SIDE))
     rig.screens.ddc_devices.add(SIDE.device_name)
     lights_off_by_then = []
     rig.screens.during_power_off = lambda: lights_off_by_then.append(list(rig.lighting.offs))
@@ -31,23 +39,23 @@ def test_sleep_then_wake_then_wake_again(tmp_path) -> None:
     # The lights go off before any screen goes dark: a hung lighting step leaves them lit.
     assert lights_off_by_then == [[True]]
     assert rig.scheduler.scheduled == [datetime(2026, 10, 20, 7, 0)]
-    assert rig.screens.powered_off == [PRIMARY.device_name, SIDE.device_name]
+    assert rig.screens.powered_off == [MAIN.device_name, SIDE.device_name]
     assert rig.whiteboard.shown == [TONIGHT_SEED] and rig.whiteboard.starts == 0
     methods = {m.device_name: m.method for m in asleep.monitors}
     assert methods == {
-        PRIMARY.device_name: BLACK_WINDOW,
+        MAIN.device_name: BLACK_WINDOW,
         SIDE.device_name: DDC_OFF,
         PROJECTOR.device_name: NIGHT_SKY,
     }
     (options,) = rig.keeper.started
-    # Only the monitor without DDC/CI gets a black window; the sky keeps the displays on.
-    assert options.rects == ((0, 0, 1920, 1080),)
+    # The keeper starts with no windows; the sky keeps the displays on.
+    assert options.rects == () and options.grace_s == 8.0
     assert options.keep_display_on and options.session_id == asleep.session_id
     assert load_state(rig.state_path) == asleep
 
     awake = rig.sleep_mode.wake()
     assert not awake.is_asleep and awake.woke_by == "request" and awake.notes == ()
-    assert rig.screens.powered_on == [PRIMARY.device_name, SIDE.device_name]
+    assert rig.screens.powered_on == [MAIN.device_name, SIDE.device_name]
     # Hidden again once the keeper is gone: its night guard may have shown it meanwhile.
     assert rig.whiteboard.hides == 2 and rig.scheduler.pending is None
 
@@ -61,7 +69,9 @@ def test_sleep_then_wake_then_wake_again(tmp_path) -> None:
     assert rig.keeper.stopped == [(KEEPER_PID, 1)]
 
 
-def test_whiteboard_unavailable_covers_the_projector_with_a_black_window(tmp_path) -> None:
+def test_whiteboard_unavailable_covers_the_projector_with_a_black_window(
+    tmp_path, monkeypatch
+) -> None:
     rig = make_rig(tmp_path)
     rig.whiteboard.is_available = False
 
@@ -74,8 +84,10 @@ def test_whiteboard_unavailable_covers_the_projector_with_a_black_window(tmp_pat
     (options,) = rig.keeper.started
     # The keeper covers the projector itself and retries the night view (night_guard);
     # its display stays held on, so the timeout can't switch the projector off.
-    assert options.rects == ((0, 0, 1920, 1080),)
-    assert options.projector == (1920, 0, 1920, 1080) and options.keep_display_on
+    monkeypatch.setattr(wiring, "STATE_FILE", rig.state_path)
+    # The projector's black window is the night guard's job, never one of these.
+    assert wiring.read_state_for_keeper().rects == ((0, 0, 3840, 2160),)
+    assert options.projector == (3840, 0, 1920, 1080) and options.keep_display_on
     # Waking still works, and a whiteboard that never showed the night view isn't a problem.
     assert rig.sleep_mode.wake().notes == ()
     assert rig.whiteboard.starts == 1
@@ -121,10 +133,9 @@ def test_sleeping_again_keeps_the_wake_time_unless_given(tmp_path) -> None:
     assert second.wake_at == first.wake_at and rig.scheduler.pending == first.wake_at
     # Its lights are already off, so the first sleep's snapshot of them must be kept.
     assert rig.lighting.offs == [True, False]
-    assert second.session_id != first.session_id
-    assert second.keeper_pid == KEEPER_PID + 1
-    # No state names the old keeper any more, so its topmost windows would outlast every wake.
-    assert rig.keeper.stopped == [(KEEPER_PID, 1)]
+    # The same keeper carries on: there is never a handover with dark screens.
+    assert (second.session_id, second.keeper_pid) == (first.session_id, KEEPER_PID)
+    assert rig.keeper.stopped == [] and len(rig.keeper.started) == 1
     rig.sleep_mode.sleep(wake_at="06:30")
     assert rig.scheduler.pending == datetime(2026, 10, 20, 6, 30)
 
@@ -140,8 +151,9 @@ def test_a_hung_schtasks_is_a_note_not_an_error(tmp_path) -> None:
     rig = make_rig(tmp_path)
     rig.scheduler.error = subprocess.TimeoutExpired("schtasks", 15)
     state = rig.sleep_mode.sleep(wake_at="07:00")
-    assert state.is_asleep and state.wake_at is None
-    assert any("No wake time" in note for note in state.notes)
+    # The wake time stays: the keeper wakes at it even with no task.
+    assert state.is_asleep and state.wake_at == datetime(2026, 10, 20, 7, 0)
+    assert any("only the keeper will wake" in note for note in state.notes)
     # Nor can it make wake raise, or hold the keeper's black windows up while it hangs:
     # the state already says awake by the time schtasks runs.
     was_asleep = []
@@ -161,10 +173,44 @@ def _save_failing_once_it_names_a_keeper(path: Path, state: SleepState) -> None:
     save_state(path, state)
 
 
+def test_a_monitor_that_took_the_gone_projectors_name_is_woken(tmp_path) -> None:
+    rig = make_rig(tmp_path)
+    first = rig.sleep_mode.sleep()
+    # A restart: the keeper is gone, and a monitor has the unplugged projector's device name.
+    rig.keeper.stop(first.keeper_pid, first.keeper_created)
+    taken = replace(SIDE, device_name=PROJECTOR.device_name)
+    rig.monitors[:] = [MAIN, taken]
+    rig.screens.ddc_devices.add(taken.device_name)
+    power_off = rig.screens.power_off
+
+    def fail_once_dark(monitors):
+        power_off(monitors)
+        raise KeyboardInterrupt  # after darkening, before the results are saved
+
+    rig.screens.power_off = fail_once_dark
+
+    with pytest.raises(KeyboardInterrupt):
+        rig.sleep_mode.sleep()
+
+    assert rig.screens.dark == set()
+
+
+def test_a_sleeping_monitor_that_took_the_projectors_name_is_woken(tmp_path) -> None:
+    rig = make_rig(tmp_path, monitors=(MAIN, PROJECTOR, SIDE))
+    rig.screens.ddc_devices.add(SIDE.device_name)
+    rig.sleep_mode.sleep()
+    # The projector goes away and the dark monitor gets its device name.
+    renamed = replace(SIDE, device_name=PROJECTOR.device_name)
+    rig.monitors[:] = [MAIN, renamed]
+
+    rig.sleep_mode.wake()
+
+    assert renamed.device_name in rig.screens.powered_on
+
+
 @pytest.mark.parametrize("failure", ["keeper", "ctrl+c", "saving the keeper"])
 def test_a_failed_sleep_wakes_everything_back_up(tmp_path, monkeypatch, failure) -> None:
     rig = make_rig(tmp_path)
-    rig.sleep_mode.sleep()  # the sleep being replaced
     raised = SleepModeError
     if failure == "keeper":
         # Also how a keeper that dies straight away shows up (start_keeper raises).
@@ -176,24 +222,27 @@ def test_a_failed_sleep_wakes_everything_back_up(tmp_path, monkeypatch, failure)
         monkeypatch.setattr(machine, "save_state", _save_failing_once_it_names_a_keeper)
     with pytest.raises(raised):
         rig.sleep_mode.sleep()
-    assert rig.whiteboard.hides == 1 and rig.screens.powered_on == [PRIMARY.device_name]
+    assert rig.screens.powered_on == [MAIN.device_name]
     assert not load_state(rig.state_path).is_asleep and rig.lighting.restores == 1
-    # No state names the replaced sleep's keeper any more, nor a new one whose save failed,
-    # so if either hangs on, only this ends it.
-    new_keeper = [(KEEPER_PID + 1, 2)] if failure == "saving the keeper" else []
-    assert rig.keeper.stopped == [*new_keeper, (KEEPER_PID, 1)]
+    # No state names a keeper that had started, so if it hangs on, only this ends it.
+    stopped = [] if failure == "keeper" else [(KEEPER_PID, 1)]
+    assert rig.keeper.stopped == stopped
+    # A second hide once the keeper is gone: its night guard may have shown the view.
+    assert rig.whiteboard.hides == 1 + len(stopped)
 
 
 def test_stale_keeper_cannot_wake_a_newer_sleep(tmp_path) -> None:
     rig = make_rig(tmp_path)
     old = rig.sleep_mode.sleep()
+    rig.sleep_mode.wake()
+    hides = rig.whiteboard.hides
     stale_wakes = []
     # The old keeper's input wake lands while the new sleep is still darkening the screens.
     rig.screens.during_power_off = lambda: stale_wakes.append(
         rig.sleep_mode.wake(reason="input", only_session=old.session_id)
     )
     new = rig.sleep_mode.sleep()
-    assert stale_wakes[0].is_asleep and rig.whiteboard.hides == 0
+    assert stale_wakes[0].is_asleep and rig.whiteboard.hides == hides
     assert not rig.sleep_mode.wake(reason="input", only_session=new.session_id).is_asleep
 
 
@@ -203,22 +252,35 @@ def test_wake_restores_everything_without_a_readable_state_file(tmp_path) -> Non
     # Even the keeper's own input wake, which only wakes its session, can't be stopped.
     state = rig.sleep_mode.wake(reason="input", only_session="unknown")
     assert not state.is_asleep
-    assert rig.screens.powered_on == [PRIMARY.device_name]
+    assert rig.screens.powered_on == [MAIN.device_name, PROJECTOR.device_name]
     assert rig.whiteboard.hides == 1 and rig.scheduler.cancels == 1
 
 
 def test_wake_powers_on_every_ddc_off_monitor_and_notes_one_that_stays_off(tmp_path) -> None:
-    rig = make_rig(tmp_path, monitors=(PRIMARY, PROJECTOR, SIDE))
+    rig = make_rig(tmp_path, monitors=(MAIN, PROJECTOR, SIDE))
     rig.screens.ddc_devices.add(SIDE.device_name)
     rig.sleep_mode.sleep()
-    # With the projector gone from the list, a fresh pick takes the side monitor (the first
-    # non-primary display) for the projector, which would leave it off all day.
+    # With the projector gone from the list, the wake still powers on everything else.
     rig.monitors.remove(PROJECTOR)
-    rig.screens.refuse_power_on.update({SIDE.device_name, PRIMARY.device_name})
+    rig.screens.refuse_power_on.update({SIDE.device_name, MAIN.device_name})
     notes = rig.sleep_mode.wake().notes
-    assert rig.screens.powered_on == [PRIMARY.device_name, SIDE.device_name]
-    # The primary never went off over DDC, so its refusal isn't news.
-    assert len(notes) == 1 and "SIDE" in notes[0] and "power button" in notes[0]
+    assert rig.screens.powered_on == [MAIN.device_name, SIDE.device_name]
+    # The main display never went off over DDC, so its refusal isn't news.
+    assert len(notes) == 1 and "SIDE-24" in notes[0] and "power button" in notes[0]
+
+
+def test_a_wake_that_cannot_list_the_displays_still_powers_on(tmp_path, monkeypatch) -> None:
+    rig = make_rig(tmp_path)
+    rig.sleep_mode.sleep()
+    asked: list[list[Monitor]] = []
+    monkeypatch.setattr(rig.screens, "power_on", lambda m: asked.append(list(m)) or {})
+
+    def no_hyprland() -> list[Monitor]:
+        raise OSError("no displays")
+
+    object.__setattr__(rig.deps, "list_monitors", no_hyprland)  # SleepDeps is frozen
+    assert "list the displays" in rig.sleep_mode.wake().notes[0]
+    assert asked == [[]]
 
 
 def _power_on_failing(monitors: Sequence[Monitor]) -> dict[str, str]:
@@ -235,6 +297,7 @@ def test_a_rollback_whose_wake_fails_leaves_the_keeper_up(tmp_path, monkeypatch)
     assert rig.keeper.stopped == []
 
 
+@pytest.mark.usefixtures("windows_lighting")
 @pytest.mark.parametrize("failure", ["raises", "hangs"])
 def test_a_lighting_failure_is_a_note_and_sleep_and_wake_still_finish(tmp_path, failure) -> None:
     released = threading.Event()
@@ -253,5 +316,28 @@ def test_a_lighting_failure_is_a_note_and_sleep_and_wake_still_finish(tmp_path, 
         released.set()
     assert asleep.is_asleep and len(rig.keeper.started) == 1
     assert any("OpenRGB couldn't turn the lights off" in note for note in asleep.notes)
-    assert not awake.is_asleep and rig.screens.powered_on == [PRIMARY.device_name]
+    assert not awake.is_asleep and rig.screens.powered_on == [MAIN.device_name]
     assert any("OpenRGB couldn't bring the lights back" in note for note in awake.notes)
+
+
+def test_a_failed_restore_is_tried_again_by_the_next_wake(tmp_path) -> None:
+    rig = make_rig(tmp_path)
+    rig.sleep_mode.sleep()
+    rig.lighting.has_failed = True
+    assert rig.sleep_mode.wake().lights_off
+    assert "lights may still be off" in describe_status(rig.sleep_mode.status())
+
+    rig.lighting.has_failed = False
+    assert not rig.sleep_mode.wake().lights_off
+    rig.sleep_mode.wake()
+
+    saved = load_state(rig.state_path)
+    assert rig.lighting.restores == 2 and not saved.lights_off
+    assert saved.lighting[0] == "Fake lights off" and saved.lighting[-1] == "Fake lights back"
+
+
+def test_a_wake_with_no_record_powers_on_the_projector_too(tmp_path) -> None:
+    # A fresh pick could land on a monitor that sleep turned off; a power-on harms nothing.
+    rig = make_rig(tmp_path)
+    rig.sleep_mode.wake()
+    assert rig.screens.powered_on == [MAIN.device_name, PROJECTOR.device_name]

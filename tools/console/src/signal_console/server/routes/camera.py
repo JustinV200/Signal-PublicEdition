@@ -16,6 +16,7 @@ import logging
 import aiohttp
 from aiohttp import web
 
+from signal_console.server.routes.registry import LOCAL, RouteSpec
 from signal_console.server.services import SERVICES_KEY
 from signal_console.status import find_whiteboard
 
@@ -36,11 +37,6 @@ REFUSED = "The whiteboard refused the console's request (did the daemon restart?
 UNEXPECTED = "The whiteboard sent something that isn't a camera stream."
 
 log = logging.getLogger(__name__)
-
-
-def add_camera_route(app: web.Application) -> None:
-    """Register GET /api/camera/stream."""
-    app.router.add_get(STREAM_PATH, camera_stream)
 
 
 async def camera_stream(request: web.Request) -> web.StreamResponse:
@@ -102,3 +98,7 @@ async def _relay(
 
 def _error(status: int, message: str) -> web.Response:
     return web.json_response({"error": message}, status=status)
+
+
+# The room's webcam: never on the phone without an owner decision.
+ROUTES = (RouteSpec("GET", STREAM_PATH, camera_stream, LOCAL),)

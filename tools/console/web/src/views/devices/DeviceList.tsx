@@ -1,7 +1,7 @@
 // The device rows: every device Signal uses with its live state in words (from
 // useDevices' poll). The webcam row's Open camera button shows its live
 // stream below the list (a read, like every status here; nothing goes to
-// Claude). Part of System's DEVICES group.
+// Claude). Part of Settings' DEVICES group.
 import { useState } from "react";
 import type { DeviceRow as Device } from "../../api";
 import { Button } from "../../ui";

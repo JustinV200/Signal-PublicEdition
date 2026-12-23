@@ -10,11 +10,12 @@ from sleepmode.schedule import ScheduleError, WakeScheduler, WakeTask, task_xml
 from sleepmode.schedule.task import SCHTASKS
 
 WAKE = datetime(2026, 10, 20, 7, 0)
+NOT_FOUND = "ERROR: The system cannot find the file specified."
 TASK = WakeTask(
     name="Signal sleep mode wake",
-    command=Path(r"C:\src\Signal\tools\sleepmode\.venv\Scripts\pythonw.exe"),
+    command=Path(r"C:\Signal\tools\sleepmode\.venv\Scripts\pythonw.exe"),
     arguments="-m sleepmode wake --reason schedule",
-    working_dir=Path(r"C:\src\Signal\tools\sleepmode"),
+    working_dir=Path(r"C:\Signal\tools\sleepmode"),
     time_limit="PT5M",
 )
 
@@ -22,17 +23,24 @@ TASK = WakeTask(
 class FakeSchtasks:
     """Records schtasks calls, keeps a copy of any XML file passed, and answers by verb."""
 
-    def __init__(self, exit_codes: dict[str, int] | None = None) -> None:
+    def __init__(
+        self,
+        exit_codes: dict[str, int] | None = None,
+        stdout: str = "",
+        stderr: str = "ERROR: Access is denied.",
+    ) -> None:
+        self.stdout = stdout
+        self.stderr = stderr
         self.calls: list[list[str]] = []
         self.xml = ""
         self._exit_codes = exit_codes or {}
 
     def __call__(self, args: list[str]) -> subprocess.CompletedProcess[str]:
         self.calls.append(args)
-        if "/XML" in args:
+        if args[1] == "/Create":
             self.xml = Path(args[args.index("/XML") + 1]).read_text(encoding="utf-16")
         code = self._exit_codes.get(args[1], 0)
-        return subprocess.CompletedProcess(args, code, "", "ERROR: Access is denied.")
+        return subprocess.CompletedProcess(args, code, self.stdout, self.stderr)
 
 
 def test_xml_is_a_one_shot_that_expires_and_escapes_paths() -> None:
@@ -50,7 +58,7 @@ def test_schedule_registers_from_a_temporary_utf16_file(tmp_path: Path) -> None:
     WakeScheduler(TASK, tmp_path, run).schedule(WAKE)
     (call,) = run.calls
     assert call[:4] == [SCHTASKS, "/Create", "/TN", TASK.name] and call[-1] == "/F"
-    assert "<Command>C:\\src\\Signal\\tools\\sleepmode\\.venv" in run.xml
+    assert "<Command>C:\\Signal\\tools\\sleepmode\\.venv" in run.xml
     assert list(tmp_path.iterdir()) == []  # the XML file is cleaned up
 
 
@@ -63,3 +71,29 @@ def test_cancel_deletes_only_an_existing_task(tmp_path: Path) -> None:
     assert present.calls[1] == [SCHTASKS, "/Delete", "/TN", TASK.name, "/F"]
     with pytest.raises(ScheduleError):
         WakeScheduler(TASK, tmp_path, FakeSchtasks({"/Delete": 1})).cancel()
+
+
+@pytest.mark.parametrize(
+    ("run", "expect"),
+    [
+        (
+            FakeSchtasks(stdout=task_xml(TASK, datetime(2026, 10, 20, 7, 30))),
+            datetime(2026, 10, 20, 7, 30),
+        ),
+        (FakeSchtasks({"/Query": 1}, stderr=NOT_FOUND), None),  # no such task
+        (FakeSchtasks({"/Query": 1}), "raises"),  # access denied is not "missing"
+    ],
+)
+def test_task_time_reads_the_start_boundary(tmp_path: Path, run, expect) -> None:
+    scheduler = WakeScheduler(TASK, tmp_path, run)
+    if expect == "raises":
+        with pytest.raises(ScheduleError):
+            scheduler.task_time()
+    else:
+        assert scheduler.task_time() == expect
+    assert run.calls[0][-1] == "/XML"
+
+
+def test_task_time_refuses_unreadable_xml(tmp_path: Path) -> None:
+    with pytest.raises(ScheduleError):
+        WakeScheduler(TASK, tmp_path, FakeSchtasks(stdout="<Task/>")).task_time()

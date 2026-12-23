@@ -1,0 +1,14 @@
+# skills
+
+The shared parts of skills: how a skill reads, used by the composer's skills list (`shell/home/composer`) and Settings > Skills (`settings/sections/skills`), and the import, Make one and review screens, so no screen copies another.
+
+- `panels/`: `ImportPanel.tsx` (folder or git URL, the refusal line, and `ClashChoice.tsx` for a taken name), `useImport.ts`, `importModel.ts`; `MakePanel.tsx` and `useMake.ts`.
+- `review/`: `ReviewScreen.tsx` (facts, notices, every file in full as plain text, rows that aren't shown in words, re-import change words and diffs; it never reads a file's text while it renders), `ReviewBody.tsx` (the keys, notices and files), `FileBlock.tsx`, `Notices.tsx`, `ApproveBar.tsx` (the bar is only its buttons, its words hang above it so they never move one; Remove asks first; no Approve for an incomplete review; after a `changed` reply, none until the owner says they've read the new one), `warnings.ts` (the one count of warnings and of files not shown), `useApprove.ts`, `reviewModel.ts`.
+- `review/reading/`: `readReview.ts` (everything worked out from the files' text, once per review, a file at a time), `skillKeys.ts`, `skillNotices.ts` (hidden characters, commands SKILL.md runs), `useReading.ts`, `useAsked.ts`, `drawing.ts`, `kept.ts` (nothing kept from one review counts for another). The page shows every top-level key of SKILL.md exactly as written, each with its line number. If it can't for certain (over 20 keys, one over 64 characters, a repeat, a line it can't read), it says why and Approve is off.
+- `review/code/`: `CodeLines.tsx` (numbered lines) and `useLatest.ts`, and `codeText.ts` (line endings; a step draws at most 5,000 lines or about 200,000 characters and marks only those, the first view 40 or about 20,000; all files share one first view of 5,000 lines and about 200,000 characters, and a file past it is closed until asked for).
+- `words.ts`: how a short list reads in a sentence.
+- `RemoveQuestion.tsx`: the question before a waiting import is removed (the review's bar and the list's row), opened with No focused.
+
+Public API (`index.ts`): `sourceLook(source)` (the shape and word of a skill's source: `■ Signal`, `● Yours`, `◆ Plugin: <name>`; a plugin id's `@marketplace` is dropped), `SourceTag` (the bordered tag), `SKILLS_SECTION_ID` (Settings > Skills' root id), `ImportPanel` with `useImport`, `MakePanel` with `useMake`, `ReviewScreen`, `RemoveQuestion`, `listWords`. For a room skill's review (`toolpages/comms/rooms/settings/skills`): `ReviewBody` (the keys, notices and file blocks `ReviewScreen` also draws), `useReading`, `useAsked`, `drawNext` (`review/reading/drawing.ts`: one step of "show the rest" across files), the counts from `warnings.ts`, and `approveOff`, `changedSince`, `filesWords`, `pathWords`, `shortHash`, `CutName`.
+
+Depends on `api` and `ui`.

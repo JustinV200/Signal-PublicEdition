@@ -19,7 +19,7 @@ from openrgb.utils import ModeColors
 
 from sleepmode.config import DAY_PROFILE, SNAPSHOT_PROFILE
 from sleepmode.lighting.backend import LightingReport
-from sleepmode.lighting.openrgb_server import OpenRgbSession
+from sleepmode.lighting.openrgb_server import OpenRgbSession, connect_if_running
 from sleepmode.lighting.step_guard import StepGuard
 
 log = logging.getLogger(__name__)
@@ -106,11 +106,14 @@ def _turn_all_off(session: OpenRgbSession, may_snapshot: bool, guard: StepGuard)
 def _save_snapshot(session: OpenRgbSession, may_snapshot: bool) -> bool:
     """Save the current look as SNAPSHOT_PROFILE unless that would lose the real one.
 
+    With no snapshot yet, may_snapshot False doesn't stop it: the lights were never
+    darkened then.
+
     Raises:
         OSError: It couldn't be saved; the lights then stay on rather than go dark
             with no way back.
     """
-    if not may_snapshot:
+    if not may_snapshot and _has_profile(session.client, SNAPSHOT_PROFILE):
         log.info("lighting: this sleep replaces one that turned the lights off; no new snapshot")
         return False
     if all(_is_dark(device) for device in session.client.devices):
@@ -159,6 +162,17 @@ def _load_daytime_look(client: OpenRGBClient) -> LightingReport:
     client.load_profile(profile)
     log.info("lighting: OpenRGB loaded the %s profile", profile)
     return LightingReport((f"OpenRGB loaded the `{profile}` profile",))
+
+
+def server_looks_dark() -> bool | None:
+    """Whether every device of a running server looks off; None with no server up."""
+    client = connect_if_running()
+    if client is None:
+        return None
+    try:
+        return all(_is_dark(device) for device in client.devices)
+    finally:
+        client.disconnect()
 
 
 def _is_dark(device: Device) -> bool:

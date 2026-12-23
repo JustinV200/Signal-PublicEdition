@@ -14,7 +14,8 @@ that raises isn't a crash: the guard still checks what it wrote. Every editable 
 is flagged while claude runs, in case the run stops before the guard. A successful
 run whose edits the guard didn't undo then emails the owner its digest
 (digest_email/; a failure is only logged and spoken, the run still succeeds), and
-every successful run refreshes the whiteboard's TODO view. It never commits: KB
+every successful run refreshes the whiteboard's TODO view. A broken
+assignment-check.toml is spoken and written into the email (school.py). It never commits: KB
 edits stay in the working tree for an orchestrator to review.
 """
 
@@ -26,15 +27,18 @@ from mail_digest.digest.deps import RunDeps
 from mail_digest.digest.notices import due_items, is_success, run_notices
 from mail_digest.digest.plan import RunPlan, plan_run
 from mail_digest.digest.report import log_result
+from mail_digest.digest.school import CONFIG_WARNING, config_alert, read_school
 from mail_digest.digest_email import RunEdits, email_digest
 from mail_digest.kb import expire_notes
 from mail_digest.memory import advance_windows, record_failure, save_state
-from mail_digest.settings import ACCOUNT_ALIASES
 from mail_digest.steps import (
+    DIGEST_NAME,
     EditJob,
     announce_once,
     email_alert,
     record_crash,
+    report_denied_tools,
+    report_failure_streak,
     roll_week,
     run_guarded_edit,
 )
@@ -59,9 +63,11 @@ def run_once(deps: RunDeps, dry_run: bool = False) -> int:
         return 0
     try:
         return _run(deps)
-    except Exception:
+    except Exception as error:
         log.exception("mail digest run crashed; counting it as a failed run")
-        record_crash(deps.state_path, deps.notify, int(deps.now().timestamp()))
+        failures = record_crash(deps.state_path, deps.notify, int(deps.now().timestamp()))
+        crash = f"the run crashed ({type(error).__name__})"
+        report_failure_streak(failures, crash, deps.log_heads_up)
         return 1
 
 
@@ -81,7 +87,7 @@ def _run(deps: RunDeps) -> int:
     )
     edit = run_guarded_edit(job, plan.state, lambda: deps.launch(plan.argv, plan.context))
     guard = edit.guard
-    result = parse_result(edit.run, ACCOUNT_ALIASES)
+    result = parse_result(edit.run, plan.aliases)
     log_result(result)
     is_ok = is_success(result, guard)
     if is_ok:
@@ -93,13 +99,23 @@ def _run(deps: RunDeps) -> int:
     notices = [*run_notices(plan, result, guard, state), *due_items(deps.life_dir, plan, guard)]
     # A failed or between-terms rollover is spoken first (once a week, by its key).
     notices = [*([rolled.notice] if rolled.notice else []), *notices]
+    # A config the run couldn't use is said first, and written into the email.
+    is_config_ok = read_school(deps.check_config)[1]
+    if not is_config_ok:
+        notices = [config_alert(plan.run_start), *notices]
     # A run whose edit the guard undid may have been steered, so it sends no email. A
     # failed send never fails the run: its alert is spoken with the other announcements.
-    edits = RunEdits(deps.life_dir, plan.today, plan.targets.editable, edit.before)
+    warnings = () if is_config_ok else (CONFIG_WARNING,)
+    edits = RunEdits(deps.life_dir, plan.today, plan.targets.editable, edit.before, warnings)
     if is_ok and not guard.reverted and not email_digest(edits, deps.send_email):
         notices = [email_alert(plan.run_start), *notices]
-    save_state(deps.state_path, announce_once(state, notices, deps.notify, plan.run_start))
+    state = announce_once(state, notices, deps.notify, plan.run_start)
+    denied = edit.run.denied_tools
+    state = report_denied_tools(state, denied, DIGEST_NAME, plan.run_start, deps.log_heads_up)
+    save_state(deps.state_path, state)
     if not is_ok:
+        error = result.error or "the KB guard couldn't check an edit"
+        report_failure_streak(state.failures, error, deps.log_heads_up)
         return 1
     deps.refresh_board()
     return 0

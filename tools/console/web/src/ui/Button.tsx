@@ -19,6 +19,13 @@ export interface ButtonProps {
    */
   quietReason?: string;
   /**
+   * Why the button does nothing for now. It stays focusable (`aria-disabled`, not `disabled`)
+   * with the reason as its description and tooltip; say the reason on screen too.
+   */
+  offReason?: string;
+  /** A tooltip for an enabled button (what it does). A disabled button's reason replaces it. */
+  title?: string;
+  /**
    * Off only until the user does something here (Send with an empty draft):
    * the border stays solid, so the button reads as waiting, not broken.
    */
@@ -29,6 +36,15 @@ export interface ButtonProps {
   primary?: boolean;
   /** For a button that opens or closes something: sets aria-expanded. */
   expanded?: boolean;
+  /** The kind of popup it opens (sets aria-haspopup). */
+  popup?: "listbox";
+  /** The id of the popup it opens (sets aria-controls). */
+  controls?: string;
+  /**
+   * A longer accessible name for a button whose label is repeated down a list (`Close`, named
+   * `Close Weekly plan`); it must start with the visible label.
+   */
+  ariaLabel?: string;
 }
 
 const PENDING_LABEL = "Working…";
@@ -40,10 +56,15 @@ export function Button({
   hint,
   disabledReason,
   quietReason,
+  offReason,
+  title,
   awaitsInput = false,
   pending = false,
   primary = false,
   expanded,
+  popup,
+  controls,
+  ariaLabel,
 }: ButtonProps) {
   const reason = disabledReason ?? quietReason;
   const classes = [
@@ -57,10 +78,15 @@ export function Button({
       <button
         type="button"
         className={classes.join(" ")}
-        disabled={pending || Boolean(reason)}
-        title={reason}
+        disabled={pending || (!offReason && Boolean(reason))}
+        aria-disabled={offReason ? true : undefined}
+        aria-description={offReason}
+        title={offReason ?? reason ?? title}
         aria-expanded={expanded}
-        onClick={onClick}
+        aria-haspopup={popup}
+        aria-controls={controls}
+        aria-label={ariaLabel}
+        onClick={offReason ? undefined : onClick}
       >
         {pending ? PENDING_LABEL : children}
         {hint && !pending && <kbd className={styles.hint}>{hint}</kbd>}

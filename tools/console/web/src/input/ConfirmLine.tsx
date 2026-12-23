@@ -1,7 +1,6 @@
-// Confirm mode: the question in place of the textarea, in 600, with Yes and No
+// The confirm line: the question in place of the buttons it guards, in 600, with Yes and No
 // buttons. It takes focus on mount so a screen reader reads the question; the
-// y / n keys and Esc are handled globally (keys/useGlobalKeys), so they work
-// wherever focus is.
+// y / n keys and Esc are handled by the caller (settingskit's InlineConfirm).
 import { useEffect, useRef } from "react";
 import { Button } from "../ui";
 import styles from "./input.module.css";

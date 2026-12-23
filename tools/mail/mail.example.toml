@@ -1,6 +1,6 @@
 # Mail tool settings. Copy to tools/mail/.state/mail.toml (gitignored) to change any of them;
 # every key is optional and these are the defaults. An unknown section or key is an error.
-# Folder paths are relative to tools/mail, or absolute drive paths. Network shares are refused.
+# Folder paths are relative to tools/mail, or absolute (drive paths on Windows). Network shares are refused.
 
 [send]
 # Ask the owner in an Allow/Deny dialog before mail_send_draft sends. The dialog

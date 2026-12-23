@@ -1,6 +1,6 @@
 """Finds the folders Claude Code has already run in, from the transcripts in ~/.claude/projects.
 
-The owner often opens a parent folder (e.g. C:\\src\\OtherRepo) that
+The owner often opens a parent folder (e.g. C:\\src\\webshop) that
 holds a git repo one level down. Those folders are where their existing
 sessions live, so they count as repos too. Each project folder's newest
 transcripts are read only at the start, until one names its `cwd`.

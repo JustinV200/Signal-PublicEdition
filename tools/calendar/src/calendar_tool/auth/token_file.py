@@ -1,9 +1,10 @@
-"""The one stored calendar sign-in: `.state/token.bin`, DPAPI-encrypted, owner-only.
+"""The one stored calendar sign-in: `.state/token.bin`, encrypted, owner-only.
 
 The file holds {"email", "refresh_token", "scopes"} as JSON, encrypted for the
-current Windows user with calendar-specific entropy and written atomically (see
-signal_googleauth). A file without "scopes" was saved by the read-only tool and
-holds LEGACY_SCOPES. Access tokens are never written to disk.
+current user with calendar-specific entropy (DPAPI on Windows, a keyring or key-file
+AES key on Linux) and written atomically (see signal_googleauth). A file without
+"scopes" was saved by the read-only tool and holds LEGACY_SCOPES. Access tokens are
+never written to disk.
 """
 
 import json

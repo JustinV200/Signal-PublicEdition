@@ -27,4 +27,4 @@ async def run_research(inputs: ResearchInputs, config: CallConfig) -> ResearchBr
     """
     packet_id = f"research-{inputs.day.isoformat()}"
     result = await config.call(SPEC, build_user_content(inputs), packet_id)
-    return parse_brief(result.output, inputs.day, inputs.stocks + inputs.crypto)
+    return parse_brief(result.output, inputs.day, inputs.stocks + inputs.crypto, inputs.sleeve)

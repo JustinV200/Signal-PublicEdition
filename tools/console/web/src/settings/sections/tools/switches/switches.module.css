@@ -1,0 +1,25 @@
+/* A Tools row's switch: its label (Active, Show tab) before it, kept together. */
+.switchCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+}
+
+.switchLabel {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* What a flip did, or the question before turning a tool off, on a raised line under the row. */
+.switchNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1ch;
+  margin: 0;
+  padding: var(--sp-2) 1ch;
+  color: var(--fg);
+  font-size: var(--font-small);
+  background: var(--bg-3);
+  border-radius: var(--radius);
+}

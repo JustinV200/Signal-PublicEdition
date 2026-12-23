@@ -5,7 +5,7 @@ The `mail` console script.
 ```
 mail setup                          Google Cloud steps + check .state/google_client.json
 mail add ALIAS [--email ADDRESS]    sign in through the browser; --email must match
-mail accounts                       aliases, emails, live status
+mail accounts [--json]              aliases, emails, live status (--json: a list of {alias, email, status, detail?})
 mail check                          offline health check (saved, readable sign-ins + client file); exit 1 and a JSON summary line when not
 mail remove ALIAS                   forget the saved sign-in
 mail search ACCOUNT QUERY [--max N] [--paged] [--page-token T]

@@ -10,8 +10,7 @@ whatever [policy] says:
   that is_private misses;
 - the host's own IPv4 addresses, read live on every check.
 Layer 2, the guest's iptables, is the real boundary (DNS rebinding beats name
-rules); it rejects BLOCKED_GUEST_CIDRS plus the host addresses. See
-refdocs/research/docker-browser.md section 5.
+rules); it rejects BLOCKED_GUEST_CIDRS plus the host addresses.
 """
 
 import ipaddress

@@ -24,7 +24,14 @@ from trading_desk.config.paths import (
     TOOL_DIR,
 )
 from trading_desk.config.secret import Secret, mask_secrets
-from trading_desk.config.sections import Cadences, Notifier, PdtRule, Research
+from trading_desk.config.sections import (
+    Cadences,
+    Fundamentals,
+    Notifier,
+    PdtRule,
+    Research,
+    check_clock,
+)
 from trading_desk.config.settings import Settings, load_settings
 from trading_desk.config.watch import CRYPTO_SEPARATOR, Signals, Stream
 
@@ -47,6 +54,7 @@ __all__ = [
     "Book",
     "Cadences",
     "ConfigError",
+    "Fundamentals",
     "Models",
     "Notifier",
     "PdtRule",
@@ -57,6 +65,7 @@ __all__ = [
     "Settings",
     "Signals",
     "Stream",
+    "check_clock",
     "load_settings",
     "mask_secrets",
 ]

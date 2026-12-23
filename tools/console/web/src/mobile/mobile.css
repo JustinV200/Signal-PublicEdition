@@ -1,0 +1,16 @@
+/* The phone page's overrides of the desktop tokens and window (styles/),
+   loaded after them: a narrower frame with 16px gutters, 16px body type and
+   48px touch targets (every ui/Button and field sizes off --control-height).
+   The shell (mobile/shell) lays out the screen itself, so #root is a plain block. */
+:root {
+  --frame: 75ch;
+  --gutter: 16px;
+  --control-height: 48px;
+  --font-body: 16px;
+  --font-small: 14px;
+  --row: 24px;
+}
+
+#root {
+  display: block;
+}

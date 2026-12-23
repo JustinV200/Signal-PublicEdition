@@ -1,7 +1,7 @@
 """`ConversationParts`: everything a Conversation runs, and `build_parts` to make the real set.
 
 Keeping construction here lets tests and hands-off runs swap single parts,
-e.g. a WavFrameSource for the microphone, or fakes for the brain and kernel.
+e.g. a WavFrameSource for the microphone, or fakes for the relay and kernel.
 `HubIo` swaps the hub's local mic, speaker and console status line, which is
 how `audiohub run --phone` hears and speaks through the phone instead.
 """
@@ -9,9 +9,10 @@ how `audiohub run --phone` hears and speaks through the phone instead.
 from dataclasses import dataclass
 from pathlib import Path
 
-from audiohub.brain import ClaudeBrain
-from audiohub.config import REPO_ROOT, MusicSettings, Settings
+from audiohub.config import MusicSettings, Settings
+from audiohub.fast import FastPath
 from audiohub.kernel import Kernel, KernelServer, PresenceFiles
+from audiohub.main_link import MainRelay
 from audiohub.music import create_controller
 
 from ..factories import create_hearing, create_voice_output
@@ -20,12 +21,12 @@ from ..music_pause import MusicPause
 from ..status import StatusLine
 from ..voice_output import AudioPlayer, VoiceOutput
 from .hub_record import HUB_RECORD_PATH
-from .turns import VoiceBrain, background_forwarder
+from .turns import VoiceBrain
 
 
 @dataclass(frozen=True)
 class ConversationParts:
-    """The components of one hub. `hearing` and `brain` are None for a speak-only hub.
+    """The components of one hub. `hearing` and `relay` are None for a speak-only hub.
 
     Attributes:
         kernel: Decides what is spoken, and when.
@@ -33,11 +34,13 @@ class ConversationParts:
         voice: Speaks to the user, ducking music.
         status: The console status line.
         hearing: Mic -> transcripts, or None when not listening.
-        brain: The Claude session, or None when not listening.
+        relay: The link to main, or None when not listening.
         music_pause: Pauses the music while the user talks with Claude, or
             None to leave it alone (`music.pause_on_wake` off).
         record_path: Where the hub records its pid for the console's Stop
             (hub_record.py), or None to write no record (tests).
+        fast: The fast-path commands checked before a request goes to main,
+            or None to send every request to main.
     """
 
     kernel: Kernel
@@ -45,9 +48,10 @@ class ConversationParts:
     voice: VoiceOutput
     status: StatusLine
     hearing: Hearing | None = None
-    brain: VoiceBrain | None = None
+    relay: VoiceBrain | None = None
     music_pause: MusicPause | None = None
     record_path: Path | None = None
+    fast: FastPath | None = None
 
 
 @dataclass(frozen=True)
@@ -97,15 +101,17 @@ def build_parts(
             music_pause=music_pause,
             record_path=HUB_RECORD_PATH,
         )
-    brain = ClaudeBrain(
-        settings.brain,
-        REPO_ROOT,
-        on_background_text=background_forwarder(kernel.submit, status),
-        on_tool_call=music_pause.note_tool_call if music_pause is not None else None,
-    )
     hearing = create_hearing(settings, io.source)
     return ConversationParts(
-        kernel, server, voice, status, hearing, brain, music_pause, HUB_RECORD_PATH
+        kernel,
+        server,
+        voice,
+        status,
+        hearing,
+        relay=MainRelay(),
+        music_pause=music_pause,
+        record_path=HUB_RECORD_PATH,
+        fast=FastPath(),
     )
 
 

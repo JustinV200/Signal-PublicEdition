@@ -1,6 +1,5 @@
 // The owner's away state in words (the brief's away mode, or sleep mode),
-// shared by System's YOU panel, the status line's title row and the scope's
-// YOU row so they say it the same way. Words carry the state; nothing here leans on colour.
+// shared by Settings' YOU panel and the phone's Home YOU block so they say it the same way. Words carry the state; nothing here leans on colour.
 import type { AwayInfo } from "../api";
 import { formatClock, toMs } from "../time";
 
@@ -25,7 +24,7 @@ function untilWords(away: AwayInfo): string {
 }
 
 /**
- * The full state, for System's YOU panel.
+ * The full state, for Settings' YOU panel.
  *
  * @returns `Here`, `Away until Thu 17:00`, `Away (ends by itself in 3 days)` or `Asleep (sleep mode)`.
  */
@@ -50,5 +49,5 @@ export function titleAwayWords(away: AwayInfo | null | undefined): TitleAway | n
       tooltip: "Asleep: sleep mode decides this, and it ends when you wake.",
     };
   const until = untilWords(away);
-  return { word: "Away", until, tooltip: `Away${until}. System's YOU has I'm back.` };
+  return { word: "Away", until, tooltip: `Away${until}. Settings' YOU has I'm back.` };
 }

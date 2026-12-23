@@ -7,6 +7,7 @@ lighting the projector just by loading .mcp.json.
 """
 
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -30,11 +31,15 @@ LOOPBACK_HOST = "127.0.0.1"
 # Camera open plus Edge launch can take a while on a cold start.
 READY_TIMEOUT_S = 45.0
 POLL_INTERVAL_S = 0.5
-# No console, and not killed by Ctrl+C in the terminal that started it.
-DETACHED_FLAGS = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+IS_WINDOWS = os.name == "nt"
+# No console, and not killed by Ctrl+C in the terminal that started it. subprocess only
+# defines these flags on Windows, so the real values are the fallback elsewhere.
+DETACHED_FLAGS = getattr(subprocess, "DETACHED_PROCESS", 0x8) | getattr(
+    subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200
+)
 # Also leave the caller's job object: `uv run` and Claude sessions kill their whole
 # job on exit, which took a daemon started by a board_* call down with no log line.
-BREAKAWAY_FLAGS = DETACHED_FLAGS | subprocess.CREATE_BREAKAWAY_FROM_JOB
+BREAKAWAY_FLAGS = DETACHED_FLAGS | getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0x01000000)
 # daemon.log is moved to daemon.log.1 past this size when a new daemon starts.
 LOG_ROTATE_BYTES = 5 * 1024 * 1024
 
@@ -187,14 +192,18 @@ def spawn_daemon(location: DaemonLocation) -> subprocess.Popen[bytes]:
 
 
 def _popen(command: list[str], log: BinaryIO, flags: int) -> subprocess.Popen[bytes]:
-    """Start `command` with no stdin, output to `log`, and the given creation flags."""
+    """Start `command` detached, with no stdin and output to `log`.
+
+    `flags` are the Windows creation flags; elsewhere the daemon gets its own session.
+    """
+    detach = {"creationflags": flags} if IS_WINDOWS else {"start_new_session": True}
     return subprocess.Popen(
         command,
         stdin=subprocess.DEVNULL,
         stdout=log,
         stderr=subprocess.STDOUT,
-        creationflags=flags,
         close_fds=True,
+        **detach,
     )
 
 

@@ -4,15 +4,16 @@ Keyless weather and the PC's approximate location, each behind a small JSON cach
 
 ## Public API (`from signal_weather import ...`)
 
-- `locate(cache_path, fallback, lookup=lookup_place) -> (Place, error | None)`: a fresh IP lookup (ipapi.co, HTTPS, keyless); if it fails, the last place it found (`cache_path`), else `fallback`. The caller decides how often (the whiteboard: at daemon start, then every 6 h).
-- `current_weather(place, cache_path, now, fresh_for=30 min, fetch=fetch_forecast) -> Reading(weather, is_stale, error)`:
-  - a cached reading for the same place (within about 1 km) younger than `fresh_for` is used without asking;
-  - else Open-Meteo is asked (°F, `timezone=auto`, sends only the coordinates);
+- `locate(cache_path, fallback, lookup=lookup_place) -> (Place, error | None)`: a fresh IP lookup (ipapi.co, HTTPS, keyless); if it fails, the last place it found (`cache_path`), else `fallback` (which may be None: no known place). The caller decides how often (the whiteboard: at daemon start, then every 6 h).
+- `current_weather(place, cache_path, now, fresh_for=30 min, fetch=fetch_forecast, units="celsius") -> Reading(weather, is_stale, error)`:
+  - `units` is `"celsius"` (the default) or `"fahrenheit"`;
+  - a cached reading for the same place (within about 1 km) and unit younger than `fresh_for` is used without asking;
+  - else Open-Meteo is asked (`timezone=auto`, sends only the coordinates);
   - if that fails, a cached reading up to `STALE_LIMIT` (6 h) old comes back with `is_stale=True`;
   - past that, `weather` is None ("weather unavailable").
-- `Weather(temp_f, high_f, low_f, rain_pct, code, is_day, word, fetched_at)`: rounded for display. `word` comes from `condition_word(code, is_day)`, the WMO code table in the idle board's design (every word under 14 characters).
+- `Weather(temp, high, low, rain_pct, code, is_day, word, fetched_at, units)`: rounded for display. `word` comes from `condition_word(code, is_day)`, the WMO code table in the idle board's design (every word under 14 characters).
 - `Place(name, lat, lon)`, e.g. `Place("Springfield, IL", 39.7817, -89.6501)`.
-- `fetch_forecast(place, now)`, `lookup_place()`: the raw lookups. Raise `WeatherError`.
+- `fetch_forecast(place, now, units)`, `lookup_place()`: the raw lookups. Raise `WeatherError`.
 - `WeatherError`: a lookup failed (network, HTTP, a body over 512 KB, a non-https URL, or an answer missing a field). Each GET has a 4 s timeout.
 
 ## Network

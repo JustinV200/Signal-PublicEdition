@@ -1,0 +1,112 @@
+/* Shared by the hardware pages: outcomes, notes, sub-heads and fact lists.
+   Tokens only; every state is a word and a Mark, the colours only repeat them. */
+.outcome {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1ch;
+  font-size: var(--font-small);
+}
+
+.ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  font-weight: 600;
+}
+
+.fail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--error);
+  font-weight: 600;
+}
+
+.caption {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* A `!` line (a warning in words): 600 --warn. */
+.warn {
+  color: var(--warn);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.errLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--error);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+/* A sub-head inside the sheet: a HUD label over a rule, words on its right. */
+.subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1) 2ch;
+  margin: var(--sp-6) 0 var(--sp-3);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.subheadWords {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1.5ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr);
+  gap: var(--sp-1) 2ch;
+  font-size: var(--font-small);
+}
+
+.facts dt {
+  color: var(--fg-2);
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) 1.5ch;
+  overflow-wrap: anywhere;
+}
+
+/* One row of a fact list (FactRows): its div is transparent to the `.facts` grid. */
+.factRow {
+  display: contents;
+}
+
+/* The label column grows to the longest label (a monitor name and its tag) instead of wrapping. */
+.rowList {
+  grid-template-columns: fit-content(36ch) minmax(0, 1fr);
+}
+
+.tag {
+  margin-left: 1ch;
+  color: var(--fg-3);
+}
+
+.advanced {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+@media (max-width: 860px) {
+  .facts,
+  .rowList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,4 +1,4 @@
-/* Reset, font and the window's rows (status / view / strip / input) with its
+/* Reset, font and the window's rows (header / band / page) with its
    centred frame, plus the pieces every view shares: the faint grid behind
    the scrolling view, the view header, the one panel and the `.hud-label`
    style for titles. Component looks live in each *.module.css; this file
@@ -18,8 +18,8 @@ body,
 body {
   background: var(--bg);
   color: var(--fg);
-  /* A whole-pixel row (22px, 25px at 4K) so text lands on the HUD grid. */
-  font: 400 var(--font-body) / var(--row) var(--font-mono);
+  /* The theme's text face on its whole-pixel row, so text lands on the HUD grid. */
+  font: 400 var(--font-body) / var(--row) var(--font-text);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
 }
@@ -39,7 +39,7 @@ a:hover {
   text-decoration-color: var(--accent);
 }
 
-/* Bare reset; the look comes from ui/Button, the tabs or the palette rows. */
+/* Bare reset; the look comes from ui/Button, or the tabs. */
 button {
   font: inherit;
   color: inherit;
@@ -49,35 +49,40 @@ button {
   padding: 0;
 }
 
-/* Form fields and inline code take the app's font (Plex Mono, its size and
-   weight): browsers give fields Arial and code Consolas by default. Not `pre`:
-   the bundled Plex subset has no box-drawing characters (U+2500-257F), which
-   would fall back to a narrower font and break the tables in Chat's code blocks,
-   so a block keeps the browser's monospace and its `code` inherits that.
-   Component classes still set their own size where they need one. */
+/* Form fields take the app's text face, size and weight (browsers give
+   fields Arial by default); code takes the theme's monospace face. Component
+   classes still set their own size where they need one. */
 input,
 select,
-textarea,
+textarea {
+  font: inherit;
+}
+
 code,
 kbd,
 samp {
   font: inherit;
+  font-family: var(--font-mono);
 }
 
 :focus-visible {
-  outline: 1px solid var(--accent);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: 2px;
 }
 
-/* The window: fixed status line (two rows), the band for Help and the tour
-   (app/Shell, empty when both are closed), scrolling view, the result strip
-   (app/ResultStrip, every view but Chat; on Chat the last row stays empty),
-   fixed input line.
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
+/* The window: the fixed header (shell/header), the band for the server-down notice, Help and
+   the tour (shell/Shell, empty when none shows), then the scrolling page.
    The one column never grows past the window: a long nowrap line (the server-down
-   words with Refresh and Help) would otherwise widen the whole page at narrow widths. */
+   words with Help) would otherwise widen the whole page at narrow widths. */
 #root {
   display: grid;
-  grid-template-rows: auto minmax(0, auto) 1fr auto auto;
+  grid-template-rows: auto minmax(0, auto) 1fr;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -90,10 +95,10 @@ main {
   background-size: var(--grid-size) var(--grid-size);
 }
 
-/* The frame: one centred box for the status line, the input line and every
-   view, so all text starts at one x; rules span the full window outside it.
+/* The frame: one centred box for the header and every
+   page, so all text starts at one x; rules span the full window outside it.
    The left margin is worked out from the window (100vw), not the parent, so
-   the scrolling view's scrollbar cannot shift its text off the status line's
+   the scrolling view's scrollbar cannot shift its text off the header's
    edge: an auto margin there would centre in the narrower space. Only the
    side padding is set, so a view's or row's own top and bottom padding
    never fights it. */
@@ -112,8 +117,8 @@ main {
 /* Every view's root (with .frame): only top and bottom, so the frame keeps
    its side gutters. */
 .view {
-  padding-top: 14px;
-  padding-bottom: 18px;
+  padding-top: var(--sp-5);
+  padding-bottom: var(--sp-6);
 }
 
 /* Every view's header line: the HUD title, then its words and buttons. The
@@ -158,6 +163,24 @@ pre {
   text-transform: uppercase;
   letter-spacing: var(--tracking-label);
   text-shadow: 0 0 6px var(--glow);
+}
+
+/* Read by screen readers only (a live region, a field's name): a 1px box
+   clipped to nothing, so it takes no room and never shows. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A worded cause (the sign-in page's reason, the server-down notice): bold,
+   and the warning colour only repeats the words. */
+.warn-cause {
+  font-weight: 600;
+  color: var(--warn);
 }
 
 /* Shared by inline and block code in markdown and the sign-in page. */

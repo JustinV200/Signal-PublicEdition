@@ -5,14 +5,18 @@ handle is useless for closing the kiosk. Instead, the browser process is found
 by the profile path in its command line: it's the msedge.exe without a `--type=`
 switch, since helper processes all have one. Command lines of other processes
 aren't readable from the standard library, so this asks PowerShell's CIM
-cmdlets, which ship with every Windows 11.
+cmdlets, which ship with every Windows 11. On Linux both public functions hand over
+to linux_processes.py.
 """
 
 import logging
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
+
+from whiteboard.display.screen import linux_processes
 
 log = logging.getLogger(__name__)
 
@@ -34,8 +38,10 @@ def find_kiosk_browser_pids(profile_dir: Path) -> list[int]:
     """Return the pids of Edge browser processes using this profile (normally zero or one).
 
     Raises:
-        OSError: If PowerShell can't be run or the query fails.
+        OSError: If PowerShell can't be run or the query fails (Linux: /proc can't be read).
     """
+    if sys.platform != "win32":
+        return linux_processes.find_browser_pids(profile_dir)
     result = subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", _FIND_BROWSER_SCRIPT],
         capture_output=True,
@@ -54,6 +60,9 @@ def close_kiosk(profile_dir: Path) -> None:
     Raises:
         OSError: If the processes can't be queried.
     """
+    if sys.platform != "win32":
+        linux_processes.close_browser(profile_dir)
+        return
     pids = find_kiosk_browser_pids(profile_dir)
     if not pids:
         return

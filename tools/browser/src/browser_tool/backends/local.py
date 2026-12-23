@@ -5,11 +5,14 @@ three would capture what gets typed into pages, including vault-filled secrets.
 """
 
 import logging
+import sys
 from pathlib import Path
 from typing import Any
 
 from playwright.async_api import BrowserContext, Playwright
 
+from browser_tool.backends.linux_browser import linux_launch_options
+from browser_tool.backends.profile_lock import prepare_linux_profile
 from browser_tool.backends.profile_prefs import disable_password_saving
 from browser_tool.config import BrowserSettings, Settings, resolve_tool_path
 from browser_tool.downloads import INCOMING_FOLDER_NAME, clear_folder
@@ -70,12 +73,16 @@ def build_launch_options(
         downloads_path: Accept downloads into this folder, or None to refuse them.
 
     Returns:
-        The options dict, with Chromium's sandbox always enabled.
+        The options dict, with Chromium's sandbox always enabled. Off Windows the
+        channel gives way to linux_browser's choice.
+
+    Raises:
+        BackendError: Off Windows, no browser, or no desktop session for a window.
     """
     # Behind a proxy the proxy resolves hosts, so --host-resolver-rules wouldn't stop
     # redirect hops; go direct unless the owner opts in.
     proxy_args = [] if browser.use_system_proxy else [NO_PROXY_FLAG]
-    return {
+    options = {
         "channel": browser.channel,
         "headless": browser.headless,
         "args": [*extra_args, *proxy_args],
@@ -87,6 +94,12 @@ def build_launch_options(
         "accept_downloads": downloads_path is not None,
         **({"downloads_path": str(downloads_path)} if downloads_path is not None else {}),
     }
+    if sys.platform != "win32":
+        linux = linux_launch_options(browser)
+        del options["channel"]
+        options["args"] += linux.pop("args")
+        options.update(linux)
+    return options
 
 
 async def launch_context(
@@ -95,12 +108,16 @@ async def launch_context(
     """Prepare the profile and launch the persistent browser context.
 
     Raises:
+        BackendError: Off Windows, the profile is in use, there's no browser, or
+            there's no desktop session for its window.
         ValueError: If the profile's Preferences file is corrupt.
         playwright.async_api.Error: If the browser can't start (for example the
             profile is already open in another browser instance).
     """
     profile_dir = resolve_tool_path(settings.browser.profile_dir)
     profile_dir.mkdir(parents=True, exist_ok=True)
+    if sys.platform != "win32":
+        prepare_linux_profile(profile_dir)
     disable_password_saving(profile_dir)
     incoming = incoming_folder(settings)
     if incoming is not None:

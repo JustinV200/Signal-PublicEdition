@@ -1,0 +1,3 @@
+# server/routes/questions
+
+`answer.py`: `POST /api/question/answer` (door: remote, so the phone answers too). Body `{id, answers}` (each question's exact text or 1-based number -> its answer) or `{id, skipped: true}`; exactly one of the two. Replies `{answered}`, false when the question had already ended (answered by text, the dialog or the other door). It calls the daemon's `answer_question` op through `DaemonClient.answer_question`; the card goes away on every page from the daemon's `question_resolved` event (see `agents/bridge`), not from this route. A daemon refusal of the answer (an unknown question key, a key answered twice) is a 400 `{error}` with its words; an unreachable or failing daemon is a 502 `{error}`.

@@ -28,7 +28,7 @@ tools/mail/.state/
 tools/mail/.downloads/
 ```
 
-Settings live in `.state/mail.toml`, which is optional. [mail.example.toml](mail.example.toml) lists every key with its default: `[send] confirm`, `[uploads] roots / max_mb` and `[downloads] folder / max_mb / extensions`. `setup config mail` edits the main ones. `[uploads] roots` defaults to the repo's `life/` folder; add any other folder you want Claude to attach files from.
+Settings live in `.state/mail.toml`, which is optional. [mail.example.toml](mail.example.toml) lists every key with its default: `[send] confirm`, `[uploads] roots / max_mb` and `[downloads] folder / max_mb / extensions`.
 
 ## MCP tools
 
@@ -52,12 +52,16 @@ mail search ACCOUNT QUERY [--max N] [--paged] [--page-token T] | read ACCOUNT ID
 mail send-self --subject SUBJECT --body-file FILE
 ```
 
-`send-self` emails a UTF-8 text file to `SELF_ADDRESS` (your Gmail address, which setup writes into `service/self_send.py`) from the saved account with that same address, whatever its alias, with no dialog. It prints `Sent to ... (message <id>).` and exits 0, or prints `mail: error: ...` and exits 2 (no saved account for that address, a refused subject or body, Gmail or network trouble). mail-digest's runner calls it after each run.
+`send-self` emails a UTF-8 text file to `SELF_ADDRESS` (the owner's Gmail address, in `service/self_send.py`) from the saved account with that same address, whatever its alias, with no dialog. It prints `Sent to ... (message <id>).` and exits 0, or prints `mail: error: ...` and exits 2 (no saved account for that address, a refused subject or body, Gmail or network trouble). mail-digest's runner calls it after each run.
+
+## Skill
+
+`skills/mail-rules/` is a tool skill that setup installs into `~/.claude/skills/` while the mail tool is wired (see `tools/setup/README.md`, Tool skills). It samples mail read-only and sets the mail digest's `[triage]` senders through `setup config mail-digest`. The mail tool can't change Gmail filters or labels, so it only shows the user how to add one.
 
 ## Security
 
 - **Scopes**: `gmail.readonly` and `gmail.compose`. Claude can't delete mail, change labels or touch settings. Compose does let it send, which is why sending is gated.
-- **Tokens at rest**: each account's refresh token is in `.state/accounts/<alias>.bin`, encrypted with Windows DPAPI (CurrentUser, with tool-specific entropy). Each save is atomic: a temp file in the same folder is made owner-only (icacls, inheritance removed) before the ciphertext goes in, fsynced, then `os.replace`d into place. Access tokens are never written to disk.
+- **Tokens at rest**: each account's refresh token is in `.state/accounts/<alias>.bin`, encrypted with Windows DPAPI (CurrentUser, with tool-specific entropy) or, on Linux, AES-256-GCM whose key is in the Secret Service (`keyring`), falling back to a 0600 `~/.local/share/signal/mail.key` when no keyring runs. Each save is atomic: a temp file in the same folder is made owner-only (icacls with inheritance removed on Windows, mode 0600 on Linux) before the ciphertext goes in, fsynced, then `os.replace`d into place. Access tokens are never written to disk.
 - **No secrets out**: refresh tokens and the client secret never appear in tool results, CLI output, logs or exception messages.
   - Records and client configs leave them out of `repr()`.
   - Library auth errors are replaced with fixed messages (`from None`).
@@ -71,13 +75,13 @@ mail send-self --subject SUBJECT --body-file FILE
   - Deny is the default, Allow needs a mouse click, and no answer within 120 s denies.
   - Set `send.confirm = false` in `.state/mail.toml` to turn this off (not recommended).
   - Like every `signal_confirm` gate, this is a human gate, not a sandbox: a process running as the owner can click Allow or edit `mail.toml`.
-- **Attaching files** (`mail_draft`, `files/`): each path must be a plain drive-letter path (no UNC share, `\\?\`, `\\.\` or device name) that resolves, with no symlink, junction or short name on the way, to a regular single-link file inside an `[uploads]` root (default: the repo's `life/`). `.env*`, `*.env`, key files, credential files (`credentials*.json`, `client_secret*.json`, `token*.json`, `.netrc`, `.git-credentials`), `.profile*`, `.state`, `.ssh`, `.aws` and vault folders are always refused. The files together are capped at `[uploads] max_mb` (18 by default: base64 makes them about a third bigger, and Gmail's 25 MB limit counts that). Each file is read once, when the draft is made; the draft goes to Gmail's upload endpoint.
+- **Attaching files** (`mail_draft`, `files/`): each path must be a plain absolute path (Windows: a drive-letter path with no UNC share, `\\?\`, `\\.\` or device name; Linux: starts with one `/`, no `..`, no NUL; relative and `~` paths are refused) that resolves, with no symlink, junction or short name on the way, to a regular single-link file inside an `[uploads]` root (default: the repo's `life/`). `.env*`, `*.env`, key files, credential files (`credentials*.json`, `client_secret*.json`, `token*.json`, `.netrc`, `.git-credentials`), `.profile*`, `.state`, `.ssh`, `.aws` and vault folders are always refused. The files together are capped at `[uploads] max_mb` (18 by default: base64 makes them about a third bigger, and Gmail's 25 MB limit counts that). Each file is read once, when the draft is made; the draft goes to Gmail's upload endpoint.
 - **Saving attachments** (`mail_attachment`): the attachment is found by its MIME part id (Gmail's own attachment id changes on every fetch). The sender's file name is cleaned (no control or bidi characters) and must end in an `[downloads] extensions` type (default `.xlsx .pptx .docx .pdf .csv .txt .png .jpg`, so macro-enabled Office files and programs are refused); a refusal never names the suffix, since it's sender text. The size is checked against `[downloads] max_mb` (25) before the fetch. The file is saved under a neutral name, `attachment-<message id>-<part id>.<ext>`, so the returned path holds no sender text. It's written new into `[downloads] folder` (default `tools/mail/.downloads/`, gitignored), with ` (1)` added on a clash, never outside the folder, and gets the mark of the web. It's never opened or run. The original name comes back only wrapped as untrusted content.
 - **Self-only send** (`mail send-self`, `service/self_send.py`): the one send with no dialog, and it stays that way because nobody else can receive it.
-  - The recipient is the constant `SELF_ADDRESS` (the placeholder `owner.alt@example.com` until setup writes your Gmail address there), and the sending account is the saved account with that same address. There's no recipient argument, and no env var or config key is read for one; a `mail.toml` key for one is refused like any unknown key. So the mail only ever goes from that mailbox to itself.
+  - The recipient is the constant `SELF_ADDRESS` (in `service/self_send.py`), and the sending account is the saved account with that same address. There's no recipient argument, and no env var or config key is read for one; a `mail.toml` key for one is refused like any unknown key. So the mail only ever goes from that mailbox to itself.
   - The message is one `text/plain` part with no attachments. The subject is at most 200 chars and the body at most 100,000. Neither may have a control character, except line breaks and tabs in the body. Nothing is stripped or escaped: anything else is refused before Gmail is called.
   - It's CLI-only, not an MCP tool, so the model can't call it. Its caller is trusted code (mail-digest's runner).
-  - It needs that address signed in (setup signs it in as `personal`). Without it, it fails with "No mail account" and sends nothing.
+  - It needs that address signed in. Without it, it fails with "No mail account" and sends nothing.
 - **Sign-in listener**: `mail add` uses google-auth-oauthlib's one-shot redirect server. It binds `127.0.0.1` on a random port, serves one request, and is protected by OAuth `state` and PKCE rather than a token file (see `auth/browser_flow.py`). It runs only while the owner is signing in.
 
 ## Layout
@@ -100,4 +104,4 @@ uv run ruff check src tests
 uv run ruff format src tests
 ```
 
-The tests use a fake Gmail HTTP session, a fake dialog and a fake browser flow, and make no network calls. `tests/cli/test_send_self.py` runs the real CLI and `build_service` over fake accounts and a fake Gmail, and checks that no argument, env var or config key changes send-self's recipient. The DPAPI test runs on Windows only. `tests/mcp_server/test_stdio.py` spawns the real `.mcp.json` command. The live OAuth sign-in and the real dialog are tested by hand.
+The tests use a fake Gmail HTTP session, a fake dialog and a fake browser flow, and make no network calls. `tests/cli/test_send_self.py` runs the real CLI and `build_service` over fake accounts and a fake Gmail, and checks that no argument, env var or config key changes send-self's recipient. The token tests run the Linux secret store on any OS (fake keyring), and DPAPI on Windows only; the path-security table has Windows and POSIX rows. `tests/mcp_server/test_stdio.py` spawns the real `.mcp.json` command. The live OAuth sign-in and the real dialog are tested by hand.

@@ -1,6 +1,6 @@
 """Start and stop the browser container's child processes: Xvfb and Edge.
 
-Part of the docker backend's guest (refdocs/research/docker-browser.md section 3). main.py
+Part of the docker backend's guest. main.py
 calls these as user "edge". Both children get an explicit, minimal environment,
 so the relay token (and anything else in the relay's own environment) never
 reaches them.

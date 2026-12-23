@@ -1,0 +1,30 @@
+/* A room agent's question: the lines under the header. Tokens only; the dialog's
+   own look is dialog.module.css. */
+
+.notice {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-small);
+}
+
+.warning {
+  font-weight: 600;
+}
+
+.noticeText {
+  color: var(--fg-2);
+}
+
+/* What the room sent: one ruled edge sets it apart from the console's own lines. */
+.theirs {
+  display: grid;
+  gap: var(--sp-1);
+  padding-left: 1ch;
+  border-left: var(--border-width) solid var(--border);
+}
+
+.label {
+  font-weight: 600;
+}

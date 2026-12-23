@@ -3,9 +3,9 @@
 // can be (scroll's useFollow).
 import { useEffect, useState } from "react";
 
-/** True unless the page is hidden (minimised, or another browser tab). */
+/** True unless the page is hidden (minimised, or another browser tab); true where there is no page (tests render to a string). */
 export function isPageVisible(): boolean {
-  return document.visibilityState !== "hidden";
+  return typeof document === "undefined" || document.visibilityState !== "hidden";
 }
 
 /** True while the page is visible; updates on `visibilitychange`. */

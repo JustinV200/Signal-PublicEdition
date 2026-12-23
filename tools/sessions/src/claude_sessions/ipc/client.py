@@ -1,10 +1,13 @@
-"""call_daemon: an asyncio client for one request to the sessions daemon.
+"""call_daemon and subscribe: an asyncio client for the sessions daemon.
 
-Used by the CLI and the MCP server. Opens one connection per call: calls are
-rare and short, and a fresh connection can't be left in a bad state.
+call_daemon sends one request; the CLI and the MCP server use it. It opens one
+connection per call: calls are rare and short, and a fresh connection can't
+be left in a bad state. subscribe holds one connection open and yields the
+daemon's event stream (spec 7.16).
 """
 
 import asyncio
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -64,26 +67,93 @@ async def call_daemon(endpoint: DaemonEndpoint, op: str, args: dict[str, Any] | 
         TimeoutError: The daemon didn't reply in time.
     """
     line = encode_request(op, args, endpoint.token)
+    reader, writer = await _connect(endpoint)
+    try:
+        writer.write(line)
+        await writer.drain()
+        return _result_of(decode_line(await _read_reply(reader, REPLY_TIMEOUT_S)))
+    finally:
+        writer.close()
+
+
+async def subscribe(endpoint: DaemonEndpoint, client: str) -> AsyncIterator[dict[str, Any]]:
+    """Yield the daemon's event stream: the snapshot lines, then live events.
+
+    Ends when the daemon closes the stream (it is shutting down). Closing the
+    iterator (aclose, or leaving an `async for`) hangs up.
+
+    Args:
+        endpoint: The daemon's address and token.
+        client: Who is subscribing: "console", "voice", "rcs" or "other".
+
+    Yields:
+        Event objects, each with a "type" (see daemon/events/README.md).
+
+    Raises:
+        ProtocolError, DaemonNotRunningError, TimeoutError: See call_daemon.
+        DaemonRequestError: The daemon refused the subscribe, or dropped this
+            subscriber for reading too slowly.
+    """
+    line = encode_request("subscribe", {"client": client}, endpoint.token)
+    reader, writer = await _connect(endpoint)
+    try:
+        writer.write(line)
+        await writer.drain()
+        _result_of(decode_line(await _read_reply(reader, REPLY_TIMEOUT_S)))
+        while (event := await _read_event(reader)) is not None:
+            if "ok" in event:
+                _result_of(event)  # Only an error line carries "ok": this raises.
+            yield event
+    finally:
+        writer.close()
+
+
+async def _connect(
+    endpoint: DaemonEndpoint,
+) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    """Open a connection to the daemon, or raise DaemonNotRunningError."""
     host, port = endpoint.host, endpoint.port
     try:
-        reader, writer = await asyncio.wait_for(
+        return await asyncio.wait_for(
             asyncio.open_connection(host, port, limit=MAX_LINE_BYTES + 1), CONNECT_TIMEOUT_S
         )
     except (ConnectionRefusedError, TimeoutError) as error:
         raise DaemonNotRunningError(
             f"the sessions daemon isn't running on {host}:{port}"
         ) from error
+
+
+async def _read_event(reader: asyncio.StreamReader) -> dict[str, Any] | None:
+    """The next event, or None once the daemon has ended the stream.
+
+    Events can be minutes apart, so there is no timeout.
+
+    Raises:
+        ProtocolError: A line is cut short, too long or not a JSON object.
+    """
     try:
-        writer.write(line)
-        await writer.drain()
-        reply = await asyncio.wait_for(reader.readuntil(LINE_END), REPLY_TIMEOUT_S)
+        return decode_line(await reader.readuntil(LINE_END))
+    except asyncio.IncompleteReadError as eof:
+        if eof.partial:
+            raise ProtocolError("the daemon cut an event line short") from eof
+        return None
+    except asyncio.LimitOverrunError as error:
+        raise ProtocolError(f"an event is longer than {MAX_LINE_BYTES} bytes") from error
+
+
+async def _read_reply(reader: asyncio.StreamReader, timeout_s: float) -> bytes:
+    """One reply line, waiting at most timeout_s.
+
+    Raises:
+        ProtocolError: The daemon closed the connection first, or the line is too long.
+        TimeoutError: No line in time.
+    """
+    try:
+        return await asyncio.wait_for(reader.readuntil(LINE_END), timeout_s)
     except asyncio.IncompleteReadError as error:
         raise ProtocolError("the daemon closed the connection without a reply") from error
     except asyncio.LimitOverrunError as error:
         raise ProtocolError(f"the daemon's reply is longer than {MAX_LINE_BYTES} bytes") from error
-    finally:
-        writer.close()
-    return _result_of(decode_line(reply))
 
 
 def _result_of(reply: dict[str, Any]) -> Any:

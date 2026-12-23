@@ -8,12 +8,16 @@ import argparse
 import asyncio
 import dataclasses
 import json
+import logging
 
 from claude_sessions.cli.command import add_command, use_info_logging
 from claude_sessions.cli.output import format_repos
-from claude_sessions.config import Settings
+from claude_sessions.config import REPO_ROOT, Settings
 from claude_sessions.ipc import DaemonStartError, is_daemon_running
+from claude_sessions.moved_away import away_words
 from claude_sessions.repos import find_repos
+
+logger = logging.getLogger(__name__)
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -27,6 +31,10 @@ NOT_ANSWERING_FIX = (
 
 def run_serve(args: argparse.Namespace, settings: Settings) -> int:
     """`sessions serve`: run the daemon in this process until Ctrl+C or `sessions shutdown`."""
+    if words := away_words(REPO_ROOT):
+        # Exit 0, so systemd doesn't restart it over and over.
+        logger.warning("%s", words)
+        return EXIT_OK
     from claude_sessions.daemon import serve
 
     if args.port is not None:
@@ -44,10 +52,14 @@ def run_mcp(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def run_repos(args: argparse.Namespace, settings: Settings) -> int:
-    """`sessions repos [QUERY]`: git repos under the configured roots."""
+    """`sessions repos [QUERY] [--json]`: git repos under the configured roots."""
     repos = find_repos(settings.repo_roots, settings.max_depth)
     wanted = args.query.lower()
-    print(format_repos([repo for repo in repos if wanted in repo.name.lower()]))
+    shown = [repo for repo in repos if wanted in repo.name.lower()]
+    if args.json:
+        print(json.dumps([{"name": repo.name, "path": str(repo.path)} for repo in shown]))
+    else:
+        print(format_repos(shown))
     return EXIT_OK
 
 
@@ -94,4 +106,5 @@ def add_local_commands(subparsers: argparse._SubParsersAction) -> None:
     use_info_logging(mcp)
     repos = add_command(subparsers, "repos", "list git repos under the configured roots", run_repos)
     repos.add_argument("query", nargs="?", default="", help="filter on repo name")
+    repos.add_argument("--json", action="store_true", help="print [{name, path}] as JSON")
     add_command(subparsers, "check", "health check: repos and daemon, as a JSON line", run_check)

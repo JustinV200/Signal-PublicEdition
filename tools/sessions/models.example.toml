@@ -1,0 +1,8 @@
+# Which models the sessions daemon's agents use. Setup copies this to models.toml
+# (gitignored); a missing file or key keeps these values. Read at each new manager.
+[models]
+# Managers the daemon starts without a model. "default" = Claude Code's pick (the model
+# in Settings > Models for new sessions).
+manager = "default"
+# The model managers pass to their implementer subagents (haiku, sonnet, opus or fable).
+implementer = "sonnet"

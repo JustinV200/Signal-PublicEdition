@@ -14,6 +14,9 @@ The MCP server (stdio) and the `browser-tool` entry point.
 - `build_server(ctx, *, is_docker=False) -> MCPServer` registers the tools. Its lifespan closes the browser on shutdown.
   - The desktop server is `browser` (`INSTRUCTIONS`, which also say downloads are saved and reported, never opened, never to sign out or clear cookies, and to `fill_login` only when a page actually asks to sign in). Both servers' instructions say to call `wait_for_duo()` while the owner approves Duo.
   - With `is_docker` it is `browser-docker` (`DOCKER_INSTRUCTIONS`: a throwaway container, no saved logins, downloads refused, never type passwords or codes). It has no `list_credentials`, `fill_login`, `upload_file` or `read_download`, and its `type_text` description doesn't point at `fill_login`.
+- `LiveGates(config_path, started_gates)` (`live_gates.py`) re-reads the ask rules. `main` reads the file through `governed_settings(adopt=True)` (a missing approved-rules record is written from the file; a record that can't be written is logged and the server still starts) and passes `LiveGates` to `build_server(..., live=)` and `ToolRunner(ctx, live)`.
+  - `refresh(ctx)` runs inside the runner's lock before each action. It stats the config file and the record (mtime and size); on a change it loads the file again, applies the record (a loosening hand edit is held back) and, if `always_confirm`, `patterns` or `no_confirm_origins` differ, calls `ctx.replace_gates`. `[policy]`, `confirm_timeout_s` and `allow_secret_fields` keep their start values, and the host policy and session are never touched.
+  - A broken file, an unreadable stat or a record that vanished keeps the rules in force (one warning per change); `refresh` never raises.
 - `ToolRunner(ctx).run(tool_name, action, *args)` is what every tool calls.
   - It runs one action at a time.
   - It runs the action through `session.run_unless_dialog`: a dialog that freezes the current tab without opening during an act (a confirm opened by a hover, or by a page timer during `wait_for`) cancels the call with `STOPPED_BY_DIALOG` instead of hanging.
@@ -66,9 +69,10 @@ While the current tab shows a Duo prompt, `click`, `click_at`, `drag`, `hover`, 
 - `wiring.py`: `build_context` for each backend.
 - `app.py`: `build_server` and the server instructions.
 - `idle_close.py`: the quiet-spell timer.
+- `live_gates.py`: the live ask-rule re-read.
 - `tools/`: the typed tool wrappers, by kind (`navigation_tools.py`, `page_tools.py`, `pointer_tools.py`, `action_tools.py`, `credential_tools.py`); `register_tools` in its `__init__.py`; see `tools/README.md`. Their docstrings are the tool descriptions.
 - `tool_runner.py`: serialization, error mapping and scrubbing.
 
 ## Dependencies
 
-`mcp` (v2 `MCPServer`), `playwright` (error types) and `browser_tool.actions`, `backends`, `config`, `credentials`, `gates`, `policy` (the check's pattern parse).
+`mcp` (v2 `MCPServer`), `playwright` (error types) and `browser_tool.actions`, `backends`, `config`, `credentials`, `gates`, `policy` (the check's pattern parse), `rules` (the approved-rules record and live gates).

@@ -3,9 +3,9 @@
 # install-schedule.ps1 copies this to tools/browser/browser-jobs.toml (gitignored)
 # when that file is missing. Every other key keeps browser.example.toml's default.
 #
-# Why it differs from browser.toml: runs happen while the owner is asleep or
+# Why it differs from browser.toml: runs happen while you are asleep or
 # away, so "Submit application" and resume uploads (the "send" gate) must not
-# wait for an on-screen Allow. Purchases and deletes still ask, and the vault
+# wait for an on-screen Allow. Only purchases ask (deletes don't), and the vault
 # still asks before every login fill (so unattended runs can't sign in).
 
 [browser]
@@ -19,8 +19,8 @@ cookie_file = ".state/cookies-jobs.bin"
 allow_all = true
 
 [gates]
-always_confirm = ["purchase", "delete"]
-# The runner makes its own dedicated job-site accounts (tools/jobhunt/account.ps1
+always_confirm = ["purchase"]
+# The runner makes its own throwaway job-site accounts (tools/jobhunt/account.ps1
 # makes the password) and types their passwords and emailed codes. Off in browser.toml.
 allow_secret_fields = true
 

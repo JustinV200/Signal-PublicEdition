@@ -1,0 +1,204 @@
+/* The model button under a tree row and its panel. Tokens only; every state also has a word
+   and a mark, so nothing rests on colour. */
+
+/* The button takes what room the line has and cuts a long label short, so a closed row never
+   grows a line for it. */
+.host {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 10ch;
+  max-width: max-content;
+}
+
+.host > button {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.buttonText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.caret {
+  display: inline-flex;
+  transform: rotate(90deg);
+}
+
+button[aria-expanded="true"] .caret {
+  transform: rotate(-90deg);
+}
+
+/* A full line of its own under the row's buttons. */
+.panel {
+  display: grid;
+  flex: 1 0 100%;
+  gap: var(--sp-5);
+  min-width: 0;
+  margin-top: var(--sp-2);
+  padding: var(--sp-5);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  font-size: var(--font-small);
+}
+
+.panel h4 {
+  margin: 0;
+  font: 600 var(--font-small) / var(--row) var(--font-text);
+}
+
+.panel p {
+  margin: 0;
+}
+
+.why {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.usage,
+.how,
+.facts,
+.legend,
+.tier {
+  color: var(--fg-2);
+}
+
+.panel .how {
+  font-weight: 400;
+}
+
+.panel .switchTitle {
+  padding-top: var(--sp-4);
+  border-top: var(--border-width) solid var(--rule);
+}
+
+.group {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.line {
+  overflow-wrap: anywhere;
+}
+
+.options {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0 calc(-1 * var(--sp-4));
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: baseline;
+  column-gap: 1ch;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--sp-3) var(--sp-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option:hover:not([aria-disabled="true"], [aria-current]) {
+  border-color: var(--border);
+  background: var(--bg-3);
+}
+
+.option[aria-current] {
+  border-color: var(--border);
+  cursor: default;
+}
+
+.option[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.option[aria-disabled="true"] .name {
+  color: var(--fg-3);
+  font-weight: 400;
+}
+
+.name {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.tier {
+  white-space: nowrap;
+}
+
+.facts {
+  grid-column: 2 / -1;
+}
+
+.more {
+  justify-self: start;
+}
+
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1ch;
+  font-weight: 600;
+}
+
+/* Beside its label, taking the rest of the line. */
+.field > select {
+  flex: 1;
+  min-width: 12ch;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) 1ch;
+}
+
+/* The question stays in view at the panel's end while the panel is taller than its column. */
+.foot {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(-1 * var(--sp-5));
+  margin: 0 calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5));
+  padding: var(--sp-5);
+  border-top: var(--border-width) solid var(--rule);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--bg-2);
+}
+
+/* The line about a move to another source: a full line wherever it sits. */
+.switchLine {
+  flex: 1 0 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-small);
+}
+
+/* 720px and under: every control is at least 48px high. */
+@media (max-width: 720px) {
+  .host > button,
+  .panel button,
+  .panel select {
+    height: auto;
+    min-height: 48px;
+  }
+
+  .panel button {
+    white-space: normal;
+  }
+
+  .field > select {
+    flex-basis: 100%;
+  }
+}

@@ -1,0 +1,106 @@
+/* The calendar page (ds4 comms spec 2): a sub-head per day, then its events on an 18ch time
+   column (wider than the frame's label column on purpose: `09:00–10:00 ended` is 17
+   characters and must clear the title in the mono theme). Tokens only. */
+.day {
+  margin-top: var(--sp-3);
+}
+
+.dayHead {
+  margin-bottom: var(--sp-2);
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+
+.events {
+  list-style: none;
+}
+
+.event {
+  display: grid;
+  grid-template-columns: 18ch minmax(0, 1fr) auto;
+  gap: 0 1.5ch;
+  align-items: baseline;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.when {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1ch;
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+/* One line; the full title is the tooltip. */
+.title {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.calendar {
+  margin-left: 1ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.flags,
+.caption {
+  grid-column: 2;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5ch;
+}
+
+.acts {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: start;
+}
+
+/* An ended row is plainer, but the word `ended` carries it. */
+.ended .title,
+.ended .when {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+
+/* A line above the days: the cache is standing in, or a calendar was skipped. */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5ch;
+  font-size: var(--font-small);
+}
+
+@media (max-width: 860px) {
+  .event {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flags,
+  .caption,
+  .acts {
+    grid-column: 1;
+  }
+
+  .acts {
+    grid-row: auto;
+    order: 9;
+    justify-self: start;
+    margin-top: var(--sp-2);
+  }
+}

@@ -33,14 +33,14 @@ def add_global_options(parser: argparse.ArgumentParser, *, is_subcommand: bool =
         type=parse_device_spec,
         metavar="DEVICE",
         default=default,
-        help="input device name substring or index; overrides the config",
+        help="'auto', an input device name substring or an index; overrides the config",
     )
     parser.add_argument(
         "--output-device",
         type=parse_device_spec,
         metavar="DEVICE",
         default=default,
-        help="output device name substring or index; overrides the config",
+        help="'auto', an output device name substring or an index; overrides the config",
     )
 
 

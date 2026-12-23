@@ -1,7 +1,7 @@
 """`audiohub listen [--input-wav FILE]`: live transcription test, until Ctrl+C.
 
 Opens the microphone once, then prints each utterance with its length and
-STT latency. Use it to check the glasses mic, VAD thresholds and Whisper
+STT latency. Use it to check the input device, VAD thresholds and Whisper
 before running the full hub. Also defines the `--input-wav` option that
 `run` shares.
 """
@@ -30,7 +30,7 @@ def add_input_wav_option(parser: argparse.ArgumentParser) -> None:
         "--input-wav",
         type=_wav_source,
         metavar="FILE",
-        help="feed this WAV file in instead of the microphone (testing without the glasses)",
+        help="feed this WAV file in instead of the microphone (testing without a microphone)",
     )
 
 

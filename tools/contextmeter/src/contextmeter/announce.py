@@ -26,7 +26,7 @@ def announcement(used_pct: float, threshold_pct: int) -> str:
         return f"Context: {shown}% used (handoff at {threshold_pct}%)."
     return (
         f"Context: {shown}% used, past the {threshold_pct}% handoff line. "
-        "Stop starting new work and hand off now, per AGENTS.md section 4."
+        "Stop starting new work and hand off now, per refdocs/agents/handoff.md."
     )
 
 

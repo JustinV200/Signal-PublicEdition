@@ -1,7 +1,7 @@
 """The OAuth scopes the calendar tool asks for, and the read-only pair older sign-ins hold.
 
 `calendar.events` lets the tool add, change and delete events on every calendar
-the owner can edit; `calendar.calendarlist.readonly` lists his calendars. Sign-ins
+the owner can edit; `calendar.calendarlist.readonly` lists their calendars. Sign-ins
 saved before the tool could write hold only the read-only pair, so they keep
 reading but can't write until `calendar add` runs again.
 """

@@ -6,7 +6,12 @@ on a page a form submitted to, in the main frame or an iframe; the guard holds
 that back, and the step then runs the send rule: with send in [gates]
 always_confirm the owner is asked, and only on an Allow does the step run
 again with the guard off (ensure_ready_to_act right before it). Otherwise it
-is logged and runs again. A step that turned into a download, or was blocked
+is logged and runs again. If the step itself happened and only an iframe's
+POST was held (a restored page), it isn't stepped again: that would go one
+page further. The result says the form wasn't re-sent. If the browser is too
+slow to confirm a hold of the step itself, it is refused with no question and no
+retry.
+A step that turned into a download, or was blocked
 by the policy, is described like navigate's (load_failure). A step that
 didn't move any frame (no navigation seen and the URL unchanged) is "no
 previous page" or "no next page"; a hash-only step counts as a move.
@@ -48,6 +53,12 @@ from browser_tool.config import CATEGORY_SEND
 
 RESUBMIT_REASON = "it would send a form again (the page is a form's POST result)"
 RESUBMIT_HELD_AGAIN = "refused: the form resubmission was held back; navigate to the page instead"
+TOO_SLOW = "refused: the browser is too slow; nothing was sent, try again"
+FRAME_NOT_RESENT = "a form in a frame of this page wasn't re-sent (that would send it again)"
+STILL_LOADING = (
+    "the page hadn't finished loading: a frame still being restored can't send its form "
+    "again until it does or the tab moves on"
+)
 LOAD_STATE = "domcontentloaded"
 
 
@@ -146,7 +157,10 @@ async def _run_step(
         approved_origin: On the retry, the origin the owner approved, if asked.
 
     Returns:
-        The result text, or None when a resubmission was held back.
+        The result text, or None when the step was held back and needs the send rule.
+
+    Raises:
+        ActionError: TOO_SLOW, or the load failed.
     """
     ctx.session.block_log.drain()
     before = page.url
@@ -161,23 +175,36 @@ async def _run_step(
                     ensure_not_in_duo(ctx, page)
                 await _run_until_moved(page, step, watch, guard)
             except PlaywrightError as error:
-                if guard.was_blocked:
-                    return None
                 # An iframe-only step can time out waiting for the main frame.
                 is_move = isinstance(error, PlaywrightTimeoutError) and watch.has_any_navigated
-                if not is_move:
+                if not guard.was_blocked and not is_move:
                     return await describe_load_failure(
                         ctx, page, error, downloads_before, step.name
                     )
-        # The guard is closed before the landing settles: a POST the landed page
-        # sends itself (an auto-submitted login hand-off) is the page's, not a
-        # resubmission, and must not be aborted unnoticed.
-        if guard.was_blocked:
+            # Only frames are held from here: a POST the landed page sends itself
+            # (an auto-submitted login hand-off) is the page's, not a resubmission,
+            # and must not be aborted unnoticed.
+            is_loaded = guard.has_held_main or await _hold_frames(ctx, guard)
+        # The step itself was held back (the tab didn't move, or only a frame would).
+        if guard.was_blocked and (guard.has_held_main or not watch.has_any_navigated):
+            if guard.is_too_slow:  # nothing moved, so trying again is safe
+                raise ActionError(TOO_SLOW)
             return None
         if step.nothing_there and not watch.has_any_navigated and page.url == before:
             return f"{step.nothing_there}; still at {await shown_url(ctx, page.url)}"
-        await watch.settle(settle_max_s(ctx))
-    return await report_location(ctx, page, step.verb)
+        if is_loaded:  # else the wait is already spent
+            await watch.settle(settle_max_s(ctx))
+    result = await report_location(ctx, page, step.verb)
+    notes = [FRAME_NOT_RESENT] if guard.was_blocked else []
+    notes += [] if is_loaded else [STILL_LOADING]
+    return "\n".join([result, *notes])
+
+
+async def _hold_frames(ctx: ActionContext, guard: ResubmitGuard) -> bool:
+    """guard.hold_frames_until_load, treating a tab that closed as done loading."""
+    with suppress(PlaywrightError):
+        return await guard.hold_frames_until_load(settle_max_s(ctx))
+    return True
 
 
 async def _run_until_moved(

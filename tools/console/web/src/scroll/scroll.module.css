@@ -3,6 +3,9 @@
    overlaps stay clickable. */
 .pill {
   position: sticky;
+  /* Above a row that is itself lifted (a room log's sticky head). One, not more: what comes later
+     in the page at the same level, the chat bar, still covers it. */
+  z-index: 1;
   bottom: 6px;
   display: flex;
   justify-content: flex-end;

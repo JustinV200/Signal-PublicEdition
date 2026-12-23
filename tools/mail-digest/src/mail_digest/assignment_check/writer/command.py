@@ -13,6 +13,7 @@ from pathlib import Path
 
 from mail_digest.claude import DISALLOWED_TOOLS, Lockdown, build_command, closed_object
 from mail_digest.kb import LineRules
+from mail_digest.models import with_run_model
 from mail_digest.settings import CHECK_BUDGET_USD, CHECK_MODEL, SITE_TAG, WRITER_PROMPT_PATH
 
 WRITER_TOOLS = ("Read", "Edit")
@@ -38,4 +39,6 @@ def writer_schema() -> str:
 
 def writer_command(claude_exe: Path, editable: tuple[str, ...]) -> list[str]:
     """The writer's argv, with one exact Edit rule per editable file."""
-    return build_command(claude_exe, writer_schema(), editable, WRITER_LOCKDOWN)
+    return build_command(
+        claude_exe, writer_schema(), editable, with_run_model(WRITER_LOCKDOWN, "checker")
+    )

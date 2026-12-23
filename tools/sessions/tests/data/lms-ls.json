@@ -1,0 +1,79 @@
+[
+ {
+  "type": "llm",
+  "modelKey": "example-7b",
+  "format": "gguf",
+  "displayName": "example-7b",
+  "publisher": "example-labs",
+  "path": "example-labs/Example-7B-GGUF/Example-7B-Q4_K_M.gguf",
+  "sizeBytes": 4000000000,
+  "indexedModelIdentifier": "example-labs/Example-7B-GGUF/Example-7B-Q4_K_M.gguf",
+  "deviceIdentifier": null,
+  "paramsString": "7B",
+  "architecture": "examplearch",
+  "quantization": {
+   "name": "Q4_K_M",
+   "bits": 4
+  },
+  "vision": false,
+  "trainedForToolUse": true,
+  "maxContextLength": 32768
+ },
+ {
+  "type": "llm",
+  "modelKey": "example-7b-abliterated",
+  "format": "gguf",
+  "displayName": "example-7b-abliterated",
+  "publisher": "someone",
+  "path": "someone/Example-7B-Abliterated-GGUF/Example-7B-Q4_K_M.gguf",
+  "sizeBytes": 4600000000,
+  "indexedModelIdentifier": "someone/Example-7B-Abliterated-GGUF/Example-7B-Q4_K_M.gguf",
+  "deviceIdentifier": null,
+  "paramsString": "7B",
+  "architecture": "examplearch",
+  "quantization": {
+   "name": "Q4_K_M",
+   "bits": 4
+  },
+  "vision": true,
+  "trainedForToolUse": true,
+  "maxContextLength": 32768
+ },
+ {
+  "type": "llm",
+  "modelKey": "example-70b",
+  "format": "gguf",
+  "displayName": "example-70b",
+  "publisher": "example-labs",
+  "path": "example-labs/Example-70B-GGUF/Example-70B-Q4_K_M-00001-of-00002.gguf",
+  "sizeBytes": 41000000000,
+  "indexedModelIdentifier": "example-labs/Example-70B-GGUF/Example-70B-Q4_K_M-00001-of-00002.gguf",
+  "deviceIdentifier": null,
+  "paramsString": "7B",
+  "architecture": "llama",
+  "quantization": {
+   "name": "Q4_K_M",
+   "bits": 4
+  },
+  "vision": false,
+  "trainedForToolUse": true,
+  "maxContextLength": 32768
+ },
+ {
+  "type": "embedding",
+  "modelKey": "text-embedding-example",
+  "format": "gguf",
+  "displayName": "Example Embed",
+  "publisher": "example-labs",
+  "path": "example-labs/Example-Embed-GGUF/Example-Embed-Q4_K_M.gguf",
+  "sizeBytes": 80000000,
+  "indexedModelIdentifier": "example-labs/Example-Embed-GGUF/Example-Embed-Q4_K_M.gguf",
+  "deviceIdentifier": null,
+  "architecture": "nomic-bert",
+  "quantization": {
+   "name": "Q4_K_M",
+   "bits": 4
+  },
+  "maxContextLength": 2048
+ }
+]

@@ -1,0 +1,26 @@
+{
+  "conversation": {
+    "conversation_id": "17",
+    "source_platform": "gm",
+    "name": "Sam Rivera",
+    "is_group": false,
+    "participants_json": "[{\"e164\":\"+15555550142\",\"formatted_number\":\"(555) 555-0142\",\"id\":\"5\",\"is_me\":false,\"name\":\"Sam Rivera\"},{\"e164\":\"+15555550100\",\"formatted_number\":\"(555) 555-0100\",\"id\":\"1\",\"is_me\":true,\"name\":\"\"}]",
+    "last_message_time_ms": 1794579600000,
+    "unread": true,
+    "pinned": false,
+    "archived": false,
+    "updated_at": "2026-11-13T09:20:01.123456789-05:00"
+  },
+  "messages": [
+    {
+      "message_id": "m-1003",
+      "conversation_id": "17",
+      "source_platform": "gm",
+      "sender_id": "1",
+      "body": "On my way",
+      "timestamp_ms": 1794579600000,
+      "status": 1,
+      "is_from_me": true
+    }
+  ]
+}

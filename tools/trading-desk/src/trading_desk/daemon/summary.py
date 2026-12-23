@@ -1,5 +1,5 @@
 """send_daily_summary: the end-of-day text for one book (spec 7.12), sent by the schedule
-timer (loops.py) after every book's EOD decision cycle.
+timer (scheduled/runs.py) after every book's EOD decision cycle.
 
 Kept out of the decision cycle so it goes even when that cycle is skipped (paused or
 halted book) or fails (decider error, timeout): the owner hears about every book's day.

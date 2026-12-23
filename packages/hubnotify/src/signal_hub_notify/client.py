@@ -113,7 +113,8 @@ def _encode(note: HubNote, token: str) -> bytes:
     }
     if note.ring_through:  # only sent when set, so the default line is unchanged
         payload["ring_through"] = True
-    line = json.dumps(payload, ensure_ascii=False).encode(ENCODING) + b"\n"
+    # "replace": a lone surrogate in the text mustn't cost the owner the note.
+    line = json.dumps(payload, ensure_ascii=False).encode(ENCODING, errors="replace") + b"\n"
     if len(line) > MAX_LINE_BYTES:
         raise HubRejectedError(f"note is {len(line)} bytes; the hub allows {MAX_LINE_BYTES}")
     return line
@@ -136,11 +137,14 @@ def _message_id(reply: bytes) -> str:
 
 
 def _raise_if_dropped(data: object) -> None:
-    """Raise HubDroppedError for a dropped reply whose reason is in DROP_REASONS."""
+    """Raise HubDroppedError, with one of DROP_REASONS, for a reply dropped for that state."""
     if not isinstance(data, dict) or data.get("dropped") is not True:
         return
     error_text = data.get("error")
     if isinstance(error_text, str) and error_text.startswith(DROPPED_PREFIX):
         reason = error_text.removeprefix(DROPPED_PREFIX)
-        if reason in DROP_REASONS:
-            raise HubDroppedError(reason)
+        for known in DROP_REASONS:
+            # Only the state is matched: a hub still running from before the reasons
+            # were reworded names the user differently, and must still read as a drop.
+            if reason.endswith(known.removeprefix("the owner")):
+                raise HubDroppedError(known)

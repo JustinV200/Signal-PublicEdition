@@ -12,6 +12,7 @@ from collections.abc import Collection
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from trading_desk.agents.decider.reasoning import reasoning_fields
 from trading_desk.agents.decider.trade import USAGE_OUT_ACTIONS, ProposedTrade, Thesis
 from trading_desk.broker import Proposal
 
@@ -74,7 +75,8 @@ def _parse_item(
         probability=thesis.probability,
         close_only=close_only,
     )
-    return ProposedTrade(proposal, thesis, call_id)
+    through = _flag(item, "through_earnings")
+    return ProposedTrade(proposal, thesis, call_id, through_earnings=through)
 
 
 def _parse_thesis(raw: dict[str, Any], is_opening: bool) -> Thesis:
@@ -95,6 +97,7 @@ def _parse_thesis(raw: dict[str, Any], is_opening: bool) -> Thesis:
         rationale=_text(raw["rationale"]),
         usage_out=usage_out,
         priced_in=_text(raw.get("priced_in")) if is_opening else _optional_text(raw, "priced_in"),
+        **reasoning_fields(raw),
     )
 
 

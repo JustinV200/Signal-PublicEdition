@@ -13,7 +13,7 @@ export type Screen =
   | { kind: "summary" }
   | { kind: "tour" };
 
-/** The Task console's registry id: pre-ticked on a first run, and home of the claim step. */
+/** The Task console's registry id: pre-ticked on a first run. */
 export const CONSOLE_ID = "console";
 
 /**
@@ -95,16 +95,6 @@ export function pageToKeep(
 /** The first picked tool that isn't done; undefined when every pick is done (or none). */
 function firstUnfinishedPick(tools: readonly SetupTool[]): SetupTool | undefined {
   return tools.filter(isChosen).find((tool) => tool.status !== "done");
-}
-
-/**
- * Whether the status line shows a Setup tab: while Setup is open, or while a
- * picked tool is unfinished. `tools` is null while the picks are not read yet,
- * or the first read failed (a later failure keeps the last answer): that hides
- * the tab; System's `Open setup` and Ctrl+9 still reach Setup.
- */
-export function showsSetupTab(isSetupOpen: boolean, tools: readonly SetupTool[] | null): boolean {
-  return isSetupOpen || (tools !== null && firstUnfinishedPick(tools) !== undefined);
 }
 
 /** A screen's key, stable while the picks change: its kind, or `tool:<id>`. */

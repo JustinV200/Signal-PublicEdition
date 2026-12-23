@@ -1,0 +1,5 @@
+# Settings for the sessions daemon. Change them on the console (Settings > Sessions); the
+# daemon reads this file again every few minutes, so no restart is needed.
+[auto_close]
+# Close a manager after this many inactive hours once nothing of it is open (0 turns it off).
+inactive_hours = 2

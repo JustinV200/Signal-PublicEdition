@@ -1,0 +1,47 @@
+/* The Whiteboard's `Line up the board` steps in the side form. Tokens only; every state is
+   a word and a Mark, the colours only repeat them. */
+.steps {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.stepsHead {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.status {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5ch;
+  font-size: var(--font-small);
+}
+
+.stepList {
+  display: grid;
+  gap: var(--sp-4);
+  padding-left: 3ch;
+  font-size: var(--font-small);
+}
+
+.step {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.stepTitle {
+  font-weight: 600;
+}
+
+.stepBody,
+.note {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.stepButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1ch;
+}

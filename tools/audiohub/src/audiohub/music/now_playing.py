@@ -6,6 +6,8 @@ from dataclasses import dataclass
 SPOTIFY_SOURCE = "spotify"
 # Prefix for tracks reported by a Windows media session; the app id follows it.
 SMTC_SOURCE_PREFIX = "smtc:"
+# Same for a Linux (MPRIS) player; playerctl's instance name follows it.
+MPRIS_SOURCE_PREFIX = "mpris:"
 
 
 @dataclass(frozen=True)
@@ -17,8 +19,9 @@ class NowPlaying:
         artist: Artist names joined with ", ". Empty if unknown.
         album: Album title. Empty if unknown.
         is_playing: True while playing, False while paused or stopped.
-        source: "spotify" for the Web API, or "smtc:<app id>" for a Windows
-            media session (e.g. "smtc:Spotify.exe", "smtc:MSEdge").
+        source: "spotify" for the Web API, "smtc:<app id>" for a Windows media
+            session (e.g. "smtc:Spotify.exe", "smtc:MSEdge"), or
+            "mpris:<instance>" for a Linux player.
     """
 
     title: str

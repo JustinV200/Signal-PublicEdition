@@ -4,9 +4,9 @@
 .body {
   max-height: 24em;
   overflow: auto;
-  margin-top: 6px;
+  margin-top: var(--sp-3);
   /* Room on the left for ordered-list numbers, which hang outside the text. */
-  padding: 6px 1ch 6px 2.5ch;
+  padding: var(--sp-3) 1ch var(--sp-3) 2.5ch;
   border: 1px solid var(--rule);
-  border-radius: 3px;
+  border-radius: var(--radius);
 }

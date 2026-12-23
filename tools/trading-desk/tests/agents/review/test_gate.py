@@ -1,13 +1,23 @@
-"""decide_and_review: the reviewer gates every order, with one revise round (spec 7.16)."""
+"""decide_and_review: the reviewer gates every order, with one revise round (spec 7.16),
+after any on-demand research rounds the decider asks for."""
 
 import asyncio
+import json
 import re
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from trading_desk.agents.decider import STANCES, CallConfig, DeciderConfig
+from trading_desk.agents.decider import (
+    RESEARCH_NUDGE,
+    RESEARCH_PARAGRAPH,
+    STANCES,
+    STATUS_ANSWERED,
+    CallConfig,
+    DeciderConfig,
+    ResearchAnswer,
+)
 from trading_desk.agents.review import ReviewSetup, decide_and_review
 from trading_desk.agents.runtime import AgentFailed, DecisionLog, UsageExhausted, UsageOut
 
@@ -64,6 +74,8 @@ def test_review_loop(
     assert [t.proposal.proposal_id for t in batch.approved] == approved_ids
     # Code tags every approved trade (XYZ has no flag of its own on this escalation).
     assert [t.source for t in batch.approved] == ["other"] * len(approved_ids)
+    # Each approved trade carries the reviewer's reason for approving it.
+    assert all(t.review_note == "ok" for t in batch.approved)
     assert [r.role for r in runner.requests] == roles
     assert [re.findall(r"call\d#\d", line) for line in batch.dropped] == dropped_ids
     for request in runner.requests:
@@ -122,3 +134,77 @@ def test_every_call_carries_the_books_stance(
     for request in runner.requests:
         assert STANCES[stance_preset] in request.system_prompt
         assert not any(text in request.system_prompt for text in others)
+
+
+class FakeLookup:
+    """Stands in for the daemon's research lookup: answers every question, records rounds."""
+
+    def __init__(self) -> None:
+        self.rounds: list[list[str]] = []
+
+    async def __call__(self, book: str, requests: tuple, packet_id: str) -> tuple:
+        self.rounds.append([r.question for r in requests])
+        return tuple(
+            ResearchAnswer(r, STATUS_ANSWERED, f"FOUND-{r.question}", ("https://x.example/",))
+            for r in requests
+        )
+
+
+def _ask(*questions: str) -> list[dict]:
+    return [{"symbol": "NVDA", "question": q} for q in questions]
+
+
+def _logged_rounds(tmp_path: Path) -> list[dict]:
+    lines = [json.loads(line) for f in tmp_path.glob("*.jsonl") for line in f.open()]
+    return [line for line in lines if line["kind"] == "research"]
+
+
+def test_research_rounds_accumulate_findings_and_reuse_repeats(
+    pack, trade_item, make_runner, tmp_path
+) -> None:
+    answers = [
+        # The in-answer duplicate is dropped before the lookup, like a repeat across rounds.
+        _answer([trade_item()], research=_ask("Why down?", "Guidance?", " WHY down? ")),
+        _answer([], research=_ask("why   DOWN?", "Sector news?")),  # one repeat, one new
+        _answer([trade_item(qty=5)], reason=" guidance held;\n dip bought "),  # decides
+    ]
+    runner, lookup = make_runner(answers, [[True]]), FakeLookup()
+    setup = replace(_setup(runner, tmp_path), lookup=lookup)
+    batch = asyncio.run(decide_and_review(pack, "pkt-1", setup))
+    # The asking answer's trade was ignored; the final answer's trade was reviewed.
+    assert [t.proposal.proposal_id for t in batch.approved] == ["call3#0"]
+    assert batch.reason == "guidance held; dip bought"  # the final answer's, on one line
+    assert any("trades ignored" in line for line in batch.dropped)
+    assert lookup.rounds == [["Why down?", "Guidance?"], ["Sector news?"]]
+    final, reviewer = runner.requests[2], runner.requests[3]
+    for found in ("FOUND-Why down?", "FOUND-Guidance?", "FOUND-Sector news?"):
+        assert found in final.user_content and found in reviewer.user_content
+        assert found not in re.sub(FRAME, "", final.user_content, flags=re.S)
+    assert "why   DOWN?" in final.user_content  # reported back as a repeat
+    assert RESEARCH_PARAGRAPH in final.system_prompt  # the offer stands after a new question
+    assert RESEARCH_PARAGRAPH not in reviewer.system_prompt
+    assert [r["round"] for r in _logged_rounds(tmp_path)] == [1, 2]
+
+
+@pytest.mark.parametrize("has_lookup", [True, False])
+def test_research_offer_ends_on_repeats_and_is_absent_without_a_lookup(
+    pack, trade_item, make_runner, tmp_path, has_lookup
+) -> None:
+    answers = [_answer([trade_item()], research=_ask("Why down?"))]
+    if has_lookup:
+        answers += [
+            _answer([], research=_ask("Why down?")),  # only a repeat: the offer ends
+            _answer([trade_item(qty=5)], research=_ask("More?")),  # ignored: no offer
+        ]
+    runner, lookup = make_runner(answers, [[True]]), FakeLookup()
+    setup = replace(_setup(runner, tmp_path), lookup=lookup if has_lookup else None)
+    batch = asyncio.run(decide_and_review(pack, "pkt-1", setup))
+    assert len(batch.approved) == 1
+    decider_calls = [r for r in runner.requests if r.role == "decider"]
+    assert (RESEARCH_PARAGRAPH in decider_calls[0].system_prompt) is has_lookup
+    assert (RESEARCH_NUDGE in decider_calls[0].user_content) is has_lookup
+    assert lookup.rounds == ([["Why down?"]] if has_lookup else [])
+    if has_lookup:
+        assert RESEARCH_PARAGRAPH not in decider_calls[-1].system_prompt
+        assert RESEARCH_NUDGE not in decider_calls[-1].user_content
+        assert "decide now, no more research" in decider_calls[-1].user_content

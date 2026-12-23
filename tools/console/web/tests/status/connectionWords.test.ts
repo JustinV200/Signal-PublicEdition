@@ -1,40 +1,35 @@
-// The status line's connection words: server down, never claimed and a closed
-// session each read differently and never say "Connected"; the turn states sit
-// behind `Claude · `; the tooltip starts with the full text, then the session and its claim age.
+// The header's connection words: server down, no main and main not
+// running each read differently and never say "Connected"; main's states sit
+// behind `Claude · `; the tooltip starts with the full text, then main's name and model.
 import { describe, expect, it } from "vitest";
-import type { CheckLevel, TurnStatus } from "../../src/api";
+import type { AgentNode } from "../../src/api";
 import { initialState } from "../../src/state";
 import type { AppState } from "../../src/state";
 import { connectionWords } from "../../src/status";
-import { serverState } from "../state/serverFixture";
+import { mainTree, serverState } from "../state/serverFixture";
 
 const NOW = Date.parse("2026-11-17T12:00:00Z");
-const MS_PER_MINUTE = 60_000;
 const ONLINE = { ...initialState, connection: { status: "online" } } as const;
+const RUNNING = {
+  id: "s1",
+  kind: "task",
+  description: "",
+  state: "running",
+  progress: "",
+  model: null,
+  modelLabel: null,
+};
 
-/** Online, with the fixture's session as `claimed` / `alive` and its turn changed by `turn`. */
-function online(
-  orchestrator: { claimed: boolean; alive: boolean; claimedAt?: string },
-  turn?: Partial<TurnStatus>,
-): AppState {
-  const server = serverState();
-  server.orchestrator = {
-    ...server.orchestrator,
-    ...orchestrator,
-    turn: { ...server.orchestrator.turn, ...turn },
+/** Online, with main's node changed by `main` (null: no main in the tree). */
+function online(main: Partial<AgentNode> | null, busySince: number | null = null): AppState {
+  const tree = main === null ? { main: null, managers: [] } : mainTree(main);
+  return {
+    ...ONLINE,
+    server: serverState(),
+    busySince,
+    agents: { ...initialState.agents, tree },
   };
-  return { ...ONLINE, server };
 }
-
-const LINKED = { claimed: true, alive: true };
-/** The console's health with the turn hook check at `level`. */
-const turnHook = (level: CheckLevel) => ({
-  checks: [
-    { id: "turn-hook", name: "Turn hook", level, state: "", words: "", fix: "", command: "" },
-  ],
-  error: null,
-  loading: false,
-});
 
 describe("connectionWords", () => {
   it.each<[string, AppState, string, boolean]>([
@@ -45,42 +40,37 @@ describe("connectionWords", () => {
       true,
     ],
     ["before the first snapshot", ONLINE, "Connecting…", false],
+    ["no main", online(null), "No Claude session · Start it on Home", true],
     [
-      "never claimed",
-      online({ claimed: false, alive: false }),
-      'No Claude session · run "console claim" in Claude Code',
+      "main stopped",
+      online({ state: "stopped" }),
+      "Claude session closed · Start it on Home",
       true,
     ],
     [
-      "claimed, session closed",
-      online({ claimed: true, alive: false }),
-      "Claude session closed",
+      "main's process gone",
+      online({ isLive: false }),
+      "Claude session closed · Start it on Home",
       true,
     ],
-    ["idle", online(LINKED), "Claude · idle", false],
+    ["idle", online({}), "Claude · idle", false],
     [
       "working with agents",
-      online(LINKED, { state: "working", startedAt: NOW - 42_000, agents: 5 }),
-      "Claude · working 0:42 · 5 agents",
+      online({ state: "working", subagents: [RUNNING, RUNNING] }, NOW - 42_000),
+      "Claude · working 0:42 · 2 agents",
       false,
     ],
     [
-      "quiet",
-      online(LINKED, { state: "stale", lastActivityAt: NOW - 12 * MS_PER_MINUTE }),
-      "Claude · quiet for 12 min (interrupted?)",
-      true,
-    ],
-    [
-      "no hook yet",
-      { ...online(LINKED, { state: "unknown" }), health: turnHook("ok") },
-      "Claude · state unknown until its next turn",
+      "idle, agents running",
+      online({ subagents: [RUNNING] }),
+      "Claude · waiting on 1 agent",
       false,
     ],
     [
-      "turn hook missing",
-      { ...online(LINKED, { state: "unknown" }), health: turnHook("fail") },
-      "Claude · state unknown · turn hook missing",
-      true,
+      "asking the owner",
+      online({ state: "awaiting_permission" }),
+      "Claude · waiting on you",
+      false,
     ],
   ])("%s", (_case, state, text, warn) => {
     const words = connectionWords(state, NOW);
@@ -91,10 +81,9 @@ describe("connectionWords", () => {
     expect(connectionWords(state, NOW + 1000).spoken).toBe(words.spoken);
   });
 
-  it("names the session and how long ago it linked, never a raw time", () => {
-    const tooltipSession = (claimedAt: string) =>
-      connectionWords(online({ ...LINKED, claimedAt }), NOW).title.split("\n")[1];
-    expect(tooltipSession("2026-10-22T12:00:00+00:00")).toBe("Session: main, linked 26d ago");
-    expect(tooltipSession("not a time")).toBe("Session: main");
+  it("names main and its model in the tooltip", () => {
+    expect(connectionWords(online({}), NOW).title.split("\n")[1]).toBe(
+      "Main: main, claude-opus-5-5",
+    );
   });
 });

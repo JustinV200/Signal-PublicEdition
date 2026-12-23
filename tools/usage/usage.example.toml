@@ -1,0 +1,20 @@
+# usage example config.
+#
+# Copy this file to usage.toml (same folder; gitignored) and edit what you need,
+# or change the values from the console's Usage page > Settings.
+# Every key is optional. The values below ARE the defaults. A bad value falls
+# back to its default, and `usage check` says so.
+
+[guard]
+# Pause new managers and scheduled agent runs when there's no fresh usage reading.
+pause_when_unknown = true
+# With pause_when_unknown = false: pause once today's agent cost (USD, API prices) reaches this. 0 = no cost limit.
+daily_cost_usd = 150
+# A reading older than this many minutes is stale.
+fresh_minutes = 30
+
+[poll]
+# Minutes between reads of `claude -p "/usage"` (the primary usage source).
+poll_minutes = 5
+# The Claude Code CLI used for it; "claude" means the one on PATH.
+claude_path = "claude"

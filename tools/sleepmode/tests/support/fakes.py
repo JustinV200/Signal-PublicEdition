@@ -7,19 +7,20 @@ Nothing here touches real monitors, Task Scheduler, the whiteboard, lights or pr
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from signal_displays import Monitor
 
-from sleepmode.control import Lights, SleepDeps, SleepMode
+from sleepmode.control import Lights, SleepDeps, SleepMode, state_lock
 from sleepmode.keeper import KeeperOptions, KeeperProcess
 from sleepmode.lighting import LightingReport
 from sleepmode.screens import BLACK_WINDOW, DDC_OFF, MonitorResult
 from sleepmode.whiteboard_link import WhiteboardUnavailableError
 
-PRIMARY = Monitor("\\\\.\\DISPLAY5", "PRIMARY", 0, 0, 1920, 1080, True, 1.0, handle=5)
-PROJECTOR = Monitor("\\\\.\\DISPLAY1", "PROJ-1", 1920, 0, 1920, 1080, False, 1.5, handle=1)
-SIDE = Monitor("\\\\.\\DISPLAY2", "SIDE", -1600, 0, 1600, 900, False, 1.0, handle=2)
+MAIN = Monitor("\\\\.\\DISPLAY5", "MAIN-27", 0, 0, 3840, 2160, True, 1.5, handle=5)
+PROJECTOR = Monitor("\\\\.\\DISPLAY1", "PROJ-1 TV", 3840, 0, 1920, 1080, False, 1.5, handle=1)
+SIDE = Monitor("\\\\.\\DISPLAY2", "SIDE-24", -1920, 0, 1920, 1080, False, 1.0, handle=2)
 NOW = datetime(2026, 10, 19, 23, 0)
 KEEPER_PID = 4242  # the first fake keeper's pid; each later one gets the next
 
@@ -35,6 +36,7 @@ class FakeScreens:
     refuse_power_on: set[str] = field(default_factory=set)
     powered_off: list[str] = field(default_factory=list)
     powered_on: list[str] = field(default_factory=list)
+    dark: set[str] = field(default_factory=set)  # off over DDC and not powered on since
     during_power_off: Callable[[], object] | None = None
 
     def power_off(self, monitors: Sequence[Monitor]) -> list[MonitorResult]:
@@ -44,6 +46,8 @@ class FakeScreens:
         for monitor in monitors:
             self.powered_off.append(monitor.device_name)
             method = DDC_OFF if monitor.device_name in self.ddc_devices else BLACK_WINDOW
+            if method == DDC_OFF:
+                self.dark.add(monitor.device_name)
             rect = (monitor.x, monitor.y, monitor.width, monitor.height)
             results.append(
                 MonitorResult(monitor.device_name, monitor.friendly_name, method, "", rect)
@@ -52,6 +56,7 @@ class FakeScreens:
 
     def power_on(self, monitors: Sequence[Monitor]) -> dict[str, str]:
         self.powered_on.extend(monitor.device_name for monitor in monitors)
+        self.dark -= {m.device_name for m in monitors} - self.refuse_power_on
         return {m.device_name: "refused" for m in monitors if m.device_name in self.refuse_power_on}
 
 
@@ -117,13 +122,21 @@ class FakeScheduler:
         self.pending = None
         return had_task
 
+    def task_time(self) -> datetime | None:
+        return self.pending
+
 
 @dataclass
 class FakeLighting:
-    """Records each off (its may_snapshot) and each restore; reports one line per off."""
+    """Records each off (its may_snapshot) and each restore; reports one line per off and restore.
+
+    `during_restore`, if set, runs inside restore (to land a new sleep mid-wake).
+    """
 
     offs: list[bool] = field(default_factory=list)
     restores: int = 0
+    has_failed: bool = False  # restore reports that it didn't work
+    during_restore: Callable[[], None] | None = None
 
     def off(self, may_snapshot: bool) -> LightingReport:
         self.offs.append(may_snapshot)
@@ -131,16 +144,20 @@ class FakeLighting:
 
     def restore(self) -> LightingReport:
         self.restores += 1
-        return LightingReport()
+        if self.during_restore is not None:
+            self.during_restore()
+        return LightingReport(lines=("Fake lights back",), has_failed=self.has_failed)
 
 
 @dataclass
 class FakeKeeper:
     """Records the options each keeper was started with, and each (pid, created) it was
     asked to stop. Keepers get pids from KEEPER_PID up, and their start order (1, 2, ...)
-    stands in for a creation time."""
+    stands in for a creation time. One is alive from its start until it's asked to stop,
+    or for good with `lingers` (still on its way out)."""
 
     fails: bool = False
+    lingers: bool = False
     started: list[KeeperOptions] = field(default_factory=list)
     stopped: list[tuple[int, int | None]] = field(default_factory=list)
 
@@ -152,6 +169,10 @@ class FakeKeeper:
 
     def stop(self, pid: int, created: int | None) -> None:
         self.stopped.append((pid, created))
+
+    def is_alive(self, pid: int, created: int | None) -> bool:
+        is_started = 0 <= pid - KEEPER_PID < len(self.started) and created == pid - KEEPER_PID + 1
+        return is_started and (self.lingers or (pid, created) not in self.stopped)
 
 
 @dataclass
@@ -167,11 +188,12 @@ class Rig:
     keeper: FakeKeeper
     state_path: Path
     lighting: Lights
+    deps: SleepDeps
 
 
 def make_rig(
     tmp_path: Path,
-    monitors: Sequence[Monitor] = (PRIMARY, PROJECTOR),
+    monitors: Sequence[Monitor] = (MAIN, PROJECTOR),
     now: datetime = NOW,
     lighting: Lights | None = None,
 ) -> Rig:
@@ -197,10 +219,11 @@ def make_rig(
         lighting=lighting,
         start_keeper=keeper.start,
         stop_keeper=keeper.stop,
-        is_alive=lambda pid, created: (pid, created) == (KEEPER_PID, 1),
+        is_alive=keeper.is_alive,
         now=lambda: now,
         grace_s=5.0,
+        lock=partial(state_lock, tmp_path / "sleepmode.lock"),  # the real one
     )
     return Rig(
-        SleepMode(deps), listed, screens, whiteboard, scheduler, keeper, state_path, lighting
+        SleepMode(deps), listed, screens, whiteboard, scheduler, keeper, state_path, lighting, deps
     )

@@ -1,5 +1,13 @@
 """Public API of whiteboard.display.screen: find the projector and open the board kiosk on it."""
 
+from signal_displays import (
+    Monitor,
+    ProjectorNotFoundError,
+    find_projector,
+    list_monitors,
+    pick_projector,
+)
+
 from whiteboard.display.screen.kiosk import (
     EdgeNotFoundError,
     KioskWindow,
@@ -8,13 +16,6 @@ from whiteboard.display.screen.kiosk import (
     launch_kiosk,
 )
 from whiteboard.display.screen.kiosk_processes import close_kiosk, find_kiosk_browser_pids
-from whiteboard.display.screen.monitors import (
-    Monitor,
-    ProjectorNotFoundError,
-    find_projector,
-    list_monitors,
-    pick_projector,
-)
 
 __all__ = [
     "EdgeNotFoundError",

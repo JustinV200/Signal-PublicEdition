@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+<head><title>Late post frame fixture</title></head>
+<body>
+  <h1>Late frame host</h1>
+  <!-- Holds the page's load event back. -->
+  <img alt="" src="/slow?ms=2500">
+  <!-- The frame is added after domcontentloaded, so it is restored after a history step lands. -->
+  <script>
+    addEventListener("DOMContentLoaded", () => setTimeout(() => {
+      const frame = document.createElement("iframe");
+      frame.title = "form frame";
+      frame.src = "/post_form.html";
+      document.body.append(frame);
+    }, 500));
+  </script>
+</body>
+</html>

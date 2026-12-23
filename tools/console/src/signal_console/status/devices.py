@@ -8,6 +8,7 @@ process scan cached for PROCESS_CACHE_S.
 
 import asyncio
 import logging
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,9 @@ from signal_console.status.local_processes import LocalProcesses, scan_processes
 from signal_console.status.whiteboard_api import find_whiteboard, get_whiteboard_json
 
 PROCESS_CACHE_S = 10.0
-# The whiteboard's views in words (the same words the page's Boards view uses).
+# On Linux the profile may belong to Chromium, Chrome or Brave, not only Edge.
+BROWSER_WORD = "Edge" if sys.platform == "win32" else "browser"
+# The whiteboard's views in words (the same words the Whiteboard page uses).
 VIEW_WORDS = {
     "todo": "the to-do list",
     "idle": "the idle board",
@@ -66,7 +69,7 @@ class DeviceReader:
                 "browser",
                 "Desktop browser",
                 processes.is_desktop_browser_running,
-                ("Running (the Signal Edge profile is open)", "Not running"),
+                (f"Running (the Signal {BROWSER_WORD} profile is open)", "Not running"),
             ),
             _row(
                 "docker",

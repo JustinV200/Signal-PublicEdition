@@ -1,4 +1,4 @@
-"""Public API of audiohub.music: music control through Spotify or the Windows media session.
+"""Public API of audiohub.music: music control through Spotify or the system's media controls.
 
 Other packages (cli, mcp, loop) import music features from here only. This
 package imports nothing from audiohub except audiohub.config.

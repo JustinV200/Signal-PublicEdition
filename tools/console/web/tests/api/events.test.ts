@@ -6,11 +6,6 @@ import { connectEvents, STALL_MS } from "../../src/api";
 import type { EventHandlers } from "../../src/api";
 
 const STATE = {
-  orchestrator: {
-    claimed: true,
-    label: "main",
-    turn: { state: "idle", startedAt: null, lastActivityAt: null, agents: 0, agentsUnsure: false },
-  },
   voice: { running: false, phase: null, startedBy: null },
   board: { saves: [], view: null, online: false },
   models: null,

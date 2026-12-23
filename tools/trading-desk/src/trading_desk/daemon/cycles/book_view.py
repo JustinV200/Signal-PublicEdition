@@ -6,17 +6,29 @@ entries) are closed with their realized P&L, then the ledger, the snapshot, and 
 equity marks with the same `now`. Blocking: runs on the desk.db worker thread.
 
 Trade times are stored as ISO UTC text and shown in market time (ET), so the decider can
-tell today's trades (todays_trades) from positions carried over from earlier days.
+tell today's trades (todays_trades) from positions carried over from earlier days. The
+agent trades held in the last IDLE_LOOKBACK_DAYS ride along as spans for the premarket
+idle-cash count (books.idle_days).
 """
 
 import logging
 import sqlite3
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from trading_desk.agents.context import DayTradeLine, OpenTradeLine
-from trading_desk.books import MARKET_TZ, build_ledger, day_start, record_marks, settle_trades
+from trading_desk.books import (
+    IDLE_LOOKBACK_DAYS,
+    MARKET_TZ,
+    SleeveSpan,
+    build_ledger,
+    day_start,
+    first_mark_day,
+    record_marks,
+    settle_trades,
+    sleeve_span,
+)
 from trading_desk.broker import (
     CORE_SOURCE,
     AccountSnapshot,
@@ -54,6 +66,12 @@ TODAYS_TRADES_SQL = (
     f"t.pnl_cents {TRADES_FROM}WHERE t.book_id = :book AND t.unfilled = 0 AND {NOT_CORE} "
     f"AND ({OPENED} >= :since OR t.closed >= :since) ORDER BY t.id"
 )
+# Agent trades held at any time since :since (filled entries only), for books.sleeve_span.
+SLEEVE_SPANS_SQL = (
+    f"SELECT {OPENED} AS opened, t.closed, t.qty, t.entry, t.instrument {TRADES_FROM}"
+    f"WHERE t.book_id = :book AND t.unfilled = 0 AND {NOT_CORE} AND {OPENED} IS NOT NULL "
+    "AND (t.closed IS NULL OR t.closed >= :since)"
+)
 CENTS = Decimal(100)
 
 
@@ -67,12 +85,16 @@ class BookView:
         todays_trades: The desk's trades opened or closed on now's market day.
         core_symbols: symbol_keys code manages as core (broker.managed_core): their
             positions are the core's, not the agents'.
+        sleeve_spans: Agent trades held in the last IDLE_LOOKBACK_DAYS, as held-day spans.
+        first_day: The book's first day-open mark (when the desk started reading it).
     """
 
     account: AccountSnapshot
     open_trades: tuple[OpenTradeLine, ...]
     todays_trades: tuple[DayTradeLine, ...] = ()
     core_symbols: frozenset[str] = frozenset()
+    sleeve_spans: tuple[SleeveSpan, ...] = ()
+    first_day: date | None = None
 
 
 def read_book(broker: BookBroker, book_id: int, now: datetime) -> BookView:
@@ -99,7 +121,32 @@ def read_book(broker: BookBroker, book_id: int, now: datetime) -> BookView:
         tuple(_trade_line(row) for row in rows),
         tuple(_day_trade(row) for row in today),
         managed_core(broker.db, book_id, broker.book.core),
+        *_idle_history(broker.db, book_id, now),
     )
+
+
+def _idle_history(
+    db: sqlite3.Connection, book_id: int, now: datetime
+) -> tuple[tuple[SleeveSpan, ...], date | None]:
+    """(sleeve spans, first mark day) for the idle count; ((), None) if a row is unreadable.
+    Only the premarket nudge needs these, so a bad row must never stop the read (the
+    maintenance tick, the API and the EOD summary share it)."""
+    try:
+        return _sleeve_spans(db, book_id, now), first_mark_day(db, book_id)
+    except Exception:  # noqa: BLE001 - an optional nudge must never fail the read
+        logger.exception("reading book %s's idle history failed; no idle-cash note", book_id)
+        return (), None
+
+
+def _sleeve_spans(db: sqlite3.Connection, book_id: int, now: datetime) -> tuple[SleeveSpan, ...]:
+    """The agent trades held in the idle count's look-back window (unpriced ones left out).
+    `since` keeps the layout TODAYS_TRADES_SQL's text compare needs."""
+    since = day_start(now - timedelta(days=IDLE_LOOKBACK_DAYS)).astimezone(UTC).isoformat()
+    rows = db.execute(SLEEVE_SPANS_SQL, {"book": book_id, "since": since}).fetchall()
+    spans = (
+        sleeve_span(r["opened"], r["closed"], r["qty"], r["entry"], r["instrument"]) for r in rows
+    )
+    return tuple(span for span in spans if span is not None)
 
 
 def _trade_line(row: sqlite3.Row) -> OpenTradeLine:

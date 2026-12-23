@@ -1,0 +1,33 @@
+/* The new shell's tab row: wraps rather than scrolls (ds1 3.3), so no tab
+   hides behind a scrollbar and nothing clips the open tab's shadow or focus
+   ring. Under 720px it is one line that scrolls sideways inside itself. The
+   tabs themselves are status's Tab. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 0.8ch;
+  padding-bottom: var(--sp-4);
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+/* Under 720px the row is one line that scrolls sideways inside itself (the page never does), so
+   eighteen tabs take one row, not half the screen. The padding keeps the open tab's hard shadow
+   and the focus ring inside the scroller, which clips. */
+@media (max-width: 720px) {
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: calc(var(--focus-width) + 2px);
+    padding-bottom: var(--sp-4);
+    margin-inline: calc(-1 * (var(--focus-width) + 2px));
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+}
+
+/* Where the tool tabs go, until the first read of the switches says which exist. */
+.loading {
+  align-self: center;
+  color: var(--fg-2);
+}

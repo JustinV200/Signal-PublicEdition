@@ -22,7 +22,7 @@ The voice output (`loop`) runs this pipeline for every message:
 
 The files come from the official kokoro-onnx GitHub release `model-files-v1.1`, which the installed kokoro-onnx 0.6.1 README links to. They are saved to `tools/audiohub/models/` (`config.MODELS_DIR`, gitignored). Each download streams to `<name>.part` and is renamed into place only once complete, so an interrupted download is simply retried next time.
 
-The same release also has an int8 build (~110 MB). We use the fp32 build because the brief names it and it gives the best quality. It is already much faster than real time on this PC's CPU.
+The same release also has an int8 build (~110 MB). We use the fp32 build because it gives the best quality. It is already much faster than real time on a desktop CPU.
 
 ## Dependencies
 

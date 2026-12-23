@@ -1,7 +1,7 @@
 """Tests for what an ack may cover: the cut rule, the session ref rule, and ack_delivery."""
 
 from signal_untrusted import frame
-from support import at, log, make_paths
+from support import NOW, at, log, make_paths
 
 from signal_brief import (
     BRIEF_TAG,
@@ -22,13 +22,13 @@ from signal_brief.presence import read_presence
 def test_a_cut_render_acks_only_up_to_its_oldest_cut_new_entry(tmp_path) -> None:
     paths = make_paths(tmp_path)
     log(paths, "waiting", "Approve the purchase", at(20, 9))  # seq 1, W1
-    first = compose(paths)
+    first = compose(paths, now=NOW)
     seen = record_delivery(paths, first, render_model(first), DeliveryOrigin("session"), at(20, 9))
     assert ack_delivery(paths, seen.id, seen.through, at(20, 9)) == 1
 
     for hour in (10, 11, 12):
         log(paths, "done", f"Finished task number {hour}", at(20, hour))  # seqs 2, 3, 4
-    brief = compose(paths)
+    brief = compose(paths, now=NOW)
     # One character short of everything: the lowest-ranked item, the oldest done (seq 2), goes.
     whole = len(frame(render_model(brief, titles_only=True).body, BRIEF_TAG))
     render = render_model(brief, max_chars=whole - 1, titles_only=True)
@@ -44,7 +44,7 @@ def test_a_cut_render_acks_only_up_to_its_oldest_cut_new_entry(tmp_path) -> None
 def test_only_an_ack_of_a_delivery_given_since_the_due_drops_it(tmp_path) -> None:
     paths = make_paths(tmp_path)
     log(paths, "waiting", "Approve the purchase", at(20, 9))
-    brief = compose(paths)
+    brief = compose(paths, now=NOW)
     old = record_delivery(paths, brief, render_model(brief), DeliveryOrigin("session"), at(20, 13))
     away_on(paths, at(20, 13, 30), None)
     away_off(paths, at(20, 14))  # marks a full brief due at 14:00
@@ -61,12 +61,12 @@ def test_only_an_ack_of_a_delivery_given_since_the_due_drops_it(tmp_path) -> Non
 def test_session_replies_ack_only_through_the_oldest_unrelayed_ref(tmp_path) -> None:
     paths = make_paths(tmp_path)
     log(paths, "waiting", "Approve the purchase", at(20, 9))  # seq 1, W1, seen below
-    first = compose(paths)
+    first = compose(paths, now=NOW)
     seen = record_delivery(paths, first, render_model(first), DeliveryOrigin("session"), at(20, 9))
     ack_delivery(paths, seen.id, seen.through, at(20, 9))
     log(paths, "decision", "Picked port 8790 for the console", at(20, 10))  # seq 2, D1
     log(paths, "new", "Grade posted for statistics", at(20, 11))  # seq 3, N1
-    brief = compose(paths)
+    brief = compose(paths, now=NOW)
     delivery = record_delivery(
         paths, brief, render_model(brief), DeliveryOrigin("session"), at(20, 12)
     )

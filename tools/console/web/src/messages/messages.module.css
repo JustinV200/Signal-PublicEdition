@@ -1,0 +1,66 @@
+/* Message rows' bodies, on Home and the phone's Chat (the frame and head are message.module.css). */
+
+/* Back-to-back action rows (button runs) stack closer, as one group. */
+.action:has(+ .action) {
+  padding-bottom: var(--sp-1);
+}
+
+.action + .action {
+  padding-top: var(--sp-1);
+}
+
+/* 76ch measure: long reply lines stay readable inside the 96ch column. */
+.body {
+  min-width: 0;
+  max-width: 76ch;
+  overflow-wrap: anywhere;
+  transition: opacity 120ms linear;
+}
+
+.plain {
+  white-space: pre-wrap;
+}
+
+/* A console notice's text, bold under its Note head. */
+.noteBody {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--fg-2);
+}
+
+/* A chat row still sending. Action rows never fade: their `sending…` says it. */
+.sending {
+  opacity: 0.6;
+}
+
+/* Where an action's request has got to, after its text. */
+.progress {
+  color: var(--fg-3);
+  font-size: var(--font-small);
+}
+
+.failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1ch;
+  color: var(--error);
+  font-size: var(--font-small);
+  margin-top: var(--sp-2);
+}
+
+.divider {
+  text-align: center;
+  color: var(--fg-3);
+  font-size: var(--font-small);
+  padding: var(--sp-4) 0 var(--sp-2);
+}
+
+/* A reply cut off by an error or a Stop & send keeps its text, marked in words. */
+.interrupted {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  font-style: italic;
+}

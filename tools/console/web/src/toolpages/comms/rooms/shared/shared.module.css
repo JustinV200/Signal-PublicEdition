@@ -1,0 +1,44 @@
+/* The mode radios and the email consent. */
+.modes {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  border: 0;
+}
+
+.modes legend {
+  padding: 0;
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.off {
+  color: var(--fg-3);
+}
+
+/* The themed box of a Rooms text field. */
+.input,
+.email {
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+/* Border and padding add up to 3px a side, so the field is as tall as a bare one. */
+.input {
+  padding: max(0px, calc(3px - var(--border-width))) 1ch;
+}
+
+/* Several lines: a pill's corners would cover the first and last. */
+textarea.input {
+  width: 100%;
+  border-radius: var(--radius);
+}
+
+/* An email field as wide as an address, never wider than its pane. */
+.email {
+  width: min(33ch, 100%);
+  height: var(--control-height);
+  padding: 0 1ch;
+  font-size: var(--font-small);
+}

@@ -12,8 +12,8 @@ Settings for every other whiteboard package: frozen dataclasses with defaults in
 - `Settings` has one frozen section per TOML table: `display`, `camera`, `capture`, `watcher`, `agent`, `align`, `idle`. The section classes are exported too.
   - `agent` also holds `triage`, `triage_model`, `triage_timeout_s` and `verify_after_draw`.
   - `align` holds `auto`, `check_s`, `marker_check_s`, `drift_px` and `max_reprojection_px` for automatic re-alignment.
-  - `idle` holds the idle view's `auto`, `empty_s`, `ink_quiet_minutes`, `locate`, `locate_hours`, `place`, `lat`, `lon`, `news_feed`, `news_source`, `weather_min`, `news_min` and `tag_labels` (`"tag=Label"` strings); see `daemon/idle/README.md`.
-  - `camera.backend` must be one of `CAMERA_BACKENDS` (`msmf`, `dshow`, `any`).
+  - `idle` holds the idle view's `auto`, `empty_s`, `ink_quiet_minutes`, `locate`, `locate_hours`, `place`, `lat`, `lon`, `units`, `news_feed`, `news_source`, `weather_min`, `news_min` and `tag_labels` (`"tag=Label"` strings); see `daemon/idle/README.md`.
+  - `camera.backend` must be one of `CAMERA_BACKENDS` (`msmf`, `dshow`, `any`). Linux ignores it and uses V4L2.
   - An int is accepted where a float is expected. NaN and infinity are rejected.
   - Change a value with `dataclasses.replace`.
 - Paths:

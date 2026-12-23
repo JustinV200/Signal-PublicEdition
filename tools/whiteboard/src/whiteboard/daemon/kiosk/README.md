@@ -1,6 +1,6 @@
 # whiteboard.daemon.kiosk
 
-The board page's Edge kiosk on the projector, inside the running daemon: open it, keep it open, close it.
+The board page's kiosk on the projector (Edge on Windows, a Chromium-family browser on Linux), inside the running daemon: open it, keep it open, close it.
 
 ## Public API
 

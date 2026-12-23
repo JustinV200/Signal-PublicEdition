@@ -6,7 +6,8 @@ from dataclasses import dataclass
 DDC_OFF = "ddc-off"  # powered off over DDC/CI (VCP 0xD6)
 BLACK_WINDOW = "black-window"  # covered by a borderless, topmost black window
 NIGHT_SKY = "night-sky"  # the projector shows the whiteboard's night view
-METHODS: tuple[str, ...] = (DDC_OFF, BLACK_WINDOW, NIGHT_SKY)
+DPMS_OFF = "dpms-off"  # turned off by the compositor (Hyprland dpms, Linux)
+METHODS: tuple[str, ...] = (DDC_OFF, BLACK_WINDOW, NIGHT_SKY, DPMS_OFF)
 # Old methods a state file may still hold, and what they read as now. The black page was
 # the night view without the sky, so it's the night view (wake hides it).
 # TODO: drop it once no sleepmode MCP server started before the black-page option went
@@ -20,7 +21,7 @@ class MonitorResult:
 
     Attributes:
         device_name: e.g. `\\\\.\\DISPLAY5`.
-        friendly_name: The EDID name, e.g. "PROJ-1"; "" if unknown.
+        friendly_name: The EDID name, e.g. "MAIN-27"; "" if unknown.
         method: One of METHODS.
         detail: Why this method (e.g. the DDC error that forced a black window); "" if none.
         rect: The display's physical bounds (x, y, width, height), for black windows.

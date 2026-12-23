@@ -1,7 +1,7 @@
 """Builds the whiteboard `MCPServer` and registers the board_* tools on it.
 
 Tool behaviour lives in board_tools.py and model-facing text in
-descriptions.py; this file only names the tools and wires them up, so the
+descriptions.py and view_descriptions.py; this file only names the tools and wires them up, so the
 server can be built against a fake daemon in tests.
 """
 
@@ -12,7 +12,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
 from whiteboard import __version__
-from whiteboard.mcp_server import descriptions
+from whiteboard.mcp_server import descriptions, view_descriptions
 from whiteboard.mcp_server.board_tools import BoardTools
 
 # Claude Code names tools mcp__<server>__<tool>; the board agent auto-allows the
@@ -67,14 +67,14 @@ def _tool_specs(tools: BoardTools) -> tuple[ToolSpec, ...]:
         ("board_load", tools.load, descriptions.BOARD_LOAD, None),
         ("board_saves", tools.list_saves, descriptions.BOARD_SAVES, _READ_ONLY),
         ("board_delete_save", tools.delete_save, descriptions.BOARD_DELETE_SAVE, None),
-        ("board_todo_show", tools.todo_show, descriptions.BOARD_TODO_SHOW, None),
-        ("board_todo_hide", tools.todo_hide, descriptions.BOARD_TODO_HIDE, None),
-        ("board_todo_sync", tools.todo_sync, descriptions.BOARD_TODO_SYNC, None),
-        ("board_todo_done", tools.todo_done, descriptions.BOARD_TODO_DONE, None),
-        ("board_todo_undone", tools.todo_undone, descriptions.BOARD_TODO_UNDONE, None),
-        ("board_tasks_show", tools.tasks_show, descriptions.BOARD_TASKS_SHOW, None),
-        ("board_idle_show", tools.idle_show, descriptions.BOARD_IDLE_SHOW, None),
-        ("board_idle_hide", tools.idle_hide, descriptions.BOARD_IDLE_HIDE, None),
-        ("board_night_show", tools.night_show, descriptions.BOARD_NIGHT_SHOW, None),
-        ("board_night_hide", tools.night_hide, descriptions.BOARD_NIGHT_HIDE, None),
+        ("board_todo_show", tools.todo_show, view_descriptions.BOARD_TODO_SHOW, None),
+        ("board_todo_hide", tools.todo_hide, view_descriptions.BOARD_TODO_HIDE, None),
+        ("board_todo_sync", tools.todo_sync, view_descriptions.BOARD_TODO_SYNC, None),
+        ("board_todo_done", tools.todo_done, view_descriptions.BOARD_TODO_DONE, None),
+        ("board_todo_undone", tools.todo_undone, view_descriptions.BOARD_TODO_UNDONE, None),
+        ("board_tasks_show", tools.tasks_show, view_descriptions.BOARD_TASKS_SHOW, None),
+        ("board_idle_show", tools.idle_show, view_descriptions.BOARD_IDLE_SHOW, None),
+        ("board_idle_hide", tools.idle_hide, view_descriptions.BOARD_IDLE_HIDE, None),
+        ("board_night_show", tools.night_show, view_descriptions.BOARD_NIGHT_SHOW, None),
+        ("board_night_hide", tools.night_hide, view_descriptions.BOARD_NIGHT_HIDE, None),
     )

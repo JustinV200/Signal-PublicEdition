@@ -1,4 +1,4 @@
-// Polls GET /api/devices while System is open (only SystemView mounts this
+// Polls GET /api/devices while Settings is open (only its Advanced section mounts this
 // hook) and the page is visible, and re-reads at once on the Refresh button:
 // a read like the status line's, so it never reaches Claude. A 401 signs the
 // page out like every other call.

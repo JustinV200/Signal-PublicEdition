@@ -12,6 +12,7 @@ import pytest
 
 from audiohub.config import KernelSettings
 from audiohub.kernel import OutboundMessage
+from audiohub.kernel.dispatch import sdk_session
 
 NOW = 1_000_000.0
 
@@ -105,3 +106,9 @@ def make_message() -> Callable[..., OutboundMessage]:
         return OutboundMessage(message_id, source, text, priority, created_at, is_direct_reply)
 
     return build
+
+
+@pytest.fixture(autouse=True)
+def no_model_ceiling(monkeypatch) -> None:
+    """Never read the owner's real model ceiling (tests that want one set their own)."""
+    monkeypatch.setattr(sdk_session, "CEILING_FILE", None)

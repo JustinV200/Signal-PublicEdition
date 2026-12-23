@@ -32,3 +32,7 @@ async def close_ndjson(response: web.StreamResponse, send: Send, code: int) -> N
     with contextlib.suppress(ConnectionError, RuntimeError):
         await send({"exit": code})
         await response.write_eof()
+
+
+# A helper: it serves no route. (registry.py)
+ROUTES = ()

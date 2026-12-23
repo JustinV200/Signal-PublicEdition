@@ -1,7 +1,11 @@
 """`Conversation`: the whole voice hub, wired together and run until Ctrl+C.
 
-    mic -> Hearing -> route (wake / follow-up / yes-no / stop / barge-in) -> BrainTurns
+    mic -> Hearing -> route (wake / follow-up / yes-no / stop / barge-in)
+        -> FastCommands (fixed commands) or MainTurns (main, through the sessions daemon)
         -> kernel -> Delivery -> VoiceOutput (music ducked)
+
+Each accepted request is offered to the fast path first (fast_commands.py):
+music, "new", the brief and good night/good morning never reach main.
 
 With `audio.barge_in` on, the mic stays live while Claude speaks, and a stop
 or wake phrase heard over Claude cuts its speech before being followed as
@@ -17,8 +21,8 @@ The KernelServer runs alongside, so other processes can send notifications,
 or ask the hub to shut down cleanly (the console's Voice Stop does).
 Once its port is bound, the hub records its pid in `.cache/hub.json`
 (hub_record.py) for the console's Stop, and removes it again on the way out.
-Startup loads Whisper and Kokoro, connects Claude and the kernel's Sonnet
-session in parallel. On shutdown everything is closed in reverse order, and
+Startup loads Whisper and Kokoro and connects the kernel's Sonnet session
+in parallel. On shutdown everything is closed in reverse order, and
 the voice output restores any ducked music.
 """
 
@@ -34,6 +38,8 @@ from ..status import format_duration, quote
 from ..tasks import run_tasks
 from .activity import ConversationActivity
 from .delivery import Delivery
+from .echo_log import describe_echo, describe_timing
+from .fast_commands import FastCommands
 from .hub_record import record_hub
 from .parts import ConversationParts, build_parts
 from .routing import (
@@ -47,12 +53,9 @@ from .routing import (
     Phase,
     Route,
 )
-from .turns import BrainTurns
+from .turns import MainTurns
 
 logger = logging.getLogger(__name__)
-
-# Longest part of Claude's speech quoted when an echo is dropped (its end is kept).
-ECHO_QUOTE_CHARS = 60
 
 
 class HubStartError(RuntimeError):
@@ -73,12 +76,12 @@ class Conversation:
             parts: Components to use instead of `build_parts(settings, listen)`.
 
         Raises:
-            ValueError: If `listen` is True but `parts` has no hearing or brain.
+            ValueError: If `listen` is True but `parts` has no hearing or relay.
         """
         self._settings = settings
         self._parts = parts or build_parts(settings, listen)
-        if listen and (self._parts.hearing is None or self._parts.brain is None):
-            raise ValueError("a listening Conversation needs parts with hearing and a brain")
+        if listen and (self._parts.hearing is None or self._parts.relay is None):
+            raise ValueError("a listening Conversation needs parts with hearing and a relay")
         self._listen = listen
         audio = settings.audio
         self._state = ConversationState(
@@ -90,11 +93,16 @@ class Conversation:
         self._delivery = Delivery(
             self._parts, self._state, audio.echo_tail_s, is_barge_in=audio.barge_in
         )
+        self._parts.server.set_preview_handler(self._delivery.request_preview)
+        parts = self._parts
         self._turns = (
-            BrainTurns(
-                self._parts.brain, self._parts.kernel.submit, self._state, self._parts.status
-            )
+            MainTurns(parts.relay, parts.kernel.submit, self._state, parts.status)
             if listen
+            else None
+        )
+        self._commands = (
+            FastCommands(parts.fast, self._turns, parts.kernel.submit, parts.music_pause)
+            if listen and parts.fast is not None
             else None
         )
         is_chiming = listen and audio.wake_chime
@@ -104,8 +112,8 @@ class Conversation:
         """Start everything, run until cancelled (Ctrl+C), asked to shut down or a part fails.
 
         The microphone opens once here and stays open for the whole run
-        (half-duplex mode mutes it with `paused`), because opening the
-        glasses' mic switches them to the Hands-Free profile, which takes 1-2 s.
+        (half-duplex mode mutes it with `paused`), because opening a
+        Bluetooth headset's mic switches it to the Hands-Free profile, which takes 1-2 s.
 
         Raises:
             HubStartError: If the IPC port is taken.
@@ -120,6 +128,8 @@ class Conversation:
             loops = [self._delivery.run(), self._parts.server.wait_for_shutdown()]
             if self._turns is not None:
                 loops += [self._turns.run(), self._hear()]
+            if self._commands is not None:
+                loops.append(self._commands.run())
             if self._chime is not None:
                 loops.append(self._chime.run())
             if self._parts.music_pause is not None:
@@ -132,7 +142,7 @@ class Conversation:
 
     async def _start(self, stack: contextlib.AsyncExitStack) -> None:
         parts = self._parts
-        parts.status.show("starting", "loading models and connecting to Claude")
+        parts.status.show("starting", "loading models")
         started = time.monotonic()
         # Close callbacks go on the stack before starting, so a failed start
         # still releases whatever did connect.
@@ -140,8 +150,8 @@ class Conversation:
         stack.callback(parts.voice.close)
         startups = [parts.kernel.start(), parts.voice.warm_up()]
         if self._listen:
-            stack.push_async_callback(parts.brain.close)
-            startups += [parts.hearing.load(), parts.brain.start()]
+            stack.push_async_callback(parts.relay.close)
+            startups += [parts.hearing.load(), parts.relay.start()]
         await run_tasks(startups, asyncio.FIRST_EXCEPTION)
         await self._start_server(stack)
         record_hub(stack, parts.record_path)  # only now that the IPC port is bound
@@ -192,11 +202,12 @@ class Conversation:
             case Ask(request, has_wake_phrase):
                 if has_wake_phrase:
                     self._play_chime()
-                self._hold_music()
                 # One accepted request closes the window, so chatter while
                 # Claude thinks needs a wake phrase again.
                 self._state.close_follow_up()
-                self._turns.add(request)
+                if self._commands is None or not self._commands.take(request):
+                    self._hold_music()
+                    self._turns.add(request)
             case Attend():
                 self._play_chime()
                 self._hold_music()
@@ -252,7 +263,7 @@ class Conversation:
             self._parts.music_pause.hold()
 
     async def _cancel(self) -> None:
-        """Handle "Claude, stop": silence Claude and interrupt the turn.
+        """Handle "Claude, stop": silence Claude and interrupt main's voice turn.
 
         It also closes the follow-up window: after a stop, chatter needs the
         wake phrase again.
@@ -262,26 +273,3 @@ class Conversation:
         self._delivery.stop()
         await self._turns.cancel()
         self._parts.status.show("cancelled")
-
-
-def describe_echo(echo: Echo) -> tuple[str, str]:
-    """What a dropped echo matched and when it began, for the log and status line.
-
-    Returns:
-        The quoted end of Claude's text it matched, and its timing, e.g.
-        ('"...should I do it?"', "began 400 ms after Claude's audio ended").
-    """
-    said = quote(echo.compared_with, ECHO_QUOTE_CHARS, keep_end=True)
-    return said, describe_timing(echo.started_after_audio_s)
-
-
-def describe_timing(offset_s: float | None) -> str:
-    """When an utterance began, given its offset from the end of Claude's audio (None: during it).
-
-    Returns:
-        E.g. "began 400 ms after Claude's audio ended".
-    """
-    if offset_s is None:
-        return "began while Claude was still playing"
-    side = "after" if offset_s >= 0 else "before"
-    return f"began {format_duration(abs(offset_s))} {side} Claude's audio ended"

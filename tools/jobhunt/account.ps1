@@ -1,4 +1,4 @@
-# account.ps1: passwords for the dedicated job-site accounts the job runner
+# account.ps1: passwords for the throwaway job-site accounts the job runner
 # creates (Workday and the like), so a run can sign up and a later run can sign
 # back in (tools/jobhunt, used by life/areas/job-search/runbook.md).
 #
@@ -9,17 +9,17 @@
 # .state/accounts.json (gitignored), keyed by site host. Each entry is
 # "pending" until the runner confirms the sign-up worked, then "created".
 #
-#   account.ps1 -Site example.wd5.myworkdayjobs.com -Email you@example.com            # get or make the password
-#   account.ps1 -Site example.wd5.myworkdayjobs.com -Email you@example.com -Confirm   # sign-up worked
+#   account.ps1 -Site acme.wd5.myworkdayjobs.com            # get or make the password
+#   account.ps1 -Site acme.wd5.myworkdayjobs.com -Confirm   # sign-up worked
 #
 # Prints one JSON line: {"site", "email", "status", "password"}.
 # Getting a site with an entry (pending or created) returns its stored password.
+# A new entry uses -Email, else config.toml's [applicant] account_email.
 
 param(
     [Parameter(Mandatory = $true)][string]$Site,
     [switch]$Confirm,
-    # The application email from profile.md; the runbook always passes it.
-    [Parameter(Mandatory = $true)][string]$Email
+    [string]$Email
 )
 
 $ErrorActionPreference = 'Stop'
@@ -75,9 +75,18 @@ function Unprotect-Password([string]$encrypted) {
     return (New-Object System.Net.NetworkCredential('', $secure)).Password
 }
 
+function Get-AccountEmail {
+    # config.toml's account email, through the jobhunt CLI. It prints why when unset.
+    $uv = (Get-Command uv -ErrorAction SilentlyContinue).Source
+    if (-not $uv) { $uv = Join-Path $env:USERPROFILE '.local\bin\uv.exe' }
+    $line = & $uv run --project $PSScriptRoot --frozen jobhunt applicant
+    if ($LASTEXITCODE -ne 0) { throw "couldn't read [applicant] from tools/jobhunt/config.toml" }
+    return ($line | ConvertFrom-Json).account_email
+}
+
 $siteHost = $Site.Trim().ToLowerInvariant()
 if ($siteHost -notmatch '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$') {
-    Write-Error "not a host name: $Site (pass the site's host, like example.wd5.myworkdayjobs.com)"
+    Write-Error "not a host name: $Site (pass the site's host, like acme.wd5.myworkdayjobs.com)"
 }
 
 $accounts = Read-Accounts
@@ -88,6 +97,7 @@ if ($Confirm) {
     $entry.updated = (Get-Date).ToString('o')
     Save-Accounts $accounts
 } elseif (-not $entry) {
+    if (-not $Email) { $Email = Get-AccountEmail }
     # No DPAPI key argument: ConvertFrom-SecureString encrypts for this Windows user.
     $secure = ConvertTo-SecureString (New-Password) -AsPlainText -Force
     $entry = [pscustomobject]@{

@@ -9,7 +9,7 @@ are accepted and service workers allowed. So before anything touches a page:
 - Playwright's own service-worker blocker is repeated as an init script,
   because requests a worker serves bypass routing.
 The relay token goes in `headers`, which Playwright sends on every connection
-(the /json/version fetches and the WebSocket). See refdocs/research/docker-browser.md section 2.
+(the /json/version fetches and the WebSocket).
 """
 
 from playwright.async_api import Browser, BrowserContext, Playwright

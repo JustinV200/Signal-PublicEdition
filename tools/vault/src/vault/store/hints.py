@@ -4,7 +4,7 @@ MASK = "***"
 
 
 def username_hint(username: str) -> str:
-    """Return a hint such as "j***@example.com" or "j***".
+    """Return a hint such as "j***@gmail.com" or "j***".
 
     Keeps the first character and, for email-style usernames, the domain.
 

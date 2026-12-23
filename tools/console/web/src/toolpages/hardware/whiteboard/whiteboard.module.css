@@ -1,0 +1,181 @@
+/* The Whiteboard page (ds6 spec 2): the head, the list and the preview. Tokens only; a state is
+   a word and a Mark, the colours only repeat them. */
+.boards {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.head {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.headLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+}
+
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1ch;
+  margin-left: auto;
+}
+
+.value {
+  font-weight: 600;
+}
+
+.facts,
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(26ch, 38%);
+  gap: var(--sp-5) 3ch;
+  margin-top: var(--sp-3);
+  align-items: start;
+}
+
+.list {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr) auto auto;
+  gap: 0 1ch;
+  align-items: baseline;
+  width: 100%;
+  padding: var(--sp-2) 1ch;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row:hover,
+.selected {
+  background: var(--bg-3);
+}
+
+.cursor {
+  color: var(--accent);
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+.tag {
+  min-width: 7ch;
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.empty {
+  padding: var(--sp-3) 0;
+}
+
+/* A --rule outline, not a panel: a panel on the sheet has no edge. */
+.preview {
+  position: sticky;
+  top: var(--sp-5);
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-5) 2ch;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.previewName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.5ch;
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.description {
+  overflow-wrap: anywhere;
+}
+
+.previewMeta {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.previewTag {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.caption {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1ch;
+}
+
+@media (max-width: 860px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview {
+    position: static;
+  }
+
+  .row {
+    grid-template-columns: 2ch minmax(0, 1fr);
+  }
+
+  .meta,
+  .tag {
+    grid-column: 2;
+  }
+
+  .tag:empty {
+    display: none;
+  }
+
+  .headActions {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+/* Phone width: a row is a touch target, so even one with no meta line (To-do list, Idle board, a
+   save never shown) is the phone's control height; 720px is where the frame sets that to 48px. */
+@media (max-width: 720px) {
+  .row {
+    min-height: var(--control-height);
+    align-content: center;
+  }
+}

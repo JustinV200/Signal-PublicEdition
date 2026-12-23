@@ -1,11 +1,10 @@
 // The end of setup: the restart line again when the tools were just added to
 // Claude Code, then each picked tool's live health (`setup status --json`
 // runs every finished tool's check), with Fix and Add to Claude Code buttons,
-// Check again, then the primary Open Chat (setup is done: talk to Claude) and
+// Check again, then the primary Open Home (setup is done: talk to Claude) and
 // the way on to the optional Tour page. Check again joins the wizard's
 // running state: it reads Working… only while nothing else runs, and is off
 // with the same reason while another step does.
-import { firstJson, parseHealth } from "../../../api";
 import type { SetupTool } from "../../../api";
 import { useStore } from "../../../state";
 import { Button, Mark } from "../../../ui";
@@ -14,7 +13,7 @@ import { AddResult, buttonLook, useRunningState } from "../run";
 import type { AddToClaude } from "../run";
 import { isChosen } from "../wizardScreens";
 import styles from "../setup.module.css";
-import { useSetupQuery } from "../useSetupQuery";
+import { useSetupStatus } from "../useSetupStatus";
 
 // Check again's key in the running state; no runner holds it, so while one runs it's off.
 const CHECK_KEY = "summary:check";
@@ -26,10 +25,10 @@ interface SummaryScreenProps {
   next: () => void;
 }
 
-/** Health of the picks, Open Chat, Take the tour and Check again. */
+/** Health of the picks, Open Home, Take the tour and Check again. */
 export function SummaryScreen({ tools, wiring, next }: SummaryScreenProps) {
   const { dispatch } = useStore();
-  const health = useSetupQuery("status", { command: "status" }, (l) => parseHealth(firstJson(l)));
+  const health = useSetupStatus();
   const { active } = useRunningState();
   // Not a runner (a read-only query), so it never holds the running state; it only yields to it.
   const checkLook = active ? buttonLook(active, CHECK_KEY) : { pending: health.loading };
@@ -52,15 +51,15 @@ export function SummaryScreen({ tools, wiring, next }: SummaryScreenProps) {
       </p>
       <ToolHealthList rows={rows} onAdd={add} addButton={wiring.runner.button()} />
       <div className={styles.controls}>
-        <Button primary onClick={() => dispatch({ type: "view", view: "chat" })}>
-          Open Chat
+        <Button primary onClick={() => dispatch({ type: "view", view: "home" })}>
+          Open Home
         </Button>
         <Button onClick={next}>Take the tour</Button>
-        <Button onClick={health.reload} {...checkLook}>
+        <Button onClick={health.checkAgain} {...checkLook}>
           Check again
         </Button>
       </div>
-      <p className={styles.note}>System shows this any time.</p>
+      <p className={styles.note}>Settings shows this any time.</p>
     </section>
   );
 }

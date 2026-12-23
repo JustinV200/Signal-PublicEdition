@@ -1,0 +1,18 @@
+{
+  "files": [
+    {
+      "path": "tools/rcs/.state/rcs.toml",
+      "example": "tools/rcs/rcs.example.toml"
+    }
+  ],
+  "settings": [
+    {
+      "key": "send.enabled",
+      "file": "tools/rcs/.state/rcs.toml",
+      "type": "bool",
+      "level": "basic",
+      "description": "Let agents text other people",
+      "hint": "off by default; texts to you stay on either way"
+    }
+  ]
+}

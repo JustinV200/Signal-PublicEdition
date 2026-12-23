@@ -21,7 +21,7 @@ from pathlib import Path
 
 from signal_setup import platforms, progress, registry
 from signal_setup.registry import Tool
-from signal_setup.steps import NEEDS_INPUT, run_step
+from signal_setup.steps import NEEDS_INPUT, LogAsker, run_step
 
 NEEDS_YOU = "needs_you"
 # Exit codes, as `setup apply` gives them: 1 a step failed, 2 none of the named tools can
@@ -43,24 +43,6 @@ class Stop:
     reason: str
 
 
-class _LogAsker:
-    """Prints what a step says, as it says it; has no answers (run and copy ask nothing)."""
-
-    interactive = False
-
-    def say(self, text: str) -> None:
-        """Print the line now, so it shows live in the setup window's log."""
-        print(text, flush=True)
-
-    def confirm(self, question: str, default: bool) -> None:
-        """No answer: an automatic step never asks."""
-        return None
-
-    def text(self, question: str) -> None:
-        """No answer: an automatic step never asks."""
-        return None
-
-
 def _run_tool(root: Path, tool: Tool, ran: list[dict[str, str]]) -> Stop | None:
     """Run `tool`'s automatic steps in order; the Stop where it ended early, or None."""
     for step in progress.applicable_steps(tool, platforms.current()):
@@ -73,7 +55,7 @@ def _run_tool(root: Path, tool: Tool, ran: list[dict[str, str]]) -> Stop | None:
         # Run on a copy, then save only this step's status onto the progress as it is now:
         # an install takes minutes, and a terminal's `setup step` may save meanwhile.
         ran_on = progress.load(root)
-        status = run_step(root, tool, step, ran_on, _LogAsker())
+        status = run_step(root, tool, step, ran_on, LogAsker())
         if status != NEEDS_INPUT:
             fresh = progress.load(root)
             # The copy's record is the one a tool found already set up was taken on with.

@@ -24,11 +24,10 @@ from support.visit_support import (
     visit_context,
 )
 
-from browser_tool.config import VisitSettings
 from browser_tool.visit import run_visit, write_out
 
 NEEDS_LOGIN = f"/needs-login?login={CAS}"
-NO_LOGIN_KEYS = VisitSettings(signin_hosts=(GOOGLE_SIGNIN,), settle_s=1)
+NO_LOGIN_KEYS = CLASSROOM_VISIT
 
 
 @pytest.mark.asyncio

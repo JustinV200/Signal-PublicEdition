@@ -130,6 +130,22 @@ async def test_empty_board_goes_idle_pushes_once_and_drawing_brings_items_back(
         await idle.stop()
 
 
+async def test_with_no_place_set_the_weather_asks_for_one(tmp_path: Path, life_dir: Path) -> None:
+    board = BoardController(SceneStore(tmp_path / "scene.json"))
+    sent: list[dict] = []
+
+    async def record(message: dict) -> None:
+        sent.append(message)
+
+    board.hub.broadcast = record
+    idle = make_idle(board, life_dir, Ticks(), WallClock())
+    # The lookup fails with nothing cached, and [idle] place is empty by default.
+    await idle.sync()
+    await idle.show()
+    weather = [m["idle"]["weather"] for m in sent if m["type"] == "idle"]
+    assert weather == [{"unset": True}]
+
+
 def board_photo(
     strokes: int = 0, specks: int = 0, light: int = 230, calibration: object = None
 ) -> CleanFrame:

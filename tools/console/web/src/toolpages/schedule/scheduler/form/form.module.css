@@ -1,0 +1,217 @@
+/* The New and Edit form (ds7 3). Tokens only. A wrong value is words with the cross mark under the
+   control; the colour only repeats them. Fields are full width on a narrow sheet. */
+.form {
+  container-type: inline-size;
+  container-name: schedform;
+  display: grid;
+  gap: var(--sp-5);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2) 1.5ch;
+}
+
+.section {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: var(--sp-3);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.field {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.label {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+  font-size: var(--font-small);
+}
+
+.input,
+.number {
+  height: var(--control-height);
+  padding: 0 1ch;
+  color: var(--fg);
+  font-size: var(--font-small);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+textarea.input {
+  height: auto;
+  min-height: var(--control-height); /* a short textarea (2 rows) still meets the 48px target */
+  /* clears a big rounded corner (Sticker Sheet) */
+  padding: var(--sp-2) clamp(1ch, calc(var(--radius-control) / 2), 3ch);
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.number {
+  width: 8ch;
+}
+
+.wide {
+  width: min(33ch, 100%);
+}
+
+/* Every's unit: two short words, so the shared Select needn't be a field wide. */
+.control .unit {
+  width: 12ch;
+}
+
+textarea.wide {
+  width: min(60ch, 100%);
+}
+
+[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.hint,
+.quiet {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.error {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--error);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.warn {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.5ch;
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.inline,
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+  font-size: var(--font-small);
+}
+
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 2ch;
+}
+
+/* Time and Event as two bordered options (the Appearance theme picker's look): a native radio,
+   the name in 600, and an accent edge on the chosen one so it holds in High contrast. */
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 1ch;
+  min-width: 22ch;
+  padding: var(--sp-3) 1.5ch;
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.option > span {
+  display: grid;
+}
+
+.chosen {
+  border-color: var(--accent);
+}
+
+/* The preview is a solid .panel, so it reads inside Night Glass's frosted sheet. */
+.preview {
+  display: grid;
+  gap: var(--sp-1);
+  font-size: var(--font-small);
+}
+
+.runs {
+  display: grid;
+  gap: var(--sp-1);
+  list-style: none;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1.5ch;
+}
+
+.status {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+/* A source that can't change a part of the form says so in plain words (no icon, no colour). */
+.locked {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+fieldset:disabled .label {
+  color: var(--fg-2);
+}
+
+/* One time box of a setup task's list, with its Remove beside it. */
+.timeRow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+}
+
+/* The width below which the two-column fields stop fitting. Measured with the audit kit: the form is
+   703px wide at 1366 in Sticker Sheet and 677px at 768, so 720 wrongly gave the 1366 sheet the narrow
+   layout (r01 213); 560px keeps both wide and still stacks a real phone (360px). */
+@container schedform (max-width: 560px) {
+  .input,
+  .number,
+  .wide,
+  textarea.wide {
+    width: 100%;
+  }
+
+  .option {
+    flex: 1 1 100%;
+  }
+
+  /* native checkboxes and radios: a 48px target (A7-08) */
+  .check {
+    min-height: 48px;
+  }
+}

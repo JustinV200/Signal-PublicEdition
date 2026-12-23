@@ -128,7 +128,7 @@ class InputWatch:
 
         Args:
             grace_s: Seconds from now during which input is ignored.
-            mouse: How far the mouse must move to count (sleepmode.toml's [input]).
+            mouse: Whether and how the mouse counts (sleepmode.toml's [input]).
             install_hooks: Installs the hooks with a callback; tests pass a fake.
             read_tick: Reads the last-input tick; tests pass a fake.
             clock: Monotonic seconds; tests pass a fake.
@@ -144,6 +144,7 @@ class InputWatch:
         self._hook_events = 0  # since the last-input tick last moved
         self._ignored_vks: set[int] = set()  # since the last has_new_input
         self._held_vks: set[int] = set()  # keys down with no release seen yet
+        self._mouse_wakes = mouse.mouse_wakes
         self._travel = MouseTravel(mouse)
         self._jitter_moves = 0  # ignored small moves since the last jitter log
         self._next_jitter_log = 0.0
@@ -186,7 +187,7 @@ class InputWatch:
                 self._held_vks.add(vk_code)
             if is_key_up or was_held:
                 return
-        if self._clock() < self._armed_at:
+        if self._clock() < self._armed_at or (vk_code is None and not self._mouse_wakes):
             return
         if not is_real_input(vk_code):
             self._ignored_vks.add(vk_code)
@@ -199,7 +200,7 @@ class InputWatch:
         """The hooks' move callback: wake only on a deliberate move, not jitter."""
         self._hook_events += 1
         now = self._clock()
-        if now < self._armed_at or self._woken_by:
+        if now < self._armed_at or self._woken_by or not self._mouse_wakes:
             return
         if self._travel.is_deliberate(now, x, y):
             self._woken_by = "the mouse moving"

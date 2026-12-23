@@ -1,17 +1,14 @@
 # whiteboard.display.screen
 
-Find the projector, and put the board page fullscreen on it.
+Find the projector, and put the board page fullscreen on it. Monitor listing and picking come from `packages/displays` (`signal_displays`) and are re-exported here.
 
 ## Public API (`from whiteboard.display.screen import ...`)
 
-- `list_monitors() -> list[Monitor]`, via ctypes `EnumDisplayMonitors` + `GetMonitorInfoW` in a per-monitor-DPI-aware thread context.
-  - `Monitor` has `device_name` (`\\.\DISPLAY1`), `friendly_name` (EDID, e.g. `PROJ-1 TV`, from `QueryDisplayConfig`; `""` if unavailable), physical `x, y, width, height`, `is_primary` and `scale`.
-  - `logical_size` is the CSS-pixel size of a fullscreen page on that monitor.
-- `pick_projector(monitors, name_match)` / `find_projector(name_match)`: a case-insensitive substring of the friendly or device name, else the first non-primary display. Raises `ProjectorNotFoundError`.
-- `launch_kiosk(url, monitor, profile_dir, edge_path="") -> KioskWindow` closes any kiosk already using `profile_dir`, then starts Edge. `KioskWindow.close()` closes it again: WM_CLOSE, then a forced kill after 5 s.
+- `Monitor`, `list_monitors()`, `pick_projector(monitors, name_match)`, `find_projector(name_match)`, `ProjectorNotFoundError`: see `packages/displays/README.md`.
+- `launch_kiosk(url, monitor, profile_dir, edge_path="") -> KioskWindow` closes any kiosk already using `profile_dir`, then starts the browser. `KioskWindow.close()` closes it again: a polite close (WM_CLOSE, SIGTERM on Linux), then a forced kill after 5 s.
 - `kiosk_command(...)`, `find_edge(...)`, `close_kiosk(profile_dir)`, `find_kiosk_browser_pids(profile_dir)`.
 
-## Edge flags (verified on this machine)
+## Edge flags (Windows)
 
 `msedge.exe --kiosk <url> --edge-kiosk-type=fullscreen --window-position=<x/scale>,<y/scale> --window-size=<logical w>,<logical h> --user-data-dir=.state/edge-profile --no-first-run --no-default-browser-check --hide-crash-restore-bubble --disable-features=Translate`
 
@@ -22,4 +19,10 @@ Find the projector, and put the board page fullscreen on it.
 
 ## Dependencies
 
-Standard library only (`ctypes`, `subprocess`). Windows 10+ (`SetThreadDpiAwarenessContext`, `GetDpiForMonitor`), and Edge.
+`packages/displays`. Windows 10+ with Edge, or Linux with Hyprland and a Chromium-family browser.
+
+## Linux (`linux_kiosk.py`, `linux_processes.py`)
+
+- Hyprland starts the browser: `hyprctl --instance 0 dispatch 'hl.dsp.exec_cmd("<command>", { workspace = "2 silent" })'`, where the workspace is the projector output's active one (`name:<name>` when it has no id). That gives a fullscreen window there without taking focus. It needs Hyprland's Lua config; any reply but `ok` is an error.
+- Flags: `--kiosk --user-data-dir=.state/edge-profile --ozone-platform=wayland --no-first-run --no-default-browser-check --hide-crash-restore-bubble --disable-features=Translate --password-store=basic <url>`. The URL is last because it carries the token.
+- The kiosk is found in `/proc/<pid>/cmdline` by its `--user-data-dir`, which must be a whole argument (or part of Chromium's own space-joined rewrite), so a command that only mentions the profile is left alone.

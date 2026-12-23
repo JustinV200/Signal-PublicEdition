@@ -1,0 +1,117 @@
+/* The new shell's header (ds1 3.2): a frosted bar with a rule under it, the
+   title row (one line of small text; the connection words shrink to an
+   ellipsis first, the usage sits right before Help) over the tab row. Under
+   720px the title row wraps to two lines: brand, badge and Help, then the
+   connection words and the short usage (the meter drops, the number says
+   it). Tokens only. */
+.bar {
+  border-bottom: var(--border-width) solid var(--rule);
+  background: color-mix(in srgb, var(--bg-2) var(--frost-fill), transparent);
+  backdrop-filter: var(--frost-blur);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 2ch;
+  min-height: var(--status-height);
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+/* min-width: 0 lets it give way to an ellipsis; the tooltip and live region keep the words. */
+.connection {
+  min-width: 0;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A closed or missing session: the words say it, 600 and the warn tone repeat it. */
+.warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.sep {
+  color: var(--fg-3);
+}
+
+/* Block, not flex: its words and meters flow as one line of text. */
+.usage {
+  display: block;
+  margin-left: auto;
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+
+.usage b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* The meter only repeats the number before it. */
+.meter {
+  display: inline-block;
+  width: calc(var(--sp-7) * 2);
+  height: var(--sp-3);
+  margin-left: 1ch;
+  overflow: hidden;
+  vertical-align: middle;
+  background: var(--meter-bg);
+  border-radius: var(--radius-control);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--meter-fg);
+}
+
+.help {
+  margin-left: auto;
+}
+
+/* The usage takes the free space's auto margin, so it sits right beside Help. */
+.usage + .help {
+  margin-left: 0;
+}
+
+@media (max-width: 720px) {
+  /* Phone width: Help and the tabs (both sized by --control-height) get a 44px touch target. */
+  .bar {
+    --control-height: 44px;
+  }
+
+  /* Two lines: the brand, badge and Help, then the connection words (shrinking
+     to an ellipsis) with the short usage after them. The pseudo-element is the
+     line break, ordered between the two lines. */
+  .titleRow {
+    flex-wrap: wrap;
+    gap: var(--sp-2) 1ch;
+    padding-block: var(--sp-3);
+  }
+  .titleRow::after {
+    content: "";
+    order: 4;
+    flex-basis: 100%;
+  }
+  .titleRow .help {
+    margin-left: auto;
+  }
+  .connection {
+    order: 5;
+    flex: 1 1 0;
+  }
+  .usage {
+    order: 6;
+    margin-left: 0;
+  }
+  .long {
+    display: none;
+  }
+  /* The meter only repeats the number; at phone width the room goes to the connection words. */
+  .meter {
+    display: none;
+  }
+}

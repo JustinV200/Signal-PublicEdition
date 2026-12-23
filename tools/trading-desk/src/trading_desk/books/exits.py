@@ -19,11 +19,12 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
-from trading_desk.broker import Proposal, Watch, symbol_key
+from trading_desk.broker import Proposal, Watch, crypto_pair, symbol_key
 
 STOP, TARGET = "stop", "target"
 PROPOSAL_PREFIX = "code-exit-"
 FIRST_ATTEMPT = 0
+CRYPTO = "crypto"  # Proposal.asset_class of a crypto order
 
 
 @dataclass(frozen=True)
@@ -112,7 +113,8 @@ def _exit_proposal(watch: Watch, asset_class: str, attempt: int) -> Proposal:
     fields: a close gets no bracket."""
     return Proposal(
         proposal_id=f"{PROPOSAL_PREFIX}{watch.trade_id}-{attempt}",
-        symbol=watch.symbol,
+        # Alpaca orders want "ETH/USD" though its positions (the watch) say "ETHUSD".
+        symbol=crypto_pair(watch.symbol) if asset_class == CRYPTO else watch.symbol,
         asset_class=asset_class,
         side="sell" if watch.qty > 0 else "buy",
         # breached_exits skips watches without them, so neither is None here.

@@ -4,7 +4,7 @@ A session only acks what Claude actually passed on: a summary that drops refs
 doesn't ack them. A ref counts as relayed when one line of Claude's reply text has
 it as a word and, if its title has words of 4+ letters (not common filler), one of
 them too, so "D1 to D9 noted" acks nothing. Only refs past the bookmark can hold
-the ack back; open waits the owner would already seen can't pin it.
+the ack back; open waits the owner has already seen can't pin it.
 """
 
 import re

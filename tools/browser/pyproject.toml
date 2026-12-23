@@ -19,13 +19,19 @@ dependencies = [
     # The shared voice-hub notification client (packages/hubnotify, stdlib only),
     # for the Duo heads-up.
     "signal-hub-notify",
+    # Atomic JSON writes and the cross-process lock for the approved-rules record.
+    "signal-jsonstate",
     "vault",
+    # AES-GCM for the Linux cookie file (cookie_store/linux_seal.py); the vault's pin.
+    "cryptography==50.0.2; sys_platform != 'win32'",
 ]
 
 [project.scripts]
 browser-tool = "browser_tool.server.main:main"
 # Visit mode for checker v2: fixed pages, no model (browser_tool/visit/README.md).
 browser-tool-visit = "browser_tool.visit.cli:main"
+# Shows and saves site access and ask rules; the owner's dialog guards loosening (rules_cli).
+browser-rules = "browser_tool.rules_cli.main:main"
 
 [build-system]
 requires = ["uv_build==0.12.15"]
@@ -38,6 +44,7 @@ module-name = "browser_tool"
 vault = { path = "../vault", editable = true }
 signal-confirm = { path = "../../packages/confirm", editable = true }
 signal-hub-notify = { path = "../../packages/hubnotify", editable = true }
+signal-jsonstate = { path = "../../packages/jsonstate", editable = true }
 
 [dependency-groups]
 dev = [

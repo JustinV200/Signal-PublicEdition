@@ -7,8 +7,10 @@ detection (spec 7.11), the decision log (7.14) and the CLI isolation live in one
 import asyncio
 import hashlib
 import json
+import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -17,12 +19,18 @@ from claude_agent_sdk import query as sdk_query
 
 from trading_desk.agents.runtime.decision_log import DecisionLog
 from trading_desk.agents.runtime.errors import AgentError, AgentFailed, AgentTimeout
+from trading_desk.agents.runtime.model_ceiling import Capped, cap_model, ceiling_file_for
 from trading_desk.agents.runtime.output import json_instruction, parse_output
 from trading_desk.agents.runtime.request import AgentRequest, AgentResult
 from trading_desk.agents.runtime.stream import read_answer
 from trading_desk.agents.runtime.untrusted import UNTRUSTED_RULE
 
 type QueryFn = Callable[..., AsyncIterator[object]]
+
+logger = logging.getLogger(__name__)
+
+# The owner's model ceiling, in the main checkout (tests monkeypatch this).
+CEILING_FILE = ceiling_file_for(Path(__file__))
 
 MAX_ATTEMPTS = 2
 RETRY_DELAY_SECONDS = 5.0
@@ -75,8 +83,12 @@ async def _attempt(
     request: AgentRequest, log: DecisionLog, query: QueryFn, attempt: int
 ) -> AgentResult:
     """One SDK call under the wall-clock timeout, logged whatever happens."""
-    options = _options(request)
-    record = _base_record(request, options, attempt)
+    # Read at each call, so a lowered ceiling applies to the next call.
+    capped = cap_model(request.model, CEILING_FILE)
+    if capped.words:
+        logger.info("%s: %s", request.role, capped.words)
+    options = _options(request, capped.model)
+    record = _base_record(request, options, attempt, capped)
     try:
         async with asyncio.timeout(request.timeout_seconds):
             # aclosing stops the CLI as soon as we have the result or give up on it.
@@ -96,18 +108,20 @@ async def _attempt(
     return AgentResult(output=output, call_id=record["call_id"])
 
 
-def _options(request: AgentRequest) -> ClaudeAgentOptions:
-    """SDK options: the model, a JSON-only system prompt, only the allowed tools, no MCP
+def _options(request: AgentRequest, model: str | None) -> ClaudeAgentOptions:
+    """SDK options: the (capped) model, a JSON-only system prompt, only the allowed tools, no MCP
     servers or settings files (so user hooks, CLAUDE.md and the repo's config can't leak
     into a trading call)."""
     system = "\n\n".join([request.system_prompt, UNTRUSTED_RULE, json_instruction(request.schema)])
     tools = list(request.allowed_tools)
     return ClaudeAgentOptions(
-        model=request.model,
+        model=model,
         system_prompt=system,
         tools=tools,
         allowed_tools=tools,
         setting_sources=[],
+        # news, web and filing text is in user_content: no `@path` expansion or the like.
+        verbatim_prompts=True,
         # No MCP servers at all: not the repo's .mcp.json, ~/.claude.json or connectors.
         strict_mcp_config=True,
         settings=CLI_SETTINGS,
@@ -115,7 +129,7 @@ def _options(request: AgentRequest) -> ClaudeAgentOptions:
 
 
 def _base_record(
-    request: AgentRequest, options: ClaudeAgentOptions, attempt: int
+    request: AgentRequest, options: ClaudeAgentOptions, attempt: int, capped: Capped
 ) -> dict[str, Any]:
     """The log fields known before the call. The prompt is digested, not stored."""
     prompt = f"{options.system_prompt}\n\n{request.user_content}"
@@ -123,7 +137,8 @@ def _base_record(
         "call_id": uuid4().hex,
         "packet_id": request.packet_id,
         "role": request.role,
-        "model": request.model,
+        "model": capped.model or "default",
+        "model_capped": capped.words,
         "attempt": attempt,
         "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
         "prompt_chars": len(prompt),

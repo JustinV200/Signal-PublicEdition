@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from trading_desk.agents.runtime import runner
 from trading_desk.broker import (
     BookBroker,
     BookLedger,
@@ -53,6 +54,8 @@ class FakeAlpaca:
         self.canceled: list[str] = []
         self.submit_status = "accepted"  # the status a new order comes back with
         self.has_legs_on_read = True  # False: reads by client id answer legs: None
+        self.calendar: list[dict[str, Any]] = []  # get_calendar rows ({"date","open","close"})
+        self.calendar_error: BrokerError | None = None  # raised by get_calendar
         self.reads = 0  # order reads (by client id or by order id)
         self._ids = itertools.count(1)
 
@@ -99,6 +102,11 @@ class FakeAlpaca:
                 if found["id"] == order_id:
                     return found
         raise BrokerApiError(404, 40410000, "order not found")
+
+    def get_calendar(self, start: str, end: str) -> list[dict[str, Any]]:
+        if self.calendar_error is not None:
+            raise self.calendar_error
+        return self.calendar
 
     def cancel_order(self, order_id: str) -> None:
         for order in self.orders.values():
@@ -222,3 +230,19 @@ def make_broker(settings: Settings) -> Callable[[str], BookBroker]:
         return BookBroker(book, settings, FakeAlpaca(), db, quotes, bucket, sleep=lambda _: None)
 
     return make
+
+
+@pytest.fixture(autouse=True)
+def timers_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Point the timers file's folder (CLI and daemon) at an empty temp folder, so no test
+    reads or writes the real `.state/timers.json`."""
+    folder = tmp_path / "timers-state"
+    monkeypatch.setattr("trading_desk.cli.schedule_edit.TIMERS_DIR", folder)
+    monkeypatch.setattr("trading_desk.daemon.scheduled.timers.TIMERS_DIR", folder)
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def no_model_ceiling(monkeypatch) -> None:
+    """Never read the owner's real model ceiling (tests that want one set their own)."""
+    monkeypatch.setattr(runner, "CEILING_FILE", None)

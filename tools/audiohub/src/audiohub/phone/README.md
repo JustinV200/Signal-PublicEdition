@@ -1,10 +1,10 @@
 # audiohub.phone
 
-The phone bridge behind `audiohub run --phone`. The owner pairs the glasses with their phone and opens a page there. The page streams the phone mic to the hub on this PC and plays the hub's speech, so Whisper, Kokoro, Claude, the kernel and every MCP tool run here while the owner is anywhere. Tailscale Serve carries the phone's HTTPS to a server on 127.0.0.1. Setup is in `tools/audiohub/PHONE.md`.
+The phone bridge behind `audiohub run --phone`. The owner pairs an audio device (for example smart glasses) with their phone and opens a page there. The page streams the phone mic to the hub on this PC and plays the hub's speech, so Whisper, Kokoro, Claude, the kernel and every MCP tool run here while the owner is anywhere. Tailscale Serve carries the phone's HTTPS to a server on 127.0.0.1. Setup is in `tools/audiohub/PHONE.md`.
 
 ```
 phone mic -> page (16 kHz int16) -> /ws -> PhoneLink -> RemoteFrameSource -> Hearing ...
-... VoiceOutput -> RemoteSpeaker -> PhoneLink -> /ws -> page (WebAudio) -> glasses
+... VoiceOutput -> RemoteSpeaker -> PhoneLink -> /ws -> page (WebAudio) -> audio device
 ```
 
 ## Public API (`from audiohub.phone import ...`)

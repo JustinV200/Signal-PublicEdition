@@ -1,4 +1,4 @@
-"""`audiohub music ACTION`: control music (Spotify, or the Windows media session) from a terminal.
+"""`audiohub music ACTION`: control music (Spotify, or the system's media controls) from a terminal.
 
 Actions: status, login, play, pause, toggle, next, prev, volume N,
 play-search QUERY [--kind K], queue QUERY. `[music] backend` picks the
@@ -170,7 +170,7 @@ def _add_action(
 
 COMMAND = Command(
     name="music",
-    help="control music: Spotify, or the Windows media session as a fallback",
+    help="control music: Spotify, or the Windows/Linux media controls as a fallback",
     add_arguments=add_arguments,
     run=run,
 )

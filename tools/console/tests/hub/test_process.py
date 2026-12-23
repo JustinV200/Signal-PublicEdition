@@ -18,11 +18,13 @@ from signal_console.hub import stop_hub
 from signal_console.paths import HUB_FILE
 from signal_console.state_files import write_json
 
-# Stands in for the hub: starts a detached daemon (as the whiteboard MCP server does), prints
-# its pid and waits. It runs from the test's "audiohub" folder; the daemon doesn't.
+# Stands in for the hub: starts a daemon that outlives it (as the whiteboard MCP server does),
+# prints its pid and waits. It runs from the test's "audiohub" folder; the daemon doesn't.
+# The daemon gets a hidden console, not a detached one: a venv's python.exe is a launcher, and
+# the real Python it starts would open a visible window if the launcher had no console.
 FAKE_HUB = """
 import subprocess, sys, time
-flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
 sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
 daemon = subprocess.Popen(sleeper, creationflags=flags)
 print(daemon.pid, flush=True)
@@ -34,6 +36,8 @@ SLEEPER = [sys.executable, "-c", "import time; time.sleep(60)"]
 @pytest.fixture
 def fake_hub(tmp_path, monkeypatch):
     """A running fake hub under a test "audiohub" folder: (its top process, its daemon)."""
+    if sys.platform != "win32":
+        pytest.skip("the fake hub uses Windows process flags")
     hub_root = tmp_path / "audiohub"
     hub_root.mkdir()
     (hub_root / "hub.py").write_text(FAKE_HUB, encoding="utf-8")

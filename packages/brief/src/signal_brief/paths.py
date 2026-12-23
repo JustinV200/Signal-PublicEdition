@@ -28,10 +28,33 @@ class BriefPaths:
     state_dir: Path = DEFAULT_STATE_DIR
     sleep_state: Path = SLEEPMODE_STATE_FILE
 
+    # The backup's and setup's files are worked out from state_dir (<repo>/tools/brief/.state),
+    # so a test with its own state folder never reads the real ones.
+
+    @property
+    def backup_status(self) -> Path:
+        """tools/backup's status.json (backup_notice.py)."""
+        return self.state_dir.parents[1] / "backup" / ".state" / "status.json"
+
+    @property
+    def setup_active(self) -> Path:
+        """Which tools setup has switched off."""
+        return self.state_dir.parents[2] / ".setup" / "active.json"
+
+    @property
+    def setup_progress(self) -> Path:
+        """Which setup steps are done."""
+        return self.state_dir.parents[2] / ".setup" / "progress.json"
+
     @property
     def events(self) -> Path:
         """The event log, one JSON entry per line."""
         return self.state_dir / "events.jsonl"
+
+    @property
+    def config(self) -> Path:
+        """The optional settings file (tools/brief/brief.toml), next to the state folder."""
+        return self.state_dir.parent / "brief.toml"
 
     @property
     def lock(self) -> Path:

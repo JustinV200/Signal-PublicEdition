@@ -1,0 +1,293 @@
+/* The Scheduler list (ds7 2): summary, toolbar, rows, the writes-off note and the no-match block.
+   Tokens only. A state, source or result is a word plus a Mark; the tints only repeat it.
+   The wrapper is a size container so the row folds to one column by the sheet's own width
+   (not the window's), like the mockup's 860px frame rule. */
+.list {
+  container-type: inline-size;
+  container-name: schedlist;
+}
+
+.summary {
+  margin-bottom: var(--sp-4);
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1.5ch;
+  margin-bottom: var(--sp-4);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1.5ch;
+  margin-left: auto;
+}
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+  font-size: var(--font-small);
+}
+
+.pick > span {
+  color: var(--fg-2);
+}
+
+/* The shared Select, sized to its words instead of a field's width. */
+.pick .compact {
+  width: auto;
+}
+
+.notice {
+  margin-bottom: var(--sp-4);
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.noticeLead {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.more {
+  margin-top: var(--sp-3);
+}
+
+.rows {
+  list-style: none;
+}
+
+.item {
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Blocked: a 2px --warn rule at the left; the caption says it too (the rule is faint in Signal Box). */
+.blocked {
+  padding-left: 1.5ch;
+  box-shadow: inset 2px 0 0 var(--warn);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr) auto;
+  gap: 0 1.5ch;
+  align-items: baseline;
+}
+
+.src {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  overflow: hidden;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.5ch;
+  min-width: 0;
+}
+
+/* Two lines at most, the full text as the tooltip; an unnamed row's name is its trigger words,
+   said nowhere else, so it wraps in full. */
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.trig {
+  display: block;
+  overflow: visible;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toneOk {
+  color: var(--ok);
+}
+
+.toneWarn {
+  color: var(--warn);
+}
+
+.toneError {
+  color: var(--error);
+}
+
+.toneOff {
+  color: var(--fg-3);
+}
+
+.acts {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: var(--sp-2) 1ch;
+}
+
+.readOnly {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2) 1ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  text-align: right;
+}
+
+.l2,
+.l3,
+.cap,
+.failLine,
+.note {
+  grid-column: 2 / -1;
+}
+
+.l2,
+.l3,
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.cap {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.result {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.bad {
+  color: var(--error);
+}
+
+.failLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--error);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.errorBlock {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-3);
+}
+
+.errorRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  color: var(--error);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+/* Narrow sheet: one column, the source tag on its own line, the buttons under line 3 at the
+   control height (ds7 8 and the r5 followup). */
+@container schedlist (max-width: 760px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .l2,
+  .l3,
+  .cap,
+  .failLine,
+  .note {
+    grid-column: 1;
+  }
+
+  .acts {
+    grid-column: 1;
+    grid-row: auto;
+    order: 9;
+    justify-content: flex-start;
+    justify-self: start;
+    margin-top: var(--sp-2);
+  }
+
+  .readOnly {
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .toolbar {
+    gap: var(--sp-3);
+  }
+
+  .filters {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .pick {
+    width: 100%;
+  }
+
+  .pick .compact {
+    flex: 1;
+  }
+}
+
+/* Wraps a button only so focus can find it by id; it takes no box of its own. */
+.opener {
+  display: contents;
+}
+
+/* The page's results under the toolbar. Always in the page (a live region must exist before its
+   words arrive), so empty it only drops its margin. */
+.status {
+  margin-bottom: var(--sp-4);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.status:empty {
+  margin: 0;
+}

@@ -1,0 +1,71 @@
+# Builds, lints, tests and packages Signal rooms' iroh sidecar (decision 83) on the targets it
+# ships for, and publishes checksummed binaries on a rooms-sidecar-v* tag.
+# Path filters aren't evaluated for tag pushes (GitHub docs, on.push.paths), so `paths` stays on push.
+name: rooms-sidecar
+on:
+  push:
+    branches: [main]
+    tags: ["rooms-sidecar-v*"]
+    paths: ["tools/rooms/sidecar/**", ".github/workflows/rooms-sidecar.yml"]
+  pull_request:
+    paths: ["tools/rooms/sidecar/**", ".github/workflows/rooms-sidecar.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rooms-sidecar-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  RUST_TOOLCHAIN: "1.100.1"
+  CARGO_TERM_COLOR: always
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, exe: ".exe" }
+          # 22.04's glibc 2.35 runs on Ubuntu 22.04+ and on Arch.
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, exe: "" }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: { shell: bash, working-directory: tools/rooms/sidecar }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy --target ${{ matrix.target }}
+          rustup override set "$RUST_TOOLCHAIN"
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets --target ${{ matrix.target }} -- -D warnings
+      - run: cargo test --locked --target ${{ matrix.target }}
+      - run: cargo build --locked --release --target ${{ matrix.target }}
+      - name: Stage binary and checksum
+        run: |
+          name="signal-iroh-sidecar-${{ matrix.target }}${{ matrix.exe }}"
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/signal-iroh-sidecar${{ matrix.exe }}" "dist/$name"
+          (cd dist && sha256sum "$name" > "$name.sha256")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sidecar-${{ matrix.target }}
+          path: tools/rooms/sidecar/dist/*
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/rooms-sidecar-v')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: dist, pattern: "sidecar-*", merge-multiple: true }
+      - name: SHA256SUMS
+        working-directory: dist
+        run: |
+          cat *.sha256 > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          rm *.sha256
+      - name: Release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "Signal rooms iroh sidecar. Check downloads against SHA256SUMS."

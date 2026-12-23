@@ -1,10 +1,10 @@
 # audiohub.mcp
 
-A stdio MCP server, run with `audiohub mcp`. It gives any Claude Code session in this repo, including the voice brain, these tools:
+A stdio MCP server, run with `audiohub mcp`. It gives any Claude Code session in this repo, including main, these tools:
 - `notify`: speak to the user through the voice hub's kernel
 - `music_*`: control the music
 
-The server is named `audiohub`, so Claude Code shows the tools as `mcp__audiohub__<tool>`. The voice brain auto-allows that prefix.
+The server is named `audiohub`, so Claude Code shows the tools as `mcp__audiohub__<tool>`. The voice loop's music pause names that prefix.
 
 ## Tools
 

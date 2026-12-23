@@ -18,3 +18,11 @@ def test_books_view_joins_positions_to_their_theses(make_desk, make_position):
     held, by_hand = book["positions"]
     assert (held["stop"], held["target"], held["usage_out"]) == ("9", "12", "sell")
     assert by_hand["stop"] is None
+    # A position with a thesis carries its readable reasoning (old-style trade: rationale only).
+    assert (held["reason_line"], held["reasoning_by"], held["rationale"]) == (
+        "Why: test",
+        "decider",
+        "test",
+    )
+    assert isinstance(held["trade_source"], str)
+    assert "reason_line" not in by_hand

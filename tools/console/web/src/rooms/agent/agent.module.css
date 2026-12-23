@@ -1,0 +1,19 @@
+/* The agent panel's head and its warning lines. Tokens only. A long model, path or name wraps
+   inside the panel. */
+.head {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  margin-bottom: var(--sp-3);
+  overflow-wrap: anywhere;
+}
+
+.head meter {
+  width: 8ch;
+  vertical-align: middle;
+}
+
+.warning {
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}

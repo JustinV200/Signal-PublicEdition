@@ -1,0 +1,12 @@
+/* The app-only `Phone mic and glasses` row: a full-width 48px link with a
+   pointing shape, set apart from the feed by a rule. */
+.bridge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  margin-top: var(--sp-4);
+  color: var(--fg);
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule);
+}

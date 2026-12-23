@@ -1,11 +1,14 @@
 """Claude Code PostToolUse hook: tell the calling agent how full its context is.
 
-Run as `<tools/contextmeter venv>/Scripts/python.exe -I -m contextmeter.hook`.
+Run as `<tools/contextmeter venv python> -I -m contextmeter.hook` (`Scripts/python.exe` on
+Windows, `bin/python` elsewhere), or through
+`uv run --project tools/contextmeter --frozen --no-sync python -I -m contextmeter.hook`.
 It reads the hook's stdin JSON, measures the context of the agent that made the
 tool call (a subagent's own transcript when `agent_id` is set), and prints a
 `hookSpecificOutput.additionalContext` line when there's something to say.
 It always exits 0 and prints nothing on failure, so it can never block or fail
-a tool call; failures go to .state/errors.log.
+a tool call; failures go to .state/errors.log. A broken contextmeter.toml is logged
+there too, and the built-in window table is used.
 """
 
 import json
@@ -33,9 +36,8 @@ def context_note(
     """Return the line to inject for this tool call, or None to stay quiet.
 
     Raises:
-        ValueError: The event lacks session_id or transcript_path, or the config
-            file isn't valid TOML.
-        OSError: The transcript, config or state file can't be read or written.
+        ValueError: The event lacks session_id or transcript_path.
+        OSError: The transcript or state file can't be read or written.
     """
     session_id = event.get("session_id")
     transcript_path = event.get("transcript_path")
@@ -48,7 +50,7 @@ def context_note(
     if usage is None:
         return None  # no assistant turn written yet
     used_tokens, model = usage
-    window = context_window(model, used_tokens, configured_window(config_file))
+    window = context_window(model, used_tokens, _window_setting(config_file))
     used_pct = 100 * used_tokens / window
 
     key = agent_key(session_id, agent_id)
@@ -57,6 +59,18 @@ def context_note(
     if level != last_level:  # also records first sight of an agent, at level 0
         save_level(state_file, key, level)
     return note
+
+
+def _window_setting(config_file: Path) -> int:
+    """Return contextmeter.toml's window, or 0 (the table) when the file is broken.
+
+    A typo in the file mustn't silence the handoff warning, so it's logged, not raised.
+    """
+    try:
+        return configured_window(config_file)
+    except (OSError, ValueError) as error:
+        _log_error(error)
+        return 0
 
 
 def _log_error(error: BaseException) -> None:

@@ -1,6 +1,7 @@
 """Claude Code SubagentStart / SubagentStop hook: keep each session's set of active subagents.
 
-Run as `<tools/usage venv>/Scripts/python.exe -I -m usage.hook` for both
+Run as `<tools/usage venv python> -I -m usage.hook` (`Scripts/python.exe` on Windows,
+`bin/python` elsewhere) for both
 events; -I keeps the cwd off sys.path, so a stray json.py there can't shadow
 the stdlib. It reads the hook's stdin JSON, updates the state file and exits.
 Only hook_event_name, session_id, agent_id and agent_type are used; the rest,

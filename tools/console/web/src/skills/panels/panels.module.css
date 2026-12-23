@@ -1,0 +1,108 @@
+/* The Import and Make panels (ds2 3.1, 5): a small form on a panel, the field looks, the
+   radios, one alert line for a refusal, and the name-clash block. */
+.panel {
+  display: grid;
+  gap: var(--sp-4);
+  max-width: var(--col);
+  margin-bottom: var(--sp-5);
+}
+
+.title {
+  font-weight: 600;
+  font-family: var(--font-text);
+}
+
+.working {
+  font-weight: 400;
+  color: var(--fg-2);
+}
+
+.radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 3ch;
+}
+
+.radios label,
+.choice {
+  display: inline-flex;
+  gap: 1ch;
+  align-items: center;
+}
+
+.radios input,
+.choice input[type="radio"] {
+  width: 1.1em;
+  height: 1.1em;
+  accent-color: var(--accent);
+}
+
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--sp-1) 1ch;
+  color: var(--fg);
+  font: inherit;
+  background: var(--bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.field:not(textarea) {
+  height: var(--control-height);
+}
+
+/* Three rows growing to eight as the idea is typed. */
+.area {
+  /* A tall box: the pill radius would put the text on its curve. */
+  border-radius: var(--radius);
+  padding: var(--sp-2) 1.5ch;
+  min-height: calc(3 * var(--row));
+  max-height: calc(8 * var(--row));
+  field-sizing: content;
+  resize: vertical;
+}
+
+.hint {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.alert {
+  font-weight: 600;
+  color: var(--error);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) 1ch;
+  align-items: center;
+}
+
+/* The design's 2px rule on a notice, in the border width tokens so High contrast thickens it. */
+.clash {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4) 2ch;
+  background: var(--bg);
+  border-radius: var(--radius);
+  box-shadow: inset calc(2 * var(--border-width)) 0 0 var(--warn);
+}
+
+.headline {
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.renameRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 1ch;
+  align-items: center;
+}
+
+.renameRow .field {
+  width: auto;
+  min-width: 24ch;
+}

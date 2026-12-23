@@ -1,7 +1,7 @@
 """Submitting user-bound text to the kernel, and the source names the loop uses.
 
-Everything the conversation wants the user to hear (Claude's replies, its
-background messages, the hub's own error notices) goes through the kernel,
+Everything the conversation wants the user to hear (main's replies, the
+fast path's answers, the hub's own error notices) goes through the kernel,
 so the dispatcher decides order and timing. This module builds those messages.
 """
 
@@ -9,12 +9,10 @@ from collections.abc import Callable
 
 from audiohub.kernel import OutboundMessage, Priority, create_message
 
-# Claude's direct replies. A "Claude, stop"
+# Main's direct replies. A "Claude, stop"
 # skips every unspoken message from this source.
 CLAUDE_SOURCE = "claude"
-# Text Claude produces outside a turn, e.g. when a background agent finishes.
-BACKGROUND_SOURCE = "claude-background"
-# The hub itself, e.g. "I couldn't reach Claude".
+# The hub itself, e.g. "I couldn't get an answer from main", and fast-path answers.
 HUB_SOURCE = "audiohub"
 
 KernelSubmit = Callable[[OutboundMessage], None]

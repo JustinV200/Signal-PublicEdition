@@ -3,19 +3,36 @@
 `/status` is read from DaemonState and the config only (no broker call). `/books` does
 a fresh read_book per book on the desk.db worker thread (the same read the timers do, so
 it also refreshes order statuses and equity marks). Money goes out as decimal strings.
-Error texts carry every configured secret masked; keys never appear in a reply.
+Error texts carry every configured secret masked; keys never appear in a reply. A position
+with a stored thesis also carries its readable reasoning (D81), every text cleaned.
 """
 
+import logging
+import sqlite3
 from decimal import Decimal
 from typing import Any
 
 from trading_desk.agents.context import OpenTradeLine
+from trading_desk.agents.decider import REASONING_CAPS
+from trading_desk.agents.reasoning import (
+    REASONING_BY_DECIDER,
+    REASONING_BY_SUMMARY,
+    TradeReasoning,
+    read_reasoning,
+)
 from trading_desk.api import ApiHandlers
 from trading_desk.broker import symbol_key
 from trading_desk.config import mask_secrets
 from trading_desk.daemon.cycles import BookView, Desk, read_book
+from trading_desk.notify import clean_text, reason_line
+
+logger = logging.getLogger(__name__)
 
 PERCENT_PLACES = Decimal("0.01")
+RATIONALE_CHARS = 1500
+PRICED_IN_CHARS = 800
+REVIEW_NOTE_CHARS = 300
+HORIZON_CHARS = 60
 
 
 def api_handlers(desk: Desk) -> ApiHandlers:
@@ -66,10 +83,22 @@ async def _book_view(desk: Desk, name: str) -> dict[str, Any]:
     except Exception as error:  # noqa: BLE001 - one bad book must not fail the whole reply
         text = f"{type(error).__name__}: {error}"
         return {**line, "error": mask_secrets(text, desk.settings.secret_values())}
-    return {**line, **_account(view)}
+    reasons = await _reasoning_for(desk, broker, view)
+    return {**line, **_account(view, reasons)}
 
 
-def _account(view: BookView) -> dict[str, Any]:
+async def _reasoning_for(desk: Desk, broker: Any, view: BookView) -> dict[int, TradeReasoning]:
+    """The open trades' stored reasoning. Display only, so a failed read gives {} (the
+    book's money must still show)."""
+    trade_ids = [t.trade_id for t in view.open_trades]
+    try:
+        return await desk.offload(lambda: read_reasoning(broker.db, trade_ids))
+    except sqlite3.Error:
+        logger.exception("reading the open trades' reasoning failed")
+        return {}
+
+
+def _account(view: BookView, reasons: dict[int, TradeReasoning]) -> dict[str, Any]:
     """Equity, P&L vs the day-open mark, buying power and open positions."""
     state = view.account.state
     pnl = state.equity - state.day_open_equity
@@ -82,18 +111,24 @@ def _account(view: BookView) -> dict[str, Any]:
         "buying_power": str(state.buying_power),
         # BookState has no cash field; this is Alpaca's cash-only buying power.
         "non_marginable_buying_power": str(state.non_marginable_buying_power),
-        "positions": [_position(p, view.open_trades) for p in view.account.positions],
+        "positions": [_position(p, view.open_trades, reasons) for p in view.account.positions],
     }
 
 
-def _position(position: dict[str, Any], trades: tuple[OpenTradeLine, ...]) -> dict[str, Any]:
+def _position(
+    position: dict[str, Any],
+    trades: tuple[OpenTradeLine, ...],
+    reasons: dict[int, TradeReasoning],
+) -> dict[str, Any]:
     """One Alpaca position with the desk's stop/target/usage-out from its open trade.
 
     Matched by symbol (crypto-safe); with several open trades on one symbol the first
-    (oldest) one's thesis is shown. An adopted or hand-made position has None there.
+    (oldest) one's thesis is shown. An adopted or hand-made position has None there, and
+    no reasoning keys unless its trade has a theses row.
     """
     symbol = str(position.get("symbol", ""))
     trade = next((t for t in trades if symbol_key(t.symbol) == symbol_key(symbol)), None)
+    reasoning = _reasoning(reasons[trade.trade_id]) if trade and trade.trade_id in reasons else {}
     return {
         "symbol": symbol,
         "side": position.get("side"),
@@ -104,6 +139,25 @@ def _position(position: dict[str, Any], trades: tuple[OpenTradeLine, ...]) -> di
         "stop": _text(trade.stop) if trade else None,
         "target": _text(trade.target) if trade else None,
         "usage_out": trade.usage_out if trade else None,
+        **reasoning,
+    }
+
+
+def _reasoning(r: TradeReasoning) -> dict[str, Any]:
+    """One trade's readable reasoning for the console; every text is cleaned model text."""
+    known_by = (REASONING_BY_DECIDER, REASONING_BY_SUMMARY)
+    fields = {key: clean_text(getattr(r, key), cap) for key, cap in REASONING_CAPS.items()}
+    return {
+        "reason_line": reason_line(r.catalyst, r.why, r.rationale),
+        **fields,
+        "rationale": clean_text(r.rationale, RATIONALE_CHARS),
+        "priced_in": clean_text(r.priced_in, PRICED_IN_CHARS),
+        "review_note": clean_text(r.review_note, REVIEW_NOTE_CHARS),
+        "reasoning_by": r.reasoning_by if r.reasoning_by in known_by else "",
+        "horizon": clean_text(r.horizon, HORIZON_CHARS),
+        "expected_gain_pct": float(r.expected_gain_pct),
+        "probability": float(r.probability),
+        "trade_source": r.source,
     }
 
 

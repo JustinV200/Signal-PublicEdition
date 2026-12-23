@@ -22,7 +22,7 @@ from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass
 
-from sleepmode.keeper.blackout import BlackoutWindows
+from sleepmode.keeper.host import BlackoutWindows
 
 log = logging.getLogger(__name__)
 

@@ -1,0 +1,60 @@
+/* The new shell's window rows below the header (ds1 3.1): the band for
+   the notice, Help and the tour (outside the scroller, no height while empty) and `main`. Settings and
+   tool pages scroll `main`; Home fills it and scrolls inside itself. */
+.band {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* .frame's auto right margin would stop the stretch in this flex column; 0 keeps the full frame width. */
+.band > * {
+  margin-right: 0;
+}
+
+.band:not(:empty) {
+  border-bottom: var(--border-width) solid var(--rule);
+}
+
+/* Room for the bar is kept whether or not the page overflows, so a long page never shifts. */
+.main {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  /* What is scrolled or focused into view stops above the chat bar (toolpages/frame). */
+  scroll-padding-bottom: var(--dock-lift, 0px);
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Home: no outer scroll; its tree and log scroll inside. */
+.mainFilled {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Home keeps room for the agent head, a few log rows and the composer while Help, the tour or the
+   server-down notice is open: the band above (a shrinkable grid row) gives way and scrolls instead.
+   The floor is on the question cell around `main`, which is the grid item (`.band +` outranks the
+   cell's own `min-height: 0`). */
+.band + .homeCell {
+  min-height: min(calc(14 * var(--row)), 45dvh);
+}
+
+@media (max-width: 720px) {
+  /* The phone-width head and composer are taller (two rows each). */
+  .band + .homeCell {
+    min-height: min(calc(22 * var(--row)), 60dvh);
+  }
+}
+
+.fill {
+  height: 100%;
+}
+
+.noPage {
+  padding-block: var(--sp-6);
+  color: var(--fg-2);
+}

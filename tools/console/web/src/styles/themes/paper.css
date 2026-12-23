@@ -1,0 +1,112 @@
+/* Paper (plan D14), from the rough Home candidate:
+   a warm off-white
+   notebook. Ink-dark text on cream paper, one lighter sheet, serif names and
+   titles over a plain sans for reading, near-square corners, ink-blue accent
+   and rust for warnings. No glow, no grid. Every text colour reaches 4.5:1 on
+   all three surfaces, and 7:1 under High contrast (the refinements at the
+   end). Colour never carries meaning alone: every state also has a word and a
+   shape. The faces are system stacks (no font files): Iowan Old Style or
+   Palatino on Apple and Windows, the platform serif elsewhere. */
+@layer theme {
+  :root[data-theme="paper"] {
+    color-scheme: light;
+    /* Cream paper, the lighter sheet, and a darker cream for hover and chips. */
+    --bg: #f3eee2;
+    --bg-2: #fcfaf4;
+    --bg-3: #ebe3d2;
+    --fg: #221e19;
+    --fg-2: #5b5246;
+    --fg-3: #5b5246;
+    /* Pencil hairlines; anything you click is outlined in --border (3:1). */
+    --rule: #d3c9b6;
+    --border: #82776a;
+    --focus: #1f3f8a;
+    /* Ink blue for the accent and working; rust for warnings, oxblood for errors. */
+    --accent: #1f3f8a;
+    --ok: #1f3f8a;
+    --warn: #8a3310;
+    --error: #8c1a2e;
+    /* The approval card is a highlighter-yellow slip with a rust edge. */
+    --attn-fill: #fbefc4;
+    --attn-ink: #3a2a05;
+    --attn-border: #8a3310;
+    --accent-ink: #ffffff;
+    --accent-soft: #e5e9f2;
+    --primary-hover-mix: 18%;
+    --selection: #f5e7a6;
+    --glow: transparent;
+    --grid: transparent;
+    --meter-bg: #ddd3bf;
+    --meter-fg: #221e19;
+    --scope-line: 40%;
+    /* A sheet lifted a little off the desk: a warm, brown-tinted shadow. */
+    --shadow-sheet:
+      0 0 0 1px var(--rule), 0 1px 2px rgb(70 50 20 / 16%), 0 6px 18px rgb(70 50 20 / 8%);
+
+    --font-text: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+    --font-display:
+      "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --font-body: 15.5px;
+    --font-small: 13.5px;
+    --row: 24px;
+    --tracking-label: 0.03em;
+    --tracking-heading: 0.005em;
+
+    --sp-1: 2px;
+    --sp-2: 4px;
+    --sp-3: 6px;
+    --sp-4: 8px;
+    --sp-5: 12px;
+    --sp-6: 20px;
+    --sp-7: 26px;
+    --gutter: 24px;
+    --frame: 140ch;
+    --col: 78ch;
+    --label-col: 13ch;
+    --side-width: 348px;
+
+    --control-height: 36px;
+    --status-height: 44px;
+    /* Near-square, like cut paper. */
+    --radius: 3px;
+    --radius-control: 4px;
+    --radius-panel: 4px;
+    --border-width: 1.5px;
+    --focus-width: 3px;
+
+    --ease-out: ease-out;
+    --duration: 160ms;
+  }
+
+  /* 4K: larger type; the layout widths are in ch, so they grow with it. */
+  @media (min-width: 2200px) {
+    :root[data-theme="paper"] {
+      --font-body: 17px;
+      --font-small: 15px;
+      --row: 26px;
+    }
+  }
+}
+
+/* High contrast over Paper: white sheet, black ink, and the states darkened
+   to 7:1 on every surface; the approval card's edge goes to full ink. */
+@layer theme-contrast {
+  :root[data-theme="paper"][data-contrast="high"] {
+    --bg: #fbf8f0;
+    --bg-2: #ffffff;
+    --bg-3: #f1ead9;
+    --fg: #000000;
+    --border: #3a3128;
+    --accent: #0a2a7a;
+    --ok: #0a2a7a;
+    --focus: #0a2a7a;
+    --warn: #6e2400;
+    --error: #6e0f20;
+    --attn-fill: #ffe98a;
+    --attn-ink: #000000;
+    --attn-border: #000000;
+    --accent-soft: #e3e8f4;
+    --meter-fg: #000000;
+  }
+}

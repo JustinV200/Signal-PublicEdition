@@ -6,7 +6,7 @@
 - `mail-digest --now`: start that run in the background and return at once.
 - `mail-digest --dry-run`: log the command and run context only.
 - `mail-digest rollover [...]`: roll life/ over to this week by hand (rollover_cli.py).
-- `mail-digest status`: the setup tool's health check, from the state file (status_cli.py).
+- `mail-digest status`: the tool's own run status, from the state file (status_cli.py).
 
 Logs go to the gitignored log file (and to stderr when there is a console).
 """

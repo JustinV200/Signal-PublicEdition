@@ -38,3 +38,11 @@ async def test_a_second_daemon_dies_on_the_port_before_touching_token_or_camera(
             await serve.run_daemon(settings, tmp_path)
     assert (tmp_path / "token").read_text(encoding="utf-8") == "running-daemon-token"
     assert opened_cameras == []
+
+
+async def test_a_claimed_port_cannot_be_claimed_again() -> None:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    with serve.claim_port(port), pytest.raises(OSError):
+        serve.claim_port(port)

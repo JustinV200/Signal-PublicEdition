@@ -2,8 +2,8 @@
 
 Plain frozen data the daemon fills before each decision. It has its own types, so the
 watcher, broker and store packages stay independent of the prompts: the daemon maps their
-values in. Today's pre-market research brief rides in `research`; the knowledge-graph
-items join in M2. It has no
+values in. Today's pre-market research brief rides in `research` and company earnings
+facts in `earnings`; the knowledge-graph items join in M2. It has no
 field for keys or any other secret, so none can reach a prompt through it.
 """
 
@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
+from trading_desk.agents.context.earnings import EarningsLine
 from trading_desk.agents.context.facts import NewsFacts, PriceSummary
 from trading_desk.agents.context.research import ResearchBrief
 
@@ -131,6 +132,21 @@ class FlagLine:
 
 
 @dataclass(frozen=True)
+class IdleCash:
+    """The active sleeve has sat mostly in cash (premarket nudge; code-computed).
+
+    Attributes:
+        cash: Sleeve value not in sleeve positions, USD.
+        invested_pct: Sleeve positions' market value as % of the sleeve value.
+        trading_days: Trading days in a row it has been idle, before today.
+    """
+
+    cash: Decimal
+    invested_pct: float
+    trading_days: int
+
+
+@dataclass(frozen=True)
 class ContextPack:
     """One decision's input.
 
@@ -149,6 +165,10 @@ class ContextPack:
         research: Today's pre-market research brief, if any (model-written, untrusted).
         core: The book's core holdings, managed by code and not tradable by agents (their
             positions and trades are left out of positions/open_trades).
+        earnings: Earnings facts (Finnhub, third-party) for the held, watched and flagged
+            stocks that have any.
+        idle_cash: Set on a premarket pack when the active sleeve has been mostly cash for
+            days, so the decider answers it (starter positions or a reason to wait).
 
     Raises:
         ValueError: Unknown trigger.
@@ -169,6 +189,8 @@ class ContextPack:
     todays_trades: tuple[DayTradeLine, ...] = ()
     research: ResearchBrief | None = None
     core: tuple[CoreLine, ...] = ()
+    earnings: tuple[EarningsLine, ...] = ()
+    idle_cash: IdleCash | None = None
 
     def __post_init__(self) -> None:
         """Refuse a trigger the prompts don't know."""

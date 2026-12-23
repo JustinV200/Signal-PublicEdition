@@ -19,14 +19,20 @@ class LightingReport:
     Attributes:
         lines: What was done, one line each, for the sleep summary (e.g. "OpenRGB: 4 lights off").
         notes: Problems worth telling the owner, like SleepState.notes.
+        has_failed: A restore that may work if tried again.
     """
 
     lines: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
+    has_failed: bool = False
 
     def plus(self, other: "LightingReport") -> "LightingReport":
         """This report followed by other's lines and notes."""
-        return LightingReport(self.lines + other.lines, self.notes + other.notes)
+        return LightingReport(
+            self.lines + other.lines,
+            self.notes + other.notes,
+            self.has_failed or other.has_failed,
+        )
 
 
 class Backend(Protocol):

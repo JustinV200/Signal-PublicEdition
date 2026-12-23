@@ -30,13 +30,20 @@ export function fieldKind(type: SettingType): FieldKind {
 export function valueText(value: unknown, type: SettingType): string {
   if (value === null || value === undefined) return "";
   if (type === "bool" || typeof value === "boolean") return value ? "yes" : "no";
-  if (Array.isArray(value)) return value.map(String).join(", ");
+  if (Array.isArray(value)) return value.map(String).join(", ") || "none";
   return String(value);
 }
 
 /** The hint under a field: the schema's, else one for its type. */
 export function fieldHint(row: SettingRow): string {
   return row.hint || TYPE_HINTS[row.type] || "";
+}
+
+/** `(1-10)` for a number with both bounds, `(min 1)` or `(max 10)` with one; "" for none. */
+export function rangeWords(row: Pick<SettingRow, "min" | "max">): string {
+  if (row.min !== null && row.max !== null) return `(${row.min}-${row.max})`;
+  if (row.min !== null) return `(min ${row.min})`;
+  return row.max !== null ? `(max ${row.max})` : "";
 }
 
 /** The `--set` values for the fields whose draft differs from the saved value. */

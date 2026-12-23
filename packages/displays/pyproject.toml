@@ -7,7 +7,7 @@ authors = [
 ]
 requires-python = "==3.12.*"
 license = "PolyForm-Noncommercial-1.0.0"
-# Standard library only (ctypes).
+# Standard library only: ctypes on Windows, hyprctl (not a Python package) on Linux.
 dependencies = []
 
 [build-system]

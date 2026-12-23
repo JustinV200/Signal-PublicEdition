@@ -11,12 +11,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
-from signal_setup import detect, progress
+from signal_setup import detect, platforms, progress
 from signal_setup.prereqs import missing
 from signal_setup.registry import Step, Tool
 from signal_setup.samples import collect
+from signal_setup.steps.choice_step import run_choice
 from signal_setup.steps.settings_step import NEEDS_INPUT
 from signal_setup.steps.settings_step import run as run_settings
+from signal_setup.sync import write_marker
 from signal_setup.wiring import set_constant, set_env_value
 
 # The argv field the console's port fills (the logon step's -Port {port}).
@@ -38,10 +40,32 @@ class Asker(Protocol):
         """A typed value; None when there's no answer yet."""
 
 
+class LogAsker:
+    """Prints what a step says, as it says it; has no answers (run and copy ask nothing).
+
+    For steps run with nobody there: `setup auto` and `setup autostart`.
+    """
+
+    interactive = False
+
+    def say(self, text: str) -> None:
+        """Print the line now, so it shows live in the setup window's log."""
+        print(text, flush=True)
+
+    def confirm(self, question: str, default: bool) -> None:
+        """No answer: a step run with nobody there never asks."""
+        return None
+
+    def text(self, question: str) -> None:
+        """No answer: a step run with nobody there never asks."""
+        return None
+
+
 def _fill(argv: tuple[str, ...], answers: dict[str, str], say: Callable[[str], None]) -> list[str]:
     """`argv` with {email}, {port} and other answers filled in. Raises KeyError if one is missing.
 
-    A stored answer beats its default (progress.DEFAULT_ANSWERS). {port} is the checked
+    A stored answer beats its default (progress.DEFAULT_ANSWERS, and a choice step's
+    default, which `answers` already holds under the stored ones). {port} is the checked
     stored port (progress.stored_port: a bad one falls back to the default, with a note
     via `say`), the same one the setup window opens on.
     """
@@ -51,14 +75,21 @@ def _fill(argv: tuple[str, ...], answers: dict[str, str], say: Callable[[str], N
     return [arg.format(**answers) if "{" in arg else arg for arg in argv]
 
 
-def _run(root: Path, step: Step, data: dict[str, Any], asker: Asker) -> str:
-    """Run the step's command in the repo root, output going straight to the terminal."""
+def _run(root: Path, tool: Tool, step: Step, data: dict[str, Any], asker: Asker) -> str:
+    """Run the step's command in the repo root, output going straight to the terminal.
+
+    A choice the owner never made fills in its default, so a run with nobody there works.
+    """
     lacking = missing(step.prereqs)
     if lacking:
-        asker.say("Missing: " + "; ".join(f"{p.name} ({p.hint})" for p in lacking))
+        asker.say("Missing: " + "; ".join(f"{p.shown_name()} ({p.hint})" for p in lacking))
+        return progress.FAILED
+    here = step.argv_for(platforms.current())
+    if not here:
+        asker.say(f"This step is {progress.NOT_ON_THIS_OS}.")
         return progress.FAILED
     try:
-        argv = _fill(step.argv, data["answers"], asker.say)
+        argv = _fill(here, {**tool.choice_defaults(), **data["answers"]}, asker.say)
     except KeyError as missing_answer:
         asker.say(f"Answer the {missing_answer} step first.")
         return NEEDS_INPUT
@@ -69,8 +100,16 @@ def _run(root: Path, step: Step, data: dict[str, Any], asker: Asker) -> str:
     asker.say("$ " + " ".join(argv))
     # The resolved path, not the bare name: Windows only finds .exe files on its own, so
     # npm (npm.cmd) would fail to start.
-    result = subprocess.run([program, *argv[1:]], cwd=root)
+    result = subprocess.run([program, *argv[1:]], cwd=root, env=platforms.child_env())
+    if result.returncode == 0:
+        _record_synced(root, argv)
     return progress.DONE if result.returncode == 0 else progress.FAILED
+
+
+def _record_synced(root: Path, argv: list[str]) -> None:
+    """After `uv sync --project <p>` succeeds, mark <p>'s venv as matching its uv.lock."""
+    if argv[:2] == ["uv", "sync"] and "--project" in argv[:-1]:
+        write_marker(root / argv[argv.index("--project") + 1])
 
 
 def _copy(root: Path, step: Step, asker: Asker) -> str:
@@ -134,11 +173,13 @@ def run_step(root: Path, tool: Tool, step: Step, data: dict[str, Any], asker: As
         answer = asker.confirm(step.title, step.default)
         status = NEEDS_INPUT if answer is None else (progress.DONE if answer else progress.SKIPPED)
     elif step.kind == "run":
-        status = _run(root, step, data, asker)
+        status = _run(root, tool, step, data, asker)
     elif step.kind == "copy":
         status = _copy(root, step, asker)
     elif step.kind == "manual":
         status = _manual(step, asker)
+    elif step.kind == "choice":
+        status = run_choice(step, data, asker)
     elif step.kind == "email":
         status = _email(root, step, data, asker)
     elif step.kind == "settings":

@@ -92,7 +92,7 @@ def check_extract(structured: dict) -> dict:
 class SdkExtractor:
     """Extractor over a nested, tool-less SDK session."""
 
-    def __init__(self, model: str, cwd: Path, runner: AgentRunner | None = None) -> None:
+    def __init__(self, model: str | None, cwd: Path, runner: AgentRunner | None = None) -> None:
         """Args: model: config.fetch_model; cwd: the run folder; runner: SdkRunner by default."""
         self._options = nested_options(
             model, cwd, _SYSTEM_PROMPT, EXTRACT_SCHEMA, max_turns=EXTRACTOR_MAX_TURNS

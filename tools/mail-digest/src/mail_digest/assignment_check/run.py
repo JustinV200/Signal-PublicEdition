@@ -44,7 +44,7 @@ from mail_digest.assignment_check.writer import (
     writer_command,
     writer_context,
 )
-from mail_digest.claude import ClaudeNotFoundError, ClaudeRun, parse_result
+from mail_digest.claude import CLAUDE_NAME, ClaudeNotFoundError, ClaudeRun, parse_result
 from mail_digest.digest_email import DigestEmail, RunEdits, email_digest, run_changes
 from mail_digest.kb import GuardReport, find_targets, is_reviewed
 from mail_digest.memory import DigestState, load_state, save_state
@@ -54,6 +54,7 @@ from mail_digest.steps import (
     announce_once,
     email_alert,
     kb_alerts,
+    report_denied_tools,
     roll_week,
     run_guarded_edit,
 )
@@ -61,7 +62,7 @@ from mail_digest.steps import (
 log = logging.getLogger(__name__)
 
 # Used when no claude is found: its launch then fails, which stops the check.
-MISSING_CLAUDE = Path("claude.exe")
+MISSING_CLAUDE = Path(CLAUDE_NAME)
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,7 @@ class CheckDeps:
     visit(site, pages) runs one browser-tool-visit launch; read and write(argv,
     context) run the reader and writer claudes; notify(text) is True once the hub
     queued it; send_email(email) is True once the digest email was sent;
+    log_heads_up(title, detail) is True once the brief has the entry;
     refresh_board() never raises; is_reviewed(life_dir, path) is git's say on a
     flagged file.
     """
@@ -86,6 +88,8 @@ class CheckDeps:
     notify: Callable[[str], bool]
     # No default, so a test can't send real mail by leaving it out.
     send_email: Callable[[DigestEmail], bool]
+    # Nor can a test write to the real brief that way.
+    log_heads_up: Callable[[str, str], bool]
     refresh_board: Callable[[], None]
     now: Callable[[], datetime]
     find_claude: Callable[[], Path]
@@ -113,12 +117,16 @@ class Written:
 
 def run_check(deps: CheckDeps) -> CheckOutcome:
     """One check (see the module docstring). A crash is logged and spoken, and is exit 1."""
+    denied: list[str] = []
+    noting = replace(deps, read=_noting(deps.read, denied), write=_noting(deps.write, denied))
     try:
-        return _run(deps)
+        outcome = _run(noting)
     except Exception:
         log.exception("assignment check crashed")
         deps.notify(CRASHED)
-        return CheckOutcome(1, (CRASHED,))
+        outcome = CheckOutcome(1, (CRASHED,))
+    _report_denied(deps, denied)
+    return outcome
 
 
 def _run(deps: CheckDeps) -> CheckOutcome:
@@ -209,6 +217,37 @@ def _announce(
     )
 
 
+def _noting(
+    launch: Callable[[list[str], str], ClaudeRun], denied: list[str]
+) -> Callable[[list[str], str], ClaudeRun]:
+    """launch, also adding each run's denied_tools to denied."""
+
+    def run(argv: list[str], context: str) -> ClaudeRun:
+        result = launch(argv, context)
+        denied.extend(result.denied_tools)
+        return result
+
+    return run
+
+
+def _report_denied(deps: CheckDeps, denied: list[str]) -> None:
+    """Tell the brief about tools the claudes were started without (once per tool).
+
+    After the check has saved its state. A state file that can't be used is only
+    logged: the check's own outcome stands.
+    """
+    if not denied:
+        return
+    try:
+        state = load_state(deps.state_path, MAX_ANNOUNCED_KEYS)
+        tools = tuple(sorted(set(denied)))
+        now = int(deps.now().timestamp())
+        state = report_denied_tools(state, tools, CHECK_NAME, now, deps.log_heads_up)
+        save_state(deps.state_path, state)
+    except OSError as error:
+        log.error("couldn't record the blocked tools %r: %s", denied, error)
+
+
 def _update_count(edits: RunEdits | None) -> int:
     """How many lines the writer added or changed (after the guard), 0 if none ran."""
     if edits is None:
@@ -219,7 +258,7 @@ def _update_count(edits: RunEdits | None) -> int:
 
 
 def _find_claude(deps: CheckDeps) -> Path:
-    """claude.exe, or MISSING_CLAUDE (logged), whose launch then fails the reader."""
+    """The claude CLI, or MISSING_CLAUDE (logged), whose launch then fails the reader."""
     try:
         return deps.find_claude()
     except ClaudeNotFoundError as error:

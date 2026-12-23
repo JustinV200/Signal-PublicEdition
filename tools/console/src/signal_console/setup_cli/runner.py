@@ -14,6 +14,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 
 from signal_console.launch import clean_env
+from signal_console.setup_cli.priority import low_priority
 from signal_console.setup_cli.requests import SetupCall
 
 _PIPE = asyncio.subprocess.PIPE
@@ -74,10 +75,10 @@ class SetupRunner:
         if program is None:
             await _quietly(on_line, f"{self._prefix[0]} isn't installed or isn't on PATH")
             return EXIT_NOT_FOUND
+        argv, extra = low_priority([program, *self._prefix[1:], *call.args], call.is_background)
         process = await asyncio.create_subprocess_exec(
-            program,
-            *self._prefix[1:],
-            *call.args,
+            *argv,
+            **extra,
             cwd=self._cwd,
             env={**clean_env(os.environ), **_CHILD_ENV},
             stdin=_PIPE if call.stdin is not None else asyncio.subprocess.DEVNULL,
@@ -89,8 +90,16 @@ class SetupRunner:
             await process.stdin.drain()
             process.stdin.close()
         assert process.stdout is not None  # PIPE above
-        async for raw in process.stdout:
-            await _quietly(on_line, raw.decode("utf-8", "replace").rstrip("\r\n"))
+        try:
+            async for raw in process.stdout:
+                await _quietly(on_line, raw.decode("utf-8", "replace").rstrip("\r\n"))
+        except asyncio.CancelledError:
+            # Shutdown cancels a background refresh, and it can cancel a request too:
+            # don't leave the process behind.
+            with contextlib.suppress(ProcessLookupError):
+                process.kill()
+            await process.wait()
+            raise
         return await process.wait()
 
 

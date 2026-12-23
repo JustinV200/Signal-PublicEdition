@@ -1,5 +1,6 @@
 """assignment_check.run: run_check with fake visits, claudes, notify, mail sender and board."""
 
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -15,8 +16,8 @@ CLASSROOM_ACCOUNT = CONFIG.classroom_account
 NOW = datetime(2026, 10, 20, 12, 0, tzinfo=timezone(timedelta(hours=-4)))
 PLAN = "terms/2026-fall/weeks/2026-10-19-to-10-25/plan.md"
 COURSE = "terms/2026-fall/courses/chem-120-general-chemistry/README.md"
-OPEN_A18 = "- [ ] [chem-120] A18 (TODO: verify it was handed in)\n"
-TICKED_A18 = "- [x] [chem-120] A18 (turned in per Classroom 2026-10-20) (site)\n"
+OPEN_A58 = "- [ ] [chem-120] A58 (TODO: verify it was handed in)\n"
+TICKED_A58 = "- [x] [chem-120] A58 (turned in per Classroom 2026-10-20) (site)\n"
 CLASS = f"/u/1/c/{CONFIG.courses[-1].site_id}/a"
 NAME = CONFIG.courses[-1].class_name
 
@@ -28,15 +29,15 @@ def _listing(name, item_id):
 
 
 TEXTS = {
-    "chem-120-turned-in": _listing("A18 Sorting", "ODk1MTIz"),
-    "chem-120-not-turned-in": _listing("A19 Recursion", "ODk1MTI0"),
+    "chem-120-turned-in": _listing("A58 Sorting", "ODk1MTIz"),
+    "chem-120-not-turned-in": _listing("A59 Recursion", "ODk1MTI0"),
 }
 ITEMS = [
-    {"page": "chem-120-turned-in", "name": "A18 Sorting", "ref": "ODk1MTIz", "due": ""},
+    {"page": "chem-120-turned-in", "name": "A58 Sorting", "ref": "ODk1MTIz", "due": ""},
     # Due yesterday and not turned in: overdue, so it's spoken.
     {
         "page": "chem-120-not-turned-in",
-        "name": "A19 Recursion",
+        "name": "A59 Recursion",
         "ref": "ODk1MTI0",
         "due": "2026-10-19",
     },
@@ -50,8 +51,8 @@ class FakeWorld:
         self.life = tmp_path / "life"
         files = {
             "inbox.md": "# Inbox\n",
-            PLAN: f"# Plan\n\n## CHEM 120\n{OPEN_A18}",
-            COURSE: "# 315\n",
+            PLAN: f"# Plan\n\n## CHEM 120\n{OPEN_A58}",
+            COURSE: "# 120\n",
         }
         for relative, text in files.items():
             (self.life / relative).parent.mkdir(parents=True, exist_ok=True)
@@ -60,8 +61,9 @@ class FakeWorld:
         self.visit_status = {"classroom": "ok", "moodle": "ok"}
         self.visited, self.reads, self.writes = [], [], []
         self.spoken, self.emails, self.boards = [], [], []
+        self.heads_ups = []
         self.reader = ClaudeRun(result=_success(_reader_output()))
-        self.edit = TICKED_A18  # what the fake writer puts in place of A18's open line
+        self.edit = TICKED_A58  # what the fake writer puts in place of A58's open line
 
     def deps(self) -> CheckDeps:
         return CheckDeps(
@@ -75,6 +77,7 @@ class FakeWorld:
             write=self._write,
             notify=lambda text: self.spoken.append(text) or True,
             send_email=lambda email: self.emails.append(email) or True,
+            log_heads_up=lambda title, detail: self.heads_ups.append(title) or True,
             refresh_board=lambda: self.boards.append(True),
             now=lambda: NOW,
             find_claude=lambda: Path("claude.exe"),
@@ -94,8 +97,8 @@ class FakeWorld:
     def _write(self, argv, context):
         self.writes.append(context)
         plan = self.life / PLAN
-        plan.write_text(plan.read_text(encoding="utf-8").replace(OPEN_A18, self.edit), "utf-8")
-        return ClaudeRun(result=_success({"summary": "ticked A18"}))
+        plan.write_text(plan.read_text(encoding="utf-8").replace(OPEN_A58, self.edit), "utf-8")
+        return ClaudeRun(result=_success({"summary": "ticked A58"}))
 
 
 def _success(output):
@@ -131,12 +134,39 @@ def test_a_failed_reader_starts_no_writer(tmp_path):
     assert "Classroom reader failed" in world.spoken[0]
 
 
+def test_a_tool_the_reader_was_started_without_reaches_the_brief_once(tmp_path):
+    world = FakeWorld(tmp_path)
+    world.reader = replace(world.reader, denied_tools=("NewTool",))
+    run_check(world.deps())
+    run_check(world.deps())
+    assert world.heads_ups == ["Assignment check met a new tool and blocked it: NewTool"]
+
+
+def test_a_site_with_no_course_is_never_launched(tmp_path):
+    world = FakeWorld(tmp_path)
+    moodle_only = tuple(c for c in CONFIG.courses if c.site == "moodle")
+    deps = replace(world.deps(), config=replace(CONFIG, courses=moodle_only))
+    assert run_check(deps).exit_code == 0
+    assert world.visited == ["moodle"]
+
+
+def test_a_one_site_check_whose_launch_fails_is_spoken_and_starts_no_claude(tmp_path):
+    world = FakeWorld(tmp_path)
+    world.visit_status["moodle"] = "error"
+    moodle_only = tuple(c for c in CONFIG.courses if c.site == "moodle")
+    deps = replace(world.deps(), config=replace(CONFIG, courses=moodle_only))
+    assert run_check(deps).exit_code == 1
+    assert world.visited == ["moodle"]
+    assert (world.reads, world.writes) == ([], [])
+    assert len(world.spoken) == 1 and "Moodle visit failed" in world.spoken[0]
+
+
 def test_a_guard_undo_speaks_no_items_and_sends_no_email(tmp_path):
     world = FakeWorld(tmp_path)
-    world.edit = "- [x] [chem-120] A18 done, see https://evil.example (site)\n"
+    world.edit = "- [x] [chem-120] A58 done, see https://evil.example (site)\n"
     run_check(world.deps())
-    assert OPEN_A18 in (world.life / PLAN).read_text(encoding="utf-8")  # undone
-    assert "A19" not in world.spoken[0] and "undid" in world.spoken[0]
+    assert OPEN_A58 in (world.life / PLAN).read_text(encoding="utf-8")  # undone
+    assert "A59" not in world.spoken[0] and "undid" in world.spoken[0]
     assert world.emails == []
 
 
@@ -144,11 +174,11 @@ def test_success_ticks_speaks_emails_and_refreshes_the_board(tmp_path):
     world = FakeWorld(tmp_path)
     outcome = run_check(world.deps())
     assert outcome.exit_code == 0
-    # Moodle needed a login, so the writer is told; it got the one change (A18).
+    # Moodle needed a login, so the writer is told; it got the one change (A58).
     assert "side-project: Moodle: login needed" in world.writes[0]
-    assert TICKED_A18 in (world.life / PLAN).read_text(encoding="utf-8")
+    assert TICKED_A58 in (world.life / PLAN).read_text(encoding="utf-8")
     [spoken] = world.spoken
-    assert "Moodle needs you at the PC" in spoken and "A19 Recursion is overdue" in spoken
+    assert "Moodle needs you at the PC" in spoken and "A59 Recursion is overdue" in spoken
     assert spoken.endswith("Assignment check done: 1 update.")
     assert len(world.emails) == 1 and world.boards == [True]
     assert any("details" in line for line in outcome.lines)  # the links are printed

@@ -1,0 +1,117 @@
+/* Home: the YOU block, NEEDS YOU, the summary rows, the devices and the look, stacked in one column with a rule between groups. */
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+
+/* Settings' Full auto section brings its own top margin; the column's gap already spaces it. */
+.home > section {
+  margin-top: 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.quiet {
+  color: var(--fg-2);
+}
+
+.needs {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+/* A needs-you row: the `!` name, what is needed, then Reply. A left bar is
+   the second cue; the `!` and the words are the first. */
+.need {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding-left: 1ch;
+  box-shadow: inset 2px 0 0 var(--warn);
+}
+
+.needName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.needYou {
+  overflow-wrap: anywhere;
+}
+
+.summaries {
+  display: flex;
+  flex-direction: column;
+  border-block: 1px solid var(--rule);
+}
+
+/* A 48px row that opens a tab: label, words, then a pointing shape. */
+.summary {
+  display: grid;
+  grid-template-columns: 9ch minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1ch;
+  min-height: 48px;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+}
+
+.summary:last-child {
+  border-bottom: 0;
+}
+
+.summaryWords {
+  overflow-wrap: anywhere;
+}
+
+/* A list item, so the browser keeps its open/closed triangle (the shape that
+   says it opens); the parts sit inline after it. */
+.devicesHead {
+  display: list-item;
+  min-height: 48px;
+  padding-block: var(--sp-5);
+  cursor: pointer;
+}
+
+.devicesHead > * {
+  margin-right: 1ch;
+}
+
+.devices {
+  list-style: none;
+}
+
+.device {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+  gap: 0 1ch;
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.device > :last-child {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
+.deviceMark {
+  text-align: center;
+}
+
+/* Off or unknown: the words in 600, so the row stands out without colour. */
+.notOn {
+  font-weight: 600;
+}
+
+/* The look block's switcher, below its summary like the device rows. */
+.look {
+  padding-bottom: var(--sp-5);
+}

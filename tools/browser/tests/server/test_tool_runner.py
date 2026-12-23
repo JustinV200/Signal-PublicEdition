@@ -90,3 +90,22 @@ async def test_failed_scrub_withholds_the_text_but_keeps_the_duo_notice(
         assert str(raised.value) == f"{expected}\n\nTab 0 is showing a Duo two-factor prompt"
     finally:
         await ctx.session.close()
+
+
+class CountingLive:
+    def __init__(self):
+        self.calls = []
+
+    def refresh(self, ctx):
+        self.calls.append(ctx)
+
+
+@pytest.mark.asyncio
+async def test_each_run_refreshes_the_live_gates_once(tmp_path):
+    ctx, live = build_ctx(tmp_path), CountingLive()
+    runner = ToolRunner(ctx, live)
+
+    await runner.run("t", returns, "a")
+    await runner.run("t", returns, "b")
+
+    assert live.calls == [ctx, ctx]

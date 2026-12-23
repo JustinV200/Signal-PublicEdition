@@ -1,0 +1,190 @@
+/* A subagent's transcript in Home's sheet: its head, the scrolling list, the read-only foot.
+   Every state is a word first (a shape only repeats it). Transcript text wraps and never scrolls
+   sideways. Tokens only; controls are 44px tall under 720px. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4) var(--sp-6);
+  padding: var(--sp-5) var(--gutter);
+  border-bottom: var(--border-width) solid var(--rule);
+}
+
+.headTitle {
+  min-width: 0;
+}
+
+.headTitle h1 {
+  margin: 0;
+  font: 650 calc(var(--font-body) * 1.6) / 1.15 var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-5);
+  margin: var(--sp-2) 0 0;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.chip {
+  padding: 0 var(--sp-4);
+  border-radius: var(--radius-control);
+  background: var(--bg-3);
+}
+
+/* The body's third row: a scroller that fills it. */
+.view {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.scroller {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-5) var(--gutter);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* Show earlier, and the live or finished line, above the first step. */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-5);
+  margin-bottom: var(--sp-4);
+}
+
+.live {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--error);
+}
+
+.list {
+  display: grid;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  min-width: 0;
+  padding-left: var(--sp-4);
+  border-left: var(--border-width) solid var(--rule);
+}
+
+.entryHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-4);
+}
+
+.label {
+  font-weight: 600;
+}
+
+.time {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* Plain text in all kinds: line breaks kept, long words and paths broken, never a scrollbar. */
+.text {
+  margin: var(--sp-1) 0 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+}
+
+.result summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-4);
+  min-height: var(--row);
+  color: var(--fg-2);
+  cursor: pointer;
+}
+
+.errorSummary {
+  color: var(--error);
+}
+
+.result .text {
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+}
+
+/* Loading, no transcript yet, can't read, gone. */
+.note {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--gutter);
+  color: var(--fg-2);
+}
+
+.note p {
+  margin: 0;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-5);
+  padding: var(--sp-4) var(--gutter) var(--sp-5);
+  border-top: var(--border-width) solid var(--rule);
+}
+
+.foot p {
+  margin: 0;
+  min-width: 0;
+  color: var(--fg-2);
+}
+
+@media (max-width: 720px) {
+  .head,
+  .scroller,
+  .note,
+  .foot {
+    padding-inline: var(--sp-5);
+  }
+  .headTitle h1 {
+    font-size: calc(var(--font-body) * 1.25);
+  }
+  .head button,
+  .top button,
+  .error button,
+  .note button,
+  .foot button {
+    min-height: 44px;
+  }
+  .result summary {
+    min-height: 44px;
+    align-items: center;
+  }
+}

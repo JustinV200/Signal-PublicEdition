@@ -12,6 +12,7 @@ from signal_console.health.row import ATTENTION, FAIL, OK, RECENT_WINDOW, SETUP_
 from signal_console.paths import HUB_LOG_FILE
 from signal_console.state_files import read_json
 from signal_console.status import WHITEBOARD_DAEMON_FILE, parse_hub_line
+from signal_console.venv_marker import is_behind
 
 # Only the end of hub.log is read: its last run's errors are near the end.
 HUB_LOG_TAIL_BYTES = 64 * 1024
@@ -36,6 +37,16 @@ def edge_row(paths: HealthPaths) -> HealthRow:
     words = f"Edge isn't at {paths.edge_path}, so console open can't make the console's window."
     fix = "Install Microsoft Edge (it comes with Windows), then run console open again."
     return HealthRow("edge", "Microsoft Edge", FAIL, "missing", words, fix)
+
+
+def venv_rows(paths: HealthPaths) -> list[HealthRow]:
+    """Attention when the console's venv marker differs from its uv.lock; no row otherwise
+    (a missing marker, from a venv made before the marker existed, says nothing)."""
+    if not is_behind(paths.tool_root):
+        return []
+    words = "The console's packages are older than its uv.lock."
+    fix = "venv behind uv.lock: run `setup sync console`"
+    return [HealthRow("venv", "Console packages", ATTENTION, "behind", words, fix)]
 
 
 def whiteboard_row(paths: HealthPaths) -> HealthRow:

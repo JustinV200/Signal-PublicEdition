@@ -262,11 +262,11 @@ source = { editable = "." }
 dependencies = [
     { name = "cryptography" },
     { name = "signal-confirm" },
-    { name = "winrt-runtime" },
-    { name = "winrt-windows-foundation" },
-    { name = "winrt-windows-security-credentials" },
-    { name = "winrt-windows-security-cryptography" },
-    { name = "winrt-windows-storage-streams" },
+    { name = "winrt-runtime", marker = "sys_platform == 'win32'" },
+    { name = "winrt-windows-foundation", marker = "sys_platform == 'win32'" },
+    { name = "winrt-windows-security-credentials", marker = "sys_platform == 'win32'" },
+    { name = "winrt-windows-security-cryptography", marker = "sys_platform == 'win32'" },
+    { name = "winrt-windows-storage-streams", marker = "sys_platform == 'win32'" },
 ]
 
 [package.dev-dependencies]
@@ -281,11 +281,11 @@ dev = [
 requires-dist = [
     { name = "cryptography", specifier = "==50.0.2" },
     { name = "signal-confirm", editable = "../../packages/confirm" },
-    { name = "winrt-runtime", specifier = "==3.2.1" },
-    { name = "winrt-windows-foundation", specifier = "==3.2.1" },
-    { name = "winrt-windows-security-credentials", specifier = "==3.2.1" },
-    { name = "winrt-windows-security-cryptography", specifier = "==3.2.1" },
-    { name = "winrt-windows-storage-streams", specifier = "==3.2.1" },
+    { name = "winrt-runtime", marker = "sys_platform == 'win32'", specifier = "==3.2.1" },
+    { name = "winrt-windows-foundation", marker = "sys_platform == 'win32'", specifier = "==3.2.1" },
+    { name = "winrt-windows-security-credentials", marker = "sys_platform == 'win32'", specifier = "==3.2.1" },
+    { name = "winrt-windows-security-cryptography", marker = "sys_platform == 'win32'", specifier = "==3.2.1" },
+    { name = "winrt-windows-storage-streams", marker = "sys_platform == 'win32'", specifier = "==3.2.1" },
 ]
 
 [package.metadata.requires-dev]

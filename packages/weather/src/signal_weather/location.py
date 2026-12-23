@@ -72,13 +72,13 @@ def place_from_answer(answer: Any) -> Place:
 
 
 def locate(
-    cache_path: Path, fallback: Place, lookup: Callable[[], Place] = lookup_place
-) -> tuple[Place, str | None]:
+    cache_path: Path, fallback: Place | None, lookup: Callable[[], Place] = lookup_place
+) -> tuple[Place | None, str | None]:
     """Where this PC is now: a fresh lookup, else the last one found, else `fallback`.
 
     Args:
         cache_path: The last place found (a small JSON file, written atomically).
-        fallback: Used when the lookup fails and nothing is cached.
+        fallback: Used when the lookup fails and nothing is cached (None: no known place).
         lookup: Finds the place; tests pass a fake.
 
     Returns:

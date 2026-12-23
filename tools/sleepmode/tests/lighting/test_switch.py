@@ -1,5 +1,6 @@
 """Tests for Lighting: which backends run, overrun and broken-config handling, on fakes."""
 
+import subprocess
 import threading
 from collections.abc import Sequence
 from pathlib import Path
@@ -9,6 +10,8 @@ from support.openrgb_fakes import FakeDevice, FakeMode, FakeOpenRgb, FakeProfile
 
 from sleepmode.config import DAY_PROFILE
 from sleepmode.lighting import Lighting
+
+pytestmark = pytest.mark.usefixtures("windows_lighting")
 
 OFF_ARGV = ("vendor-cli", "--lights", "off")
 RESTORE_ARGV = ("vendor-cli", "--lights", "on")
@@ -105,3 +108,19 @@ def test_a_broken_config_leaves_the_lights_at_sleep_but_wake_restores(tmp_path: 
     # Lights dark all day are the worse mistake, so wake falls back to the defaults.
     assert server.loaded == [DAY_PROFILE]
     assert "left alone" in off.notes[0] and "default settings" in restore.notes[0]
+
+
+@pytest.mark.parametrize("failure", ["command fails", "command hangs", "broken config"])
+def test_a_restore_that_may_work_again_says_it_failed(tmp_path: Path, failure: str) -> None:
+    config_path = tmp_path / "sleepmode.toml"
+    config_path.write_text("[lighting]\nenabeld = 1\n" if failure == "broken config" else COMMANDS)
+
+    def run(argv: Sequence[str], timeout_s: float) -> None:
+        if failure == "command hangs":
+            raise subprocess.TimeoutExpired(argv, timeout_s)
+        raise OSError("not found")
+
+    server = make_server()
+    server.profiles.append(FakeProfile(DAY_PROFILE))
+    lighting = Lighting(config_path, open_session=server.opener(), run=run)
+    assert lighting.restore().has_failed

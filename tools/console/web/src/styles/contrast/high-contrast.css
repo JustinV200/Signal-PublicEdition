@@ -1,0 +1,21 @@
+/* High contrast (spec 7.13, plan D14): a layer over any theme, switched on by
+   data-contrast="high" on <html>. Secondary text takes the full text colour,
+   hairlines take the border colour, borders thicken, focus rings widen, and
+   glow, the HUD grid and any frosting go (solid sheets only). A theme whose
+   state colours don't reach 7:1 on its surfaces refines them in its own
+   file, under
+   :root[data-theme="<slug>"][data-contrast="high"] in the theme-contrast
+   layer, which comes after this one (tokens.css sets the layer order). */
+@layer contrast {
+  :root[data-contrast="high"] {
+    --fg-2: var(--fg);
+    --fg-3: var(--fg);
+    --rule: var(--border);
+    --border-width: 3px;
+    --focus-width: 5px;
+    --glow: transparent;
+    --grid: transparent;
+    --frost-fill: 100%;
+    --frost-blur: none;
+  }
+}

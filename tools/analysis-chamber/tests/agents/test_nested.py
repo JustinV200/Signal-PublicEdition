@@ -95,8 +95,8 @@ def test_checks_keep_only_schema_fields():
 async def test_searcher_may_search_and_fails_on_denial_or_nothing(ctx, structured, denied, ok):
     runner = FakeRunner(TurnResult("s", "", False, structured, permission_denied=denied))
     searcher = SdkSearcher("sonnet", ctx.run_dir, runner)
-    options = searcher._options
-    assert options.permission_mode == "bypassPermissions" and options.tools == ["WebSearch"]
+    assert searcher._options.permission_mode == "bypassPermissions"
+    assert searcher._options.tools == ["WebSearch"] and searcher._options.verbatim_prompts
     if ok:
         assert await searcher("q") == structured["results"]
         return
@@ -177,7 +177,7 @@ async def test_signup_saves_checked_key_and_never_returns_it(
     if env_before is not None:
         env.write_text(env_before, newline="\n")
     runner = FakeRunner(TurnResult("s", "", False, structured))
-    signup = SdkSignup(ctx, runner, lambda session_id, directory: None)
+    signup = SdkSignup(ctx, runner, lambda session_id, directory: None, model="sonnet")
     reply = await signup("FRED", "https://fred.org/signup", "FRED_API_KEY")
     assert reply["status"] == status and set(reply) == {"env_var", "status", "note"}
     assert "abcd1234" not in str(reply)
@@ -198,7 +198,7 @@ async def test_signup_saves_checked_key_and_never_returns_it(
 async def test_signup_picks_one_browser(ctx, configured, chosen):
     write_mcp_json(ctx.config.repo_root, "mail", *configured)
     runner = FakeRunner(TurnResult("s", "", False, {"status": "needs_payment"}))
-    reply = await SdkSignup(ctx, runner, lambda session_id, directory: None)(
+    reply = await SdkSignup(ctx, runner, lambda session_id, directory: None, model="sonnet")(
         "FRED", "https://fred.org/s", "FRED_API_KEY"
     )
     if chosen is None:
@@ -217,7 +217,10 @@ async def test_signup_turns_any_session_crash_into_failed(ctx):
 
     deleted: list[tuple] = []
     signup = SdkSignup(
-        ctx, CrashingRunner(), lambda sid, directory: deleted.append((sid, directory))
+        ctx,
+        CrashingRunner(),
+        lambda sid, directory: deleted.append((sid, directory)),
+        model="sonnet",
     )
     reply = await signup("FRED", "https://fred.org/s", "FRED_API_KEY")
     assert reply["status"] == "failed" and GOOD_KEY not in str(reply)
@@ -233,7 +236,9 @@ async def test_signup_deletes_its_own_transcript_and_logs_no_key(ctx, caplog):
         deleted.append(session_id)
         raise FileNotFoundError(f"{GOOD_KEY} not found")
 
-    reply = await SdkSignup(ctx, runner, failing_delete)("FRED", "https://f.org", "FRED_API_KEY")
+    reply = await SdkSignup(ctx, runner, failing_delete, model="sonnet")(
+        "FRED", "https://f.org", "FRED_API_KEY"
+    )
     assert reply["status"] == "ok"
     assert deleted == [runner.calls[0][0].session_id]  # the id the session was started with
     assert "transcript" in caplog.text and GOOD_KEY not in caplog.text
@@ -279,7 +284,7 @@ def test_env_var_name_table(monkeypatch, name, allowed):
 @pytest.mark.asyncio
 async def test_signup_refuses_a_reserved_name_before_any_session(ctx):
     runner = FakeRunner(TurnResult("s", "", False, {"status": "ok", "key": GOOD_KEY}))
-    reply = await SdkSignup(ctx, runner)("x", "https://x.org", "HTTPS_PROXY")
+    reply = await SdkSignup(ctx, runner, model="sonnet")("x", "https://x.org", "HTTPS_PROXY")
     assert reply["status"] == "bad_request" and runner.calls == []
     with pytest.raises(ValueError):
         append_env_var(ctx.config.repo_root / ".env", "PYTHONPATH_KEY", GOOD_KEY)
@@ -289,5 +294,7 @@ async def test_signup_refuses_a_reserved_name_before_any_session(ctx):
 async def test_signup_fails_safely_with_no_mail_account(ctx):
     runner = FakeRunner(TurnResult("s", "", False, {"status": "ok", "key": GOOD_KEY}))
     ctx = replace(ctx, config=replace(ctx.config, signup_mail_account=""))
-    reply = await SdkSignup(ctx, runner)("FRED", "https://fred.org/s", "FRED_API_KEY")
+    reply = await SdkSignup(ctx, runner, model="sonnet")(
+        "FRED", "https://fred.org/s", "FRED_API_KEY"
+    )
     assert reply["status"] == "no_account" and runner.calls == []

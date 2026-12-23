@@ -11,7 +11,11 @@ from collections.abc import Sequence
 
 from claude_sessions.approvals import PermissionModeError
 from claude_sessions.cli.daemon_commands import add_daemon_commands
+from claude_sessions.cli.land_command import add_land_command
+from claude_sessions.cli.life_sync_command import add_life_sync_command
 from claude_sessions.cli.local_commands import add_local_commands
+from claude_sessions.cli.room_request_command import add_room_request_command
+from claude_sessions.cli.room_run_command import add_room_run_command
 from claude_sessions.config import SettingsError, load_settings
 from claude_sessions.ipc import (
     DaemonNotRunningError,
@@ -20,6 +24,7 @@ from claude_sessions.ipc import (
     ProtocolError,
 )
 from claude_sessions.repos import RepoNotFoundError
+from claude_sessions.repos.worktrees import WorktreeError
 
 EXIT_USER_ERROR = 2
 # Conventional exit code for a process ended by Ctrl+C (128 + SIGINT).
@@ -29,6 +34,7 @@ LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 _USER_ERRORS = (
     SettingsError,
     RepoNotFoundError,
+    WorktreeError,
     PermissionModeError,
     ProtocolError,
     DaemonRequestError,
@@ -52,6 +58,10 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     add_local_commands(subparsers)
     add_daemon_commands(subparsers)
+    add_land_command(subparsers)
+    add_life_sync_command(subparsers)
+    add_room_run_command(subparsers)
+    add_room_request_command(subparsers)
     return parser
 
 

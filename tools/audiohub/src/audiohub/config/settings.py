@@ -8,19 +8,24 @@ and fields declared with `one_of()` are checked against their allowed values.
 
 from dataclasses import dataclass, field
 
-from signal_modelchoice import EFFORT_LEVELS, MODEL_ALIASES
-
 from audiohub.config.paths import BRIEF_AWAY_PATH, SLEEPMODE_STATE_PATH
-from audiohub.config.validation import bounded, one_of
+from audiohub.config.validation import bounded, check_device_spec, one_of
 
 # Values accepted by [music] backend. "auto" = Spotify Web API, falling back to
-# the Windows media session for play/pause/skip when Spotify can't be used.
+# the system's media controls (Windows media session, or MPRIS on Linux) for
+# play/pause/skip when Spotify can't be used. "smtc" means those controls only.
 MUSIC_BACKENDS: tuple[str, ...] = ("auto", "spotify", "smtc")
 
 
 @dataclass(frozen=True)
 class AudioSettings:
-    """Which sound devices to use: a name substring, a device index, or None for the default.
+    """Which sound devices to use: "auto", a device name substring, or a device index.
+
+    "auto" picks the last-connected Bluetooth headset, else the system default,
+    and follows a headset as it connects or disconnects. A named device that
+    isn't present falls back the same way, with a logged note. On Linux `auto`
+    follows the system default (WirePlumber switches it to a new Bluetooth
+    headset), and a named device must be listed under a supported host API.
 
     `barge_in` keeps the mic live while Claude speaks, so the user can cut in
     with "stop" or "Hey Claude, ..."; False mutes it then (half-duplex).
@@ -34,13 +39,22 @@ class AudioSettings:
     chime when a wake phrase is accepted, at `wake_chime_volume` (peak, 0-1).
     """
 
-    input_device: str | int | None = None
-    output_device: str | int | None = None
+    input_device: str | int = "auto"
+    output_device: str | int = "auto"
     barge_in: bool = True
     echo_tail_s: float = bounded(2.0, minimum=0.0, maximum=10.0)
     reply_after_s: float = bounded(1.3, minimum=0.0, maximum=10.0)
     wake_chime: bool = True
     wake_chime_volume: float = bounded(0.45, minimum=0.0, maximum=1.0)
+
+    def __post_init__(self) -> None:
+        """Reject a blank device name or a negative index.
+
+        Raises:
+            ConfigError: If `input_device` or `output_device` is invalid.
+        """
+        for key in ("input_device", "output_device"):
+            check_device_spec(getattr(self, key), f"audio.{key}")
 
 
 @dataclass(frozen=True)
@@ -85,53 +99,6 @@ class TtsSettings:
     voice: str = "bm_george"
     speed: float = bounded(1.0, minimum=0.5, maximum=2.0)
     lang: str = "en-gb"
-
-
-@dataclass(frozen=True)
-class BrainSettings:
-    """The Claude Code session the user talks to.
-
-    `model` and `effort` are always passed to the CLI explicitly. Voice loads
-    the repo's local settings, so leaving them unset would hand it whatever
-    model and effort the console last picked for new orchestrator sessions.
-    The console's voice pick (brain-choice.json) overrides both per turn.
-
-    `turn_stall_timeout_s` is how long a turn may show no activity at all (no
-    text, tool call or tool result) before the brain gives up on it, so a lost
-    result can't wedge the voice loop.
-    """
-
-    model: str = one_of("sonnet", MODEL_ALIASES)
-    effort: str = one_of("low", EFFORT_LEVELS)
-    # Voice is a thin, fast layer (music, whiteboard, brief, quick lookups); any
-    # other tool call is refused quietly and handed to the main Signal session
-    # (see brain/permissions/gate.py). These run without a question: exact tool
-    # names, then MCP servers (by exact name) whose every tool may run.
-    auto_allow_tools: tuple[str, ...] = (
-        "Read",
-        "Glob",
-        "Grep",
-        "WebSearch",
-        "mcp__mail__mail_accounts",
-        "mcp__mail__mail_search",
-        "mcp__mail__mail_read",
-        "mcp__mail__mail_thread",
-        "mcp__sessions__list_sessions",
-        "mcp__sessions__list_managed_sessions",
-        "mcp__sessions__list_repos",
-        "mcp__sessions__session_status",
-        # The brief, minus brief_log and brief_undo: text voice reads (mail, the
-        # web) mustn't log a trusted brief entry or undo one.
-        "mcp__brief__brief_me",
-        "mcp__brief__brief_get",
-        "mcp__brief__brief_ack",
-        "mcp__brief__brief_resolve",
-        "mcp__brief__away_on",
-        "mcp__brief__away_off",
-        "mcp__brief__away_status",
-    )
-    auto_allow_mcp_servers: tuple[str, ...] = ("audiohub", "whiteboard", "sleepmode")
-    turn_stall_timeout_s: float = bounded(300.0, minimum=1.0)
 
 
 @dataclass(frozen=True)
@@ -213,7 +180,6 @@ class Settings:
     stt: SttSettings = field(default_factory=SttSettings)
     vad: VadSettings = field(default_factory=VadSettings)
     tts: TtsSettings = field(default_factory=TtsSettings)
-    brain: BrainSettings = field(default_factory=BrainSettings)
     kernel: KernelSettings = field(default_factory=KernelSettings)
     wake: WakeSettings = field(default_factory=WakeSettings)
     ipc: IpcSettings = field(default_factory=IpcSettings)

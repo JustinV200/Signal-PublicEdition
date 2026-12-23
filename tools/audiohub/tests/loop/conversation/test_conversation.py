@@ -1,7 +1,7 @@
 """End-to-end tests of Conversation with a real Kernel, KernelServer and VoiceOutput.
 
-The brain, hearing, TTS, speaker, ducker and Sonnet dispatcher are fakes, so
-these run fast and offline. They cover the flows that matter: wake -> brain ->
+The relay to main, hearing, TTS, speaker, ducker and Sonnet dispatcher are fakes, so
+these run fast and offline. They cover the flows that matter: wake -> main ->
 kernel -> speech with the mic paused (barge-in off), "Claude, stop",
 notifications over IPC, and music restored on shutdown.
 """
@@ -14,9 +14,9 @@ import time
 
 import pytest
 
-from audiohub.brain import ReplyText
 from audiohub.kernel import send_notification
 from audiohub.loop import HubStartError
+from audiohub.main_link import DaemonError, ReplyText
 
 HOST = "127.0.0.1"
 
@@ -27,7 +27,7 @@ async def test_wake_request_is_answered_aloud_with_mic_paused(fakes, make_hub):
     async with make_hub(barge_in=False) as hub:
         hub.hearing.hear("Hey Claude, what's the weather like in London today?")
         await fakes.wait_until(lambda: "You said" in hub.spoken)
-        assert hub.brain.requests == ["what's the weather like in London today?"]
+        assert hub.relay.requests == ["what's the weather like in London today?"]
         assert hub.spoken == "You said: what's the weather like in London today?"
         assert hub.mic_paused_during_play == [True]
         await fakes.wait_until(lambda: not hub.hearing.paused)
@@ -47,7 +47,7 @@ async def test_speech_without_wake_phrase_is_ignored_until_follow_up(fakes, make
         hub.hearing.hear("And tomorrow?", started_at=time.monotonic())
         hub.hearing.hear("Pass the salt.", started_at=time.monotonic())
         await fakes.wait_until(lambda: "tomorrow" in hub.spoken)
-    assert hub.brain.requests == ["hello.", "And tomorrow?"]
+    assert hub.relay.requests == ["hello.", "And tomorrow?"]
     assert hub.status_text.count("ignored: no wake phrase") == 2
 
 
@@ -55,21 +55,45 @@ async def test_speech_without_wake_phrase_is_ignored_until_follow_up(fakes, make
 async def test_stop_interrupts_and_mutes_the_rest_of_the_turn(fakes, make_hub):
     rest_of_turn = asyncio.Event()
 
-    async def slow_script(request, brain):
+    async def slow_script(request, relay):
         await rest_of_turn.wait()
         yield ReplyText("Here is the long answer.")
         yield fakes.DONE
 
-    async with make_hub(fakes.Brain(slow_script)) as hub:
+    async with make_hub(fakes.Relay(slow_script)) as hub:
         hub.hearing.hear("Claude, tell me everything.")
         await fakes.wait_until(lambda: "thinking" in hub.status_text)
         hub.hearing.hear("Claude, stop.")
-        await fakes.wait_until(lambda: hub.brain.interrupt_count == 1)
+        await fakes.wait_until(lambda: hub.relay.interrupt_count == 1)
         rest_of_turn.set()  # the SDK still flushes text after an interrupt
         await fakes.wait_until(lambda: "turn done" in hub.status_text)
         await asyncio.sleep(0.05)
     assert "long answer" not in hub.spoken
     assert "cancelled" in hub.status_text
+
+
+@pytest.mark.asyncio
+async def test_a_failed_stop_keeps_the_hub_listening(fakes, make_hub):
+    # Regression: a DaemonError from the interrupt call ended the whole hub.
+    rest_of_turn = asyncio.Event()
+
+    async def script(request, relay):
+        if request == "tell me everything.":
+            await rest_of_turn.wait()
+        yield ReplyText(f"You said: {request}")
+        yield fakes.DONE
+
+    relay = fakes.Relay(script)
+    relay.interrupt_error = DaemonError("Couldn't interrupt session")
+    async with make_hub(relay) as hub:
+        hub.hearing.hear("Claude, tell me everything.")
+        await fakes.wait_until(lambda: "thinking" in hub.status_text)
+        hub.hearing.hear("Claude, stop.")
+        await fakes.wait_until(lambda: "cancelled" in hub.status_text)
+        rest_of_turn.set()
+        hub.hearing.hear("Claude, what time is it?")
+        await fakes.wait_until(lambda: "what time is it" in hub.spoken)
+    assert "everything" not in hub.spoken
 
 
 @pytest.mark.parametrize("is_cut", [True, False])
@@ -90,7 +114,7 @@ async def test_a_stop_leaves_the_follow_up_window_shut(fakes, make_hub, is_cut):
         await fakes.wait_until(lambda: "cancelled" in hub.status_text and not hub.hearing.paused)
         hub.hearing.hear("Pass the salt.", started_at=time.monotonic())
         await fakes.wait_until(lambda: "ignored: no wake phrase" in hub.status_text)
-    assert hub.brain.requests == ["read me a story."]
+    assert hub.relay.requests == ["read me a story."]
 
 
 @pytest.mark.asyncio
@@ -107,7 +131,23 @@ async def test_shutdown_mid_speech_restores_music_and_closes_everything(fakes, m
             assert reply == {"ok": True}
             await asyncio.wait_for(hub.task, 5.0)  # it ends by itself, not cancelled
     await fakes.wait_until(lambda: hub.ducker.calls == ["duck", "restore"])
-    assert hub.brain.closed and hub.dispatcher.closed and hub.hearing.closed
+    assert hub.relay.closed and hub.dispatcher.closed and hub.hearing.closed
+
+
+@pytest.mark.asyncio
+async def test_ipc_preview_speaks_the_sample_in_that_voice(fakes, make_hub):
+    async with make_hub() as hub:
+        request = {"token": hub.token_path.read_text(), "command": "preview", "voice": "bf_emma"}
+        reply = await asyncio.to_thread(_send_line, hub.parts.server.port, request)
+        assert reply == {"ok": True}
+        await fakes.wait_until(
+            lambda: any(
+                text.startswith("This is Emma.") and voice == "bf_emma"
+                for text, voice in hub.synthesizer.calls
+            )
+        )
+        # The mic was paused while it played, so it can't take the sample for the owner.
+        await fakes.wait_until(lambda: hub.hearing.pause_count == 1 and not hub.hearing.paused)
 
 
 def _send_line(port: int, payload: dict) -> dict:

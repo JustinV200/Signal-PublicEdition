@@ -4,10 +4,12 @@ import types
 from dataclasses import dataclass
 
 import pytest
+from vault.models import AddResult as VaultAddResult
 from vault.models import CredentialInfo as VaultCredential
 
 from browser_tool.credentials import (
     VAULT_NOT_INSTALLED,
+    AddResult,
     FillResult,
     LazyVaultFiller,
     VaultUnavailableError,
@@ -39,6 +41,11 @@ def fake_vault_module() -> types.ModuleType:
     credential = VaultCredential(
         id="gh", name="GitHub", origins=("https://github.com",), username_hint="j***"
     )
+
+    async def request_login_add(credential_id, name, origin):
+        return VaultAddResult(ok=True, reason="added", credential_id=credential_id)
+
+    module.request_login_add = request_login_add
     module.list_credentials = lambda: [credential]
     module.fill_login = fill_login
     module.has_filled_fields = has_filled_fields
@@ -53,6 +60,8 @@ async def test_missing_vault_reports_not_installed():
         filler.list_credentials()
     with pytest.raises(VaultUnavailableError):
         await filler.fill_login(None, "gh")
+    with pytest.raises(VaultUnavailableError):
+        await filler.request_login_add("gh", "GitHub", "https://github.com")
     assert await filler.has_filled_fields(None) is False
     assert filler.scrub(None, "text") == "text"
 
@@ -73,6 +82,9 @@ async def test_vault_module_is_adapted_to_our_types():
         ("https://github.com",),
     )
     assert await filler.fill_login(None, "gh", submit=True) == FillResult(ok=True, reason="filled")
+    assert await filler.request_login_add("gh", "GitHub", "https://github.com") == AddResult(
+        ok=True, reason="added", credential_id="gh"
+    )
     assert await filler.has_filled_fields(None) is True
     assert filler.scrub(None, "my pw") == "my [x]"
 

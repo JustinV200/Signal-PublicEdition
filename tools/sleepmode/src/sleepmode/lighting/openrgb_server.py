@@ -1,7 +1,7 @@
 """open_openrgb: connect to OpenRGB's SDK server (127.0.0.1:6742), starting it if it isn't running.
 
 A server sleepmode starts is left running for good: it holds the lighting state, so
-it knows the colours it set (it can't read some devices' colours
+it knows the colours it set (it can't read some devices'
 back), and a later snapshot is right. It runs as `OpenRGB.exe --server
 --startminimized` (openrgb_cli.start_server), so it sits in the tray, and its window
 is where the `day` profile is changed and saved.
@@ -102,6 +102,11 @@ def open_openrgb(exe_path: Path | None) -> OpenRgbSession | None:
     return OpenRgbSession(client, started_server, save_with_cli)
 
 
+def connect_if_running() -> OpenRGBClient | None:
+    """A client of a server that's already up, else None; it never starts OpenRGB."""
+    return _try_connect()
+
+
 def _try_connect() -> OpenRGBClient | None:
     """A client with the device and profile lists loaded, or None if the server isn't up.
 
@@ -133,7 +138,7 @@ def _wait_until_ready(deadline: float) -> OpenRGBClient:
 def _wait_for_devices(client: OpenRGBClient, deadline: float) -> None:
     """Poll the device count until it holds for OPENRGB_SETTLE_S (or the deadline passes).
 
-    The server listens before detection ends (2 of 4 devices at first on this PC).
+    The server listens before detection ends (only some devices may show at first).
     """
     count, since = len(client.devices), time.monotonic()
     while time.monotonic() < deadline:

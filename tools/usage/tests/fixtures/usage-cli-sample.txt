@@ -1,0 +1,24 @@
+You are currently using your subscription to power your Claude Code usage
+
+Current week (all models): 40% used · day 3 of 7 · resets Jan 10, 9am (UTC)
+Current week (Fable): 10% used · resets Jan 10, 9am (UTC)
+
+What's contributing to your usage?
+Approximate · sessions on this machine only · shares overlap
+
+Last 24h · 1000 requests · 10 sessions
+  60%  Check which model "agent-one" subagents use
+  40%  Start fresh when you switch tasks · run /clear
+  20%  Ask Read for less · up to 30k tokens, 100 times
+  10%  Review sessions active over many hours · whole sessions with requests in 8 or more separate hours
+  Top subagents: agent-one 60%, agent-two 2%
+  Top MCP servers: server-one 3%, server-two 2%, server-three 1%
+
+Last 7d · 5000 requests · 50 sessions
+  70%  Check which model "agent-one" subagents use
+  50%  Start fresh when you switch tasks · run /clear
+  20%  Review sessions active over many hours · whole sessions with requests in 8 or more separate hours
+  10%  Ask Read for less · up to 40k tokens, 200 times
+  10%  Run fewer sessions at once · up to 10 at once
+  Top subagents: agent-one 70%, agent-two 4%, agent-three 1%, agent-four 1%
+  Top MCP servers: server-one 5%, server-two 1%

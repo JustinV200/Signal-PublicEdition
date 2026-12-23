@@ -117,7 +117,7 @@ def test_echo_check_covers_sentences_still_audible_through_the_output_lag():
 def test_a_late_utterance_is_checked_against_the_batch_it_was_said_over():
     # Regression: the next batch replaced the last one's window before that
     # batch's final utterance was routed, so it fell back to normal routing
-    # (follow-up window open), and echoes or chatter reached the brain.
+    # (follow-up window open), and echoes or chatter reached main.
     state = _speaking([(10.0, "Here is the plan."), (12.0, "Anything else?")])
     state.speech_finished(now=15.0, spoken_text="Here is the plan. Anything else?")
     state.speech_started()  # the next batch begins while Whisper still works

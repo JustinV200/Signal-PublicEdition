@@ -53,3 +53,28 @@ def test_numbers_are_exact_and_code_owns_the_leveraged_flag(trade_item: Any) -> 
     assert proposal.qty == D("0.1") and proposal.stop == D(9) and proposal.target == D(12)
     assert proposal.is_leveraged_etf and proposal.ev_pct == 5 and proposal.probability == 0.7
     assert trade.thesis.usage_out == "sell" and trade.call_id == "c1"
+
+
+@pytest.mark.parametrize(
+    ("thesis_changes", "expected"),
+    [
+        (
+            {"catalyst": " c ", "why": "w", "risks": "r", "exit_plan": "e", "sizing": "s"},
+            ("c", "w", "r", "e", "s"),
+        ),
+        ({}, ("", "", "", "", "")),
+        ({"catalyst": 42, "why": None}, ("", "", "", "", "")),
+        ({"why": "a\n\n b"}, ("", "a b", "", "", "")),
+        ({"catalyst": "x" * 200}, ("x" * 117 + "...", "", "", "", "")),
+    ],
+)
+def test_reasoning_fields_are_kept_trimmed_or_blank(
+    trade_item: Any, thesis_changes: dict, expected: tuple
+) -> None:
+    """Display-only fields never drop a trade: bad ones become blank, long ones are cut."""
+    item = trade_item()
+    item["thesis"] |= thesis_changes
+    (trade,), dropped = parse_trades([item], "c1")
+    thesis = trade.thesis
+    assert not dropped
+    assert (thesis.catalyst, thesis.why, thesis.risks, thesis.exit_plan, thesis.sizing) == expected

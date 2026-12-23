@@ -27,6 +27,15 @@ class FillResult:
     reason: str
 
 
+@dataclass(frozen=True)
+class AddResult:
+    """Outcome of request_login_add. `reason` is a vault reply code, e.g. "cancelled"."""
+
+    ok: bool
+    reason: str
+    credential_id: str
+
+
 class VaultUnavailableError(Exception):
     """The vault package is not installed or not usable; the message says which."""
 
@@ -46,6 +55,16 @@ class LoginFiller(Protocol):
         self, page: Any, credential_id: str, *, submit: bool = False
     ) -> FillResult:
         """Fill (and optionally submit) the login form on `page` for `credential_id`.
+
+        Raises:
+            VaultUnavailableError: If there is no usable vault.
+        """
+        ...
+
+    async def request_login_add(self, credential_id: str, name: str, origin: str) -> AddResult:
+        """Ask the owner, in the vault's own window, to save a new login.
+
+        The caller never supplies a secret: the owner types it in the vault's window.
 
         Raises:
             VaultUnavailableError: If there is no usable vault.

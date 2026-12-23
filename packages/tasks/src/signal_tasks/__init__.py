@@ -1,11 +1,13 @@
-"""Public API of signal_tasks: the orchestrator's task list, its checks, pruning and display order.
+"""Public API of signal_tasks: the task list, its checks, pruning and display order.
 
-The console's `console tasks` CLI writes it; the console's Tasks page and the
-whiteboard's task grid read it, with the usage line from tools/usage.
+The console mirrors the sessions daemon's manager tasks into it; the console's
+Tasks page, `console tasks show` and the whiteboard's task grid read it, with
+the usage line from tools/usage.
 """
 
 from signal_jsonstate import StateFileError
 
+from signal_tasks.mirror import mirror_source
 from signal_tasks.model import (
     STATUS_NUMBERS,
     STATUS_WORDS,
@@ -17,7 +19,14 @@ from signal_tasks.model import (
 from signal_tasks.order import TaskGroups, group_tasks
 from signal_tasks.prune import DONE_KEEP_FOR, DONE_KEEP_MAX, prune
 from signal_tasks.store import TaskChange, TaskList, mark_done, read_tasks, remove_task, set_task
-from signal_tasks.usage import NO_USAGE, UsageSummary, UsageWindow, read_usage
+from signal_tasks.usage import (
+    NO_USAGE,
+    LastReading,
+    SessionUsage,
+    UsageSummary,
+    UsageWindow,
+    read_usage,
+)
 
 __all__ = [
     "DONE_KEEP_FOR",
@@ -25,6 +34,8 @@ __all__ = [
     "NO_USAGE",
     "STATUS_NUMBERS",
     "STATUS_WORDS",
+    "LastReading",
+    "SessionUsage",
     "StateFileError",
     "Task",
     "TaskChange",
@@ -36,6 +47,7 @@ __all__ = [
     "check_task",
     "group_tasks",
     "mark_done",
+    "mirror_source",
     "prune",
     "read_tasks",
     "read_usage",

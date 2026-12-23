@@ -18,9 +18,10 @@ class CliError(Exception):
     """A problem the owner can fix; printed as one line, never with a traceback."""
 
 
-NOT_A_TTY_MESSAGE = (
-    "refusing: stdin is not an interactive terminal. Run this yourself in Windows Terminal, "
-    "PowerShell or cmd (not piped, not from an agent, not Git Bash)."
+NOT_A_TTY_MESSAGE = "refusing: stdin is not an interactive terminal. Run this yourself " + (
+    "in Windows Terminal, PowerShell or cmd (not piped, not from an agent, not Git Bash)."
+    if sys.platform == "win32"
+    else "in your own terminal (not piped, not from an agent)."
 )
 
 

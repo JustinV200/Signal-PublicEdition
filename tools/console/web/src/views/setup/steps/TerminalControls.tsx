@@ -51,7 +51,7 @@ export function TerminalControls({ toolId, stepId, onCheck }: TerminalControlsPr
     }
   };
   const check = async () => {
-    const listed = await checker.run({ command: "list" });
+    const listed = await checker.run({ command: "list", fresh: true });
     onCheck();
     if (!listed) return; // the runner's error shows below
     if (listed.exit !== 0) {

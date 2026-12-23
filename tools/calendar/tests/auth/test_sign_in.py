@@ -1,7 +1,6 @@
 """Tests for sign_in: exactly the two calendar scopes; saves the token only for the right one."""
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -10,8 +9,6 @@ from support.fakes import SECRET_CLIENT_SECRET, SECRET_REFRESH_TOKEN
 
 from calendar_tool.auth import SCOPES, load_sign_in, sign_in
 from calendar_tool.errors import CalendarError
-
-pytestmark = pytest.mark.skipif(os.name != "nt", reason="DPAPI is Windows-only")
 
 # Events read/write, and the calendar list read-only: nothing that can change calendars themselves.
 EXPECTED_SCOPES = {
@@ -32,7 +29,7 @@ def write_client(path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("signed_in_as", "is_saved"),
-    [("owner@example.com", True), ("someone-else@example.com", False)],
+    [("Owner@Example.com", True), ("someone-else@example.com", False)],
 )
 def test_sign_in_asks_only_the_two_scopes_and_checks_the_account(
     tmp_path: Path, signed_in_as: str, is_saved: bool

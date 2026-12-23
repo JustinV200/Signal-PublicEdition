@@ -5,7 +5,8 @@ newline-delimited JSON requests; each valid one becomes an `OutboundMessage`
 submitted to the `Kernel`, and the reply carries its id. While the owner is
 asleep or away (presence.py) a notification is dropped instead, and the reply
 says why, unless it is an urgent note marked ring_through (protocol.py).
-A shutdown request sets `wait_for_shutdown`, which the conversation loop
+A preview request has the hub speak the voice sample in the named voice (the console's
+Preview button). A shutdown request sets `wait_for_shutdown`, which the conversation loop
 awaits to exit cleanly (the console's Voice Stop sends it).
 
 Every request must carry the token the server writes on start (auth_token.py),
@@ -18,6 +19,7 @@ the page can't read the token file anyway.
 import asyncio
 import ipaddress
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from types import TracebackType
 
@@ -28,11 +30,13 @@ from .presence import PresenceFiles
 from .protocol import (
     LINE_END,
     MAX_LINE_BYTES,
+    PreviewRequest,
     ProtocolError,
     ShutdownRequest,
     encode_dropped_reply,
     encode_error_reply,
     encode_ok_reply,
+    encode_preview_reply,
     encode_shutdown_reply,
     parse_request,
 )
@@ -46,6 +50,7 @@ IDLE_TIMEOUT_S = 30.0
 WRITE_TIMEOUT_S = 5.0  # a client that stops reading can't stall its handler
 CLOSE_TIMEOUT_S = 2.0  # how long close() waits for connections to wind down
 MAX_CONNECTIONS = 16  # local notifiers are few; more than this is a runaway client
+PreviewHandler = Callable[[str], None]
 TOO_MANY_CONNECTIONS = "too many connections to the hub; try again shortly"
 
 
@@ -86,6 +91,7 @@ class KernelServer:
         self._writers: set[asyncio.StreamWriter] = set()
         self._presence = presence
         self._shutdown_requested = asyncio.Event()
+        self._preview: PreviewHandler | None = None
 
     @property
     def port(self) -> int:
@@ -97,6 +103,11 @@ class KernelServer:
         if self._server is None:
             raise RuntimeError("KernelServer is not started")
         return self._server.sockets[0].getsockname()[1]
+
+    def set_preview_handler(self, handler: PreviewHandler) -> None:
+        """Say who speaks a preview. The hub's Delivery is built after this server, so it
+        registers itself here; until then a preview request gets an error reply."""
+        self._preview = handler
 
     async def wait_for_shutdown(self) -> None:
         """Return once a client has asked the hub to shut down."""
@@ -190,6 +201,8 @@ class KernelServer:
             logger.info("shutdown requested over kernel IPC")
             self._shutdown_requested.set()
             return encode_shutdown_reply(), True
+        if isinstance(request, PreviewRequest):
+            return self._preview_reply(request.voice)
         quiet_reason = self._presence.quiet_reason() if self._presence else None
         if quiet_reason is not None and not request.ring_through:
             logger.info("dropped notification from %s: %s", request.source, quiet_reason)
@@ -204,6 +217,15 @@ class KernelServer:
         self._kernel.submit(message)
         logger.info("notification %s from %s (%s)", message.id, message.source, message.priority)
         return encode_ok_reply(message.id), True
+
+    def _preview_reply(self, voice: str) -> tuple[bytes, bool]:
+        """Hand a preview to the hub's speaker. It ignores sleep and away on purpose: the
+        owner has just clicked Preview and wants to hear it."""
+        if self._preview is None:
+            return encode_error_reply("this hub can't preview voices"), True
+        self._preview(voice)
+        logger.info("voice preview %s requested", voice)
+        return encode_preview_reply(), True
 
 
 async def _read_line(reader: asyncio.StreamReader) -> bytes:

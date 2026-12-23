@@ -3,6 +3,7 @@
 import io
 import json
 import sys
+import time
 from datetime import timedelta
 
 import pytest
@@ -11,13 +12,16 @@ from usage import statusline
 from usage.store import StateLockTimeoutError
 from usage.times import local_now, to_iso
 
+# A reset a few hours ahead: a bogus far-future one is dropped.
+RESETS_AT = int(time.time()) + 3 * 3600
+
 
 @pytest.mark.parametrize(
     ("raw_input", "expected_line"),
     [
         (b"", statusline.MINIMAL_LINE),
         (
-            b'{"rate_limits":{"five_hour":{"used_percentage":42.4,"resets_at":4000000000}}}',
+            b'{"rate_limits":{"five_hour":{"used_percentage":42.4,"resets_at":%d}}}' % RESETS_AT,
             "5h 42% · wk -- · 0 agents",
         ),
         (b"[1, 2]", "5h -- · wk -- · 0 agents"),
@@ -41,7 +45,7 @@ def test_garbage_stdin_still_prints_a_line_and_exits_zero(
 
 SESSION_INPUT = (
     b'{"session_id": "s1", "rate_limits": '
-    b'{"five_hour": {"used_percentage": 42, "resets_at": 4000000000}}}'
+    b'{"five_hour": {"used_percentage": 42, "resets_at": %d}}}' % RESETS_AT
 )
 
 

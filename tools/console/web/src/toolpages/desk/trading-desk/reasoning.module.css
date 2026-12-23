@@ -1,0 +1,77 @@
+/* A position's reasoning: the one-liner and the More reasoning disclosure; tokens only.
+   State is in words plus the caret, never colour. The toggle rules are copied from
+   agents/fold/fold.module.css, not imported across packages. */
+.reasoning {
+  grid-column: 2 / -1;
+  display: grid;
+  gap: var(--sp-1);
+}
+.line {
+  overflow-wrap: anywhere;
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.75ch;
+  min-height: var(--row);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--fg-2);
+  font: inherit;
+  font-size: var(--font-small);
+  text-align: left;
+  cursor: pointer;
+}
+.toggle:hover .words {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.toggle:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+.caret {
+  display: inline-flex;
+  transition: transform var(--duration) var(--ease-out);
+}
+.toggle[aria-expanded="true"] .caret {
+  transform: rotate(90deg);
+}
+.panel {
+  display: grid;
+  gap: var(--sp-2);
+}
+.panel[hidden] {
+  display: none;
+}
+.sections {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--sp-1) 1.5ch;
+}
+.sections dt {
+  font-weight: 600;
+}
+.sections dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .reasoning {
+    grid-column: 1;
+  }
+  .toggle {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .sections {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    transition: none;
+  }
+}

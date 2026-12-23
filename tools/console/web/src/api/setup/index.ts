@@ -3,6 +3,7 @@
 export { firstJson, jsonDocs, outputParts } from "./jsonDocs";
 export type { OutputPart } from "./jsonDocs";
 export {
+  parseAutostart,
   parseAutoStops,
   parseHealth,
   parseMailSamples,
@@ -13,7 +14,11 @@ export {
   parseTour,
 } from "./parse";
 export { openSetupTerminal, runSetup, SetupBusyError, streamNdjson } from "./run";
+export { getSetupStatus, refreshSetupStatus } from "./status";
+export type { SetupStatus } from "./status";
 export type {
+  AutostartState,
+  AutostartTask,
   AutoStop,
   HealthState,
   MailSample,

@@ -1,0 +1,34 @@
+[
+  {
+    "message_id": "m-1003",
+    "conversation_id": "17",
+    "source_platform": "gm",
+    "sender_id": "1",
+    "body": "On my way",
+    "timestamp_ms": 1794579600000,
+    "status": 1,
+    "is_from_me": true
+  },
+  {
+    "message_id": "m-1002",
+    "conversation_id": "17",
+    "source_platform": "gm",
+    "sender_id": "5",
+    "timestamp_ms": 1794579510000,
+    "status": 100,
+    "is_from_me": false,
+    "media_id": "media-abc",
+    "mime_type": "image/jpeg"
+  },
+  {
+    "message_id": "m-1001",
+    "conversation_id": "17",
+    "source_platform": "gm",
+    "sender_id": "5",
+    "body": "Your code is 482913. Lunch at noon?",
+    "timestamp_ms": 1794579302123,
+    "status": 100,
+    "is_from_me": false,
+    "reactions_json": "[{\"emoji\":\"👍\",\"participants\":[\"1\"]}]"
+  }
+]

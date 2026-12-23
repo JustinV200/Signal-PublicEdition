@@ -5,6 +5,9 @@ go to all of them. A monitor that doesn't speak DDC/CI (or has it switched off i
 on-screen menu) fails with an ERROR_GRAPHICS_* code, raised as DdcError.
 """
 
+# Keeps the ctypes.WinDLL annotations unevaluated, so this imports on Linux too.
+from __future__ import annotations
+
 import contextlib
 import ctypes
 from collections.abc import Iterator

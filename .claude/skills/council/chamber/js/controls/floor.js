@@ -1,4 +1,4 @@
-/* floor.js: the gallery text box of a live council. The user types a remark, it
+/* floor.js: the gallery text box of a live council. The owner types a remark, it
    is posted to show.py's floor, and the council session reads it before its
    next phase. They speak; they never vote. */
 (function (C) {

@@ -2,7 +2,7 @@
 
 The vault (tools/vault, package `vault`) is built separately. Once it is added as
 a uv path dependency of this project, `import vault` succeeds and its module-level
-functions (list_credentials, fill_login, has_filled_fields, scrub) are used.
+functions (list_credentials, fill_login, has_filled_fields, scrub, request_login_add) are used.
 Until then every credential tool reports "vault not installed".
 
 Nothing here asks the vault for a secret: there is no resolve/reveal call. The
@@ -16,12 +16,18 @@ from types import ModuleType
 from typing import Any
 
 from browser_tool.credentials.missing_vault import VAULT_NOT_INSTALLED, MissingVaultFiller
-from browser_tool.credentials.types import CredentialInfo, FillResult, LoginFiller
+from browser_tool.credentials.types import AddResult, CredentialInfo, FillResult, LoginFiller
 
 logger = logging.getLogger(__name__)
 
 VAULT_MODULE = "vault"
-REQUIRED_FUNCTIONS = ("list_credentials", "fill_login", "has_filled_fields", "scrub")
+REQUIRED_FUNCTIONS = (
+    "list_credentials",
+    "fill_login",
+    "has_filled_fields",
+    "scrub",
+    "request_login_add",
+)
 VAULT_INCOMPATIBLE = "vault not installed (installed version lacks the LoginFiller API)"
 
 Importer = Callable[[str], ModuleType]
@@ -44,6 +50,15 @@ class VaultModuleFiller:
         """Delegate to vault.fill_login and convert its FillResult."""
         result = await self._vault.fill_login(page, credential_id, submit=submit)
         return FillResult(ok=bool(result.ok), reason=str(result.reason))
+
+    async def request_login_add(self, credential_id: str, name: str, origin: str) -> AddResult:
+        """Delegate to vault.request_login_add and convert its AddResult."""
+        result = await self._vault.request_login_add(credential_id, name, origin)
+        return AddResult(
+            ok=bool(result.ok),
+            reason=str(result.reason),
+            credential_id=str(result.credential_id),
+        )
 
     async def has_filled_fields(self, page: Any) -> bool:
         """Delegate to vault.has_filled_fields."""
@@ -76,6 +91,10 @@ class LazyVaultFiller:
     ) -> FillResult:
         """See LoginFiller.fill_login."""
         return await self._filler().fill_login(page, credential_id, submit=submit)
+
+    async def request_login_add(self, credential_id: str, name: str, origin: str) -> AddResult:
+        """See LoginFiller.request_login_add."""
+        return await self._filler().request_login_add(credential_id, name, origin)
 
     async def has_filled_fields(self, page: Any) -> bool:
         """See LoginFiller.has_filled_fields."""

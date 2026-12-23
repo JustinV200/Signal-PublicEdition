@@ -5,8 +5,10 @@ One request per line, UTF-8 JSON:
 ("priority" is optional, default "normal"; "token" is the running hub's
 secret, see auth_token.py; an optional "ring_through": true, allowed only on
 an "urgent" note, has it spoken even while the user is asleep or away), or
-{"token": str, "command": "shutdown"} to ask the hub to exit cleanly. One reply per line:
-{"ok": true, "id": "<message id>"}, {"ok": true} for a shutdown,
+{"token": str, "command": "shutdown"} to ask the hub to exit cleanly, or
+{"token": str, "command": "preview", "voice": "<voice id>"} to have it speak the
+voice sample in that voice (the console's Preview button). One reply per line:
+{"ok": true, "id": "<message id>"}, {"ok": true} for a shutdown or preview,
 {"ok": false, "error": "<why>"}, or for a note dropped while the user is
 asleep or away {"ok": false, "error": "dropped: <why>", "dropped": true}.
 Both sides validate with the same rules so a bad request fails on the client
@@ -14,6 +16,7 @@ before it is even sent.
 """
 
 import json
+import re
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -35,6 +38,14 @@ ALLOWED_KEYS = REQUIRED_KEYS | {"priority", "ring_through"}
 RING_THROUGH_PRIORITY: Priority = "urgent"
 SHUTDOWN_KEYS = frozenset({"token", "command"})
 SHUTDOWN_COMMAND = "shutdown"
+PREVIEW_COMMAND = "preview"
+PREVIEW_KEYS = frozenset({"token", "command", "voice"})
+VOICE_ID = re.compile(r"^[a-z]{2}_[a-z0-9]{1,30}$")
+# The console tells an old hub apart by "command request must be", so keep those words.
+COMMAND_ERROR = (
+    'a command request must be {"token", "command": "shutdown"} or'
+    ' {"token", "command": "preview", "voice": "<id>"}'
+)
 
 
 class ProtocolError(ValueError):
@@ -58,6 +69,13 @@ class NotificationRequest:
 @dataclass(frozen=True)
 class ShutdownRequest:
     """A request for the hub to shut down cleanly (restoring music, closing audio)."""
+
+
+@dataclass(frozen=True)
+class PreviewRequest:
+    """Speak the voice sample in `voice`; the owner's own click in the console."""
+
+    voice: str
 
 
 def validate_request(source: Any, text: Any, priority: Any) -> NotificationRequest:
@@ -95,13 +113,15 @@ def encode_request(request: NotificationRequest, token: str) -> bytes:
     return _encode_line(payload)
 
 
-def parse_request(line: bytes, expected_token: str) -> NotificationRequest | ShutdownRequest:
+def parse_request(
+    line: bytes, expected_token: str
+) -> NotificationRequest | ShutdownRequest | PreviewRequest:
     """Parse, authenticate and validate one request line received by the server.
 
     Raises:
         ProtocolError: If the line is too long, not UTF-8 JSON, not an object,
             lacks the right token, has unknown or missing keys, names an
-            unknown command, fails `validate_request`, or asks to ring
+            unknown command or a bad preview voice, fails `validate_request`, or asks to ring
             through without being urgent.
     """
     data = _decode_line(line)
@@ -111,9 +131,7 @@ def parse_request(line: bytes, expected_token: str) -> NotificationRequest | Shu
         raise ProtocolError("missing or invalid token")
     keys = set(data)
     if "command" in keys:
-        if keys != SHUTDOWN_KEYS or data["command"] != SHUTDOWN_COMMAND:
-            raise ProtocolError('a command request must be {"token", "command": "shutdown"}')
-        return ShutdownRequest()
+        return _parse_command(data, keys)
     if not keys >= REQUIRED_KEYS or not keys <= ALLOWED_KEYS:
         raise ProtocolError(
             "request keys must be token, source, text and optionally priority and"
@@ -121,6 +139,21 @@ def parse_request(line: bytes, expected_token: str) -> NotificationRequest | Shu
         )
     request = validate_request(data["source"], data["text"], data.get("priority", DEFAULT_PRIORITY))
     return _with_ring_through(request, data.get("ring_through", False))
+
+
+def _parse_command(data: dict[str, Any], keys: set[str]) -> ShutdownRequest | PreviewRequest:
+    """The shutdown or preview request in `data`; raises ProtocolError for anything else."""
+    if keys == SHUTDOWN_KEYS and data["command"] == SHUTDOWN_COMMAND:
+        return ShutdownRequest()
+    voice = data.get("voice")
+    if (
+        keys == PREVIEW_KEYS
+        and data["command"] == PREVIEW_COMMAND
+        and isinstance(voice, str)
+        and VOICE_ID.match(voice)
+    ):
+        return PreviewRequest(voice)
+    raise ProtocolError(COMMAND_ERROR)
 
 
 def _with_ring_through(request: NotificationRequest, ring_through: Any) -> NotificationRequest:
@@ -144,6 +177,11 @@ def encode_ok_reply(message_id: str) -> bytes:
 
 def encode_shutdown_reply() -> bytes:
     """The reply line for an accepted shutdown request."""
+    return _encode_line({"ok": True})
+
+
+def encode_preview_reply() -> bytes:
+    """The reply line for an accepted preview request."""
     return _encode_line({"ok": True})
 
 

@@ -2,8 +2,9 @@
 
     sleepmode sleep [--wake 07:00]
     sleepmode wake
-    sleepmode status
+    sleepmode status [--json]
     sleepmode mcp          # the stdio MCP server (.mcp.json runs this)
+    sleepmode schedules [--json] | run|remove wake | set wake --when T    # contract v2
 
 `sleepmode keeper ...` is started by `sleep` and isn't for typing by hand. Every
 command, the keeper included, appends to .state/sleepmode.log, and logs to stderr
@@ -11,18 +12,44 @@ when there is one.
 """
 
 import argparse
+import json
 import logging
 import sys
+from datetime import datetime
+from functools import partial
 
 from sleepmode.config import LOG_FILE
-from sleepmode.control import SleepModeError, describe_sleep, describe_status, describe_wake
+from sleepmode.control import (
+    SleepDeps,
+    SleepMode,
+    SleepModeError,
+    SleepStatus,
+    describe_sleep,
+    describe_status,
+    describe_wake,
+    drop_wake,
+    move_wake,
+)
 from sleepmode.keeper import KeeperOptions, run_keeper
-from sleepmode.wiring import build_sleep_mode, night_view_for_keeper, read_state_for_keeper
+from sleepmode.schedule import SCHEDULER_FAILURES
+from sleepmode.schedules import (
+    EXIT_FAILED,
+    UNKNOWN_TASK,
+    ScheduleActions,
+    ScheduleRequest,
+    iso,
+    run_schedules,
+)
+from sleepmode.wiring import (
+    build_sleep_deps,
+    build_sleep_mode,
+    night_view_for_keeper,
+    read_state_for_keeper,
+)
 
 log = logging.getLogger(__name__)
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
-EXIT_FAILED = 1
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -41,10 +68,22 @@ def build_parser() -> argparse.ArgumentParser:
     sleep.set_defaults(handler=_run_sleep)
     wake = commands.add_parser("wake", help="turn the screens back on")
     wake.add_argument("--reason", default="request", help=argparse.SUPPRESS)
+    # For the Linux keeper unit's ExecStopPost: only wake if that sleep is still on.
+    wake.add_argument("--session", help=argparse.SUPPRESS)
     wake.set_defaults(handler=_run_wake)
-    commands.add_parser("status", help="asleep or awake, and each display").set_defaults(
-        handler=_run_status
+    status = commands.add_parser("status", help="asleep or awake, and each display")
+    status.add_argument("--json", action="store_true", help="print JSON instead of words")
+    status.set_defaults(handler=_run_status)
+    schedules = commands.add_parser(
+        "schedules", help="the pending wake task, for the Scheduler page"
     )
+    schedules.add_argument("action", nargs="?", choices=["pause", "resume", "run", "remove", "set"])
+    schedules.add_argument("schedule_id", nargs="?")
+    schedules.add_argument("--when", metavar="TIME", help="with set: the new wake time")
+    schedules.add_argument(
+        "--json", action="store_true", help="accepted; the output is always JSON"
+    )
+    schedules.set_defaults(handler=partial(_run_schedules, schedules))
     commands.add_parser("mcp", help="serve the MCP tools on stdio").set_defaults(handler=_run_mcp)
     keeper = commands.add_parser("keeper")
     keeper.add_argument("--session", required=True)
@@ -70,17 +109,79 @@ def _run_sleep(args: argparse.Namespace) -> int:
 
 
 def _run_wake(args: argparse.Namespace) -> int:
-    print(describe_wake(build_sleep_mode().wake(reason=args.reason)))
+    state = build_sleep_mode().wake(reason=args.reason, only_session=args.session)
+    print(describe_wake(state))
     return 0
 
 
-def _run_status(_args: argparse.Namespace) -> int:
+def _run_status(args: argparse.Namespace) -> int:
     try:
-        print(describe_status(build_sleep_mode().status()))
+        status = build_sleep_mode().status()
     except SleepModeError as error:
         print(f"sleepmode: {error}", file=sys.stderr)
         return EXIT_FAILED
+    print(json.dumps(status_json(status)) if args.json else describe_status(status))
     return 0
+
+
+def _task_time(deps: SleepDeps) -> datetime | None | object:
+    """The wake task's start time (None: no task), or UNKNOWN_TASK when schtasks can't say."""
+    try:
+        return deps.scheduler.task_time()
+    except SCHEDULER_FAILURES as error:
+        log.debug("couldn't read the wake task: %s", error)
+        return UNKNOWN_TASK
+
+
+def _run_schedules(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    if (args.action == "set") != (args.when is not None):
+        parser.error("--when goes with `set`, and `set` needs --when")
+    deps = build_sleep_deps()
+    sleep_mode = SleepMode(deps)
+    actions = ScheduleActions(
+        read_state=lambda: sleep_mode.status().state,
+        wake=sleep_mode.wake,
+        move_wake=partial(move_wake, deps),
+        drop_wake=partial(drop_wake, deps),
+        read_task_time=lambda: _task_time(deps),
+    )
+    try:
+        return run_schedules(ScheduleRequest(args.action, args.schedule_id, args.when), actions)
+    except SleepModeError as error:
+        print(f"sleepmode: {error}", file=sys.stderr)
+        return EXIT_FAILED
+
+
+def status_json(status: SleepStatus) -> dict:
+    """`status --json`'s answer, for other tools (the scheduler's sleep checks).
+
+    Returns:
+        {"asleep", "since", "wake_at", "woke_at", "woke_by", "keeper_running", "monitors",
+        "lighting", "notes"}; times are ISO 8601 or null, the scalars are null and the three
+        lists empty when sleep mode was never used. A monitor is {"device_name",
+        "friendly_name", "method", "detail", "is_projector"}.
+    """
+    state = status.state
+    return {
+        "asleep": state is not None and state.is_asleep,
+        "since": iso(state.since if state else None),
+        "wake_at": iso(state.wake_at if state else None),
+        "woke_at": iso(state.woke_at if state else None),
+        "woke_by": state.woke_by if state else None,
+        "keeper_running": status.is_keeper_running,
+        "monitors": [
+            {
+                "device_name": m.device_name,
+                "friendly_name": m.friendly_name,
+                "method": m.method,
+                "detail": m.detail,
+                "is_projector": m.is_projector,
+            }
+            for m in (state.monitors if state else ())
+        ],
+        "lighting": list(state.lighting) if state else [],
+        "notes": list(state.notes) if state else [],
+    }
 
 
 def _run_mcp(_args: argparse.Namespace) -> int:

@@ -1,5 +1,5 @@
 // The phone page of audiohub's phone bridge: streams the phone mic to the hub on the PC and
-// plays the hub's speech on whatever the phone outputs to (the paired glasses). One
+// plays the hub's speech on whatever the phone outputs to (a paired headset, for example). One
 // WebSocket carries both; audiohub/phone/protocol.py defines the messages.
 import { SpeechPlayer } from "./player.js";
 
@@ -113,7 +113,7 @@ class Session {
   sendMic(pcm) {
     const socket = this.socket;
     // With barge-in off the hub turns the mic off while it speaks (half-duplex), so the
-    // glasses don't hear it. With barge-in on the mic stays on and the hub filters echoes.
+    // headset doesn't hear it. With barge-in on the mic stays on and the hub filters echoes.
     if (!this.isMicOn || socket?.readyState !== WebSocket.OPEN) return;
     if (socket.bufferedAmount > MAX_BUFFERED_BYTES) return;
     socket.send(pcm);

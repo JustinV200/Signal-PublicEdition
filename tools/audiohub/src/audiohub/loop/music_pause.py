@@ -93,7 +93,9 @@ class MusicPause:
         self._is_hold_requested = True
 
     def note_tool_call(self, tool_name: str) -> None:
-        """Hear about a tool call Claude is allowed to make (the brain's `on_tool_call`).
+        """Hear about a music command the user gave, by the audiohub tool that does the same.
+
+        The voice fast path calls this for its music commands (`audiohub.fast.MUSIC_TOOLS`).
 
         Args:
             tool_name: E.g. "mcp__audiohub__music_pause". A play or pause

@@ -1,4 +1,4 @@
-"""The check's first half: visit both sites, then run one reader per site.
+"""The check's first half: visit each site that has courses, then run one reader per site.
 
 The visits run one after the other, Classroom first, under the caller's run lock. A
 launch that's busy (the checker's browser is open) or failed (no usable out file,
@@ -52,7 +52,10 @@ def gather(deps: GatherDeps, now: datetime) -> Gathered:
     """Visit, then read (see the module docstring). Raises only on a bug."""
     visits = {}
     for site in VISIT_ORDER:
-        visit = deps.visit(site, site_pages(site, deps.config))
+        pages = site_pages(site, deps.config)
+        if not pages:  # no course on this site, and the visit refuses an empty plan
+            continue
+        visit = deps.visit(site, pages)
         log.info(
             "%s visit: %s, pages %r", site, visit.status, [(p.key, p.status) for p in visit.pages]
         )
@@ -63,6 +66,8 @@ def gather(deps: GatherDeps, now: datetime) -> Gathered:
         visits[site] = visit
     readings = []
     for site in READ_ORDER:
+        if site not in visits:
+            continue
         reading = _read_site(deps, now, site, visits[site])
         if reading is None:
             return Gathered(stopped=stopped_line(f"the {SITE_NAMES[site]} reader failed"))

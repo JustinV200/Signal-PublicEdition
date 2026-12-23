@@ -1,5 +1,7 @@
 # Morning run: keynotes and the TODO view's daily refresh
 
+On Linux this is the `whiteboard-morning` systemd timer that `setup autostart whiteboard` installs. It runs `whiteboard keynotes` at 06:00, which also syncs a running daemon. The scripts here are the Windows side.
+
 A per-user Windows scheduled task that runs every morning at 06:00, two actions in order:
 
 1. `whiteboard keynotes`: one tool-less Claude (Sonnet) call reads the day's plan items and writes 2-4 keynote lines to `.state/keynotes.json`, which the idle and TODO views show today only. A failed call leaves no keynotes for the day, never an error on the board.

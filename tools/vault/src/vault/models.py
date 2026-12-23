@@ -28,13 +28,28 @@ class CredentialInfo:
         id: The credential id the model passes to `fill_login`.
         name: The owner's display name for it, e.g. "GitHub".
         origins: The exact https origins it may be filled on.
-        username_hint: A masked hint such as "j***@example.com", never the username.
+        username_hint: A masked hint such as "j***@gmail.com", never the username.
     """
 
     id: str
     name: str
     origins: tuple[str, ...]
     username_hint: str
+
+
+@dataclass(frozen=True)
+class AddResult:
+    """The outcome of `request_login_add`.
+
+    Attributes:
+        ok: True only when the owner saved the login.
+        reason: A reply reason code (vault.dialogs.reply), never a message.
+        credential_id: The requested id ("" if it wasn't valid).
+    """
+
+    ok: bool
+    reason: str
+    credential_id: str
 
 
 @dataclass(frozen=True)

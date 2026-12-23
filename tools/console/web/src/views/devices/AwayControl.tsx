@@ -28,7 +28,7 @@ const ASLEEP_NOTE = "Sleep mode decides this; it ends when you wake.";
 // The server's cap on the until text (signal_console.away).
 const MAX_UNTIL_CHARS = 40;
 
-/** The away block: System's YOU group. */
+/** The away block: Settings' YOU group. */
 export function AwayControl({ away, onChange }: AwayControlProps) {
   const { dispatch } = useStore();
   const [until, setUntil] = useState("");

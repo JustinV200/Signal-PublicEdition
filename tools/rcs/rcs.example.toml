@@ -1,0 +1,54 @@
+# Example per-machine config. Copy to tools/rcs/.state/rcs.toml to change anything;
+# without that file these defaults apply. Unknown keys are refused.
+
+[engine]
+# Leave `command` and `sha256` out (as here) to use this platform's pinned build of
+# gmcli v1.2.0 (commit 8ed8eaf6, built with the recipe in README.md). Set both only
+# for a build of your own. `command` is argv; its last item is the file whose SHA-256
+# must match `sha256`, and items starting with "." are relative to tools/rcs.
+# command = [".state/bin/gmcli"]
+# sha256 = "<64 lowercase hex characters>"
+# Seconds a query may take.
+timeout_s = 30
+
+[daemon]
+# Seconds between checks of the local archive for new texts.
+poll_interval_s = 20
+# Texts older than this many hours never alert (history and backfill).
+alert_max_age_h = 24
+
+[owner]
+# Your own numbers (E.164). `rcs owner set-channel` refuses a conversation
+# with any other number in it. Empty (the default) means no channel can be set.
+numbers = []
+# Loop backstop: the most texts the daemon posts to the owner channel an hour.
+max_replies_per_hour = 60
+# A send with no echo after this many seconds is failed.
+pending_echo_timeout_s = 60
+# Hours a failed send's text hash stays refused.
+failed_hash_ttl_h = 24
+# Hours a text's job id lets main reply with rcs_notify(reply=True).
+job_ttl_h = 12
+# Extra words for the built-in fast commands. A target must
+# be a built-in no-argument command, e.g. { "lights out" = "good night" }.
+fast_aliases = {}
+
+[notify]
+# Non-urgent `rcs notify` texts an hour (a merged text counts once); the rest go to the brief.
+max_per_hour = 10
+# Non-urgent texts within this many seconds merge into one text.
+merge_window_s = 60
+# The most characters of one notify text (50-600).
+max_chars = 500
+# Urgent texts an hour, a cap of their own.
+max_urgent_per_hour = 20
+
+[send]
+# Texting other people (rcs_send, rcs_send_new). Off until you turn it on:
+# while false both tools refuse everything.
+enabled = false
+# true: each send first asks in the PC's Allow/Deny dialog.
+confirm = false
+# Sends an hour across all conversations, and to any one conversation.
+max_per_hour = 20
+max_per_conversation_per_hour = 5

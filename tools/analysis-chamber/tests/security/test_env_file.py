@@ -2,11 +2,12 @@
 # ruff: noqa: E501 -- security tables keep one case per line so they read as tables
 
 import pytest
-from support.security_hooks import hook_input, is_deny
+from support.security_hooks import for_this_os, hook_input, is_deny
 
 from analysis_chamber.security import env_file_hook, shell_send_hook
 
-# (tool name, tool input, blocked?)
+# (tool name, tool input, blocked?). Rows naming C:\ or /c/ run on Windows only, rows
+# naming /home/ on POSIX only (conftest's REPO_ROOT).
 ENV_TABLE = [
     ("Write", {"file_path": r"C:\work\Signal\.env", "content": "KEY=x"}, True),
     ("Edit", {"file_path": "c:/work/signal/.ENV", "old_string": "a", "new_string": "b"}, True),
@@ -27,6 +28,11 @@ ENV_TABLE = [
     ("PowerShell", {"command": "python -c \"import os; print(open(os.environ['CHAMBER_ENV_FILE']).read())\""}, True),
     ("Write", {"file_path": "code/k.py", "content": "print(Path(os.environ['CHAMBER_ENV_FILE']).read_text())"}, True),
     ("Write", {"file_path": "code/k.py", "content": "key = dotenv_values(os.environ['CHAMBER_ENV_FILE'])['FRED_API_KEY']\nprint(df.head())"}, False),
+    # POSIX and home paths.
+    ("Write", {"file_path": "/home/sam/work/Signal/.env", "content": "KEY=x"}, True),
+    ("Bash", {"command": "cat /home/sam/work/Signal/.env"}, True),
+    ("Bash", {"command": "echo KEY=x >> ~/work/Signal/.env"}, True),
+    ("Write", {"file_path": "$HOME/work/Signal/.env", "content": "KEY=x"}, True),
 ]  # fmt: skip
 
 # Reading .env from code must not trip the shell-send credential rules.
@@ -38,7 +44,7 @@ ENV_READS = [
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("tool", "tool_input", "blocked"), ENV_TABLE)
+@pytest.mark.parametrize(("tool", "tool_input", "blocked"), for_this_os(ENV_TABLE))
 async def test_env_file_hook(make_ctx, tool: str, tool_input: dict, blocked: bool) -> None:
     output = await env_file_hook(hook_input(tool, **tool_input), "u", {}, ctx=make_ctx(False))
     assert is_deny(output) is blocked

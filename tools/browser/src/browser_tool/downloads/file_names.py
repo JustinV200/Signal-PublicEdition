@@ -9,6 +9,7 @@ some files (.url, .lnk, .scf...) just by showing the folder.
 """
 
 import re
+import sys
 from pathlib import Path
 
 from browser_tool.redaction import replace_unsafe_chars
@@ -24,6 +25,9 @@ DISARMED_SUFFIX = ".download"
 REPLACEMENT = "_"
 FALLBACK_NAME = "download"
 MAX_NAME_CHARS = 120
+# ext4 allows 255 bytes, and MAX_NAME_CHARS characters can be 480; this leaves room
+# for DISARMED_SUFFIX and a " (999)".
+MAX_NAME_BYTES = 230
 # Longer "extensions" are just part of the name, so truncation may cut them.
 MAX_SUFFIX_CHARS = 16
 MAX_CLASHES = 1000
@@ -43,12 +47,15 @@ def safe_file_name(suggested: str) -> str:
     Returns:
         A name with no path separators or forbidden characters, no leading or
         trailing dots or spaces (so no "." or ".."), no control or format
-        characters, not a Windows device name, at most MAX_NAME_CHARS long
-        (plus DISARMED_SUFFIX on a shell-handled type). FALLBACK_NAME when
+        characters, not a Windows device name, at most MAX_NAME_CHARS long (off
+        Windows also at most MAX_NAME_BYTES of UTF-8), plus DISARMED_SUFFIX on a
+        shell-handled type. FALLBACK_NAME when
         nothing is left.
     """
     name = replace_unsafe_chars(UNSAFE_CHARACTERS.sub(REPLACEMENT, suggested), REPLACEMENT)
     name = _truncate(name.strip(" ."))
+    if sys.platform != "win32":
+        name = _truncate_bytes(name)
     if not name:
         return FALLBACK_NAME
     # Windows ignores trailing spaces before the first dot: "CON .txt" is CON too.
@@ -104,3 +111,15 @@ def _truncate(name: str) -> str:
         return name
     stem, suffix = _split_suffix(name)
     return (stem[: MAX_NAME_CHARS - len(suffix)].rstrip(" .") + suffix).strip(" .")
+
+
+def _truncate_bytes(name: str) -> str:
+    """Cut the stem until the name fits MAX_NAME_BYTES of UTF-8, keeping its suffix."""
+    stem, suffix = _split_suffix(name)
+    # surrogatepass: a lone surrogate from a page must not raise here.
+    room = MAX_NAME_BYTES - len(suffix.encode("utf-8", "surrogatepass"))
+    if len(stem.encode("utf-8", "surrogatepass")) <= room:
+        return name
+    while len(stem.encode("utf-8", "surrogatepass")) > room:
+        stem = stem[:-1]
+    return (stem.rstrip(" .") + suffix).strip(" .")

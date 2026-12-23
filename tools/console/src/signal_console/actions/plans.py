@@ -1,50 +1,36 @@
 """Check a console button's action and arguments and turn it into a fixed plan to run.
 
 Each plan names one step the console server runs itself (the voice hub's
-start/stop, or one whiteboard CLI command with fixed arguments) plus the
-words the console shows. Nothing from the page reaches a command except a
-save name, and only one that is in the whiteboard's current save list.
+start/stop, or one whiteboard or sleepmode CLI command with fixed arguments) plus
+the words the console shows. Nothing from the page reaches a command except a
+checked save name (only one in the whiteboard's current save list) and a checked
+wake time (only one sleepmode reads, see sleep_plans.py).
 """
 
-import json
-import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
+
+from signal_console.actions.errors import ActionError
+from signal_console.actions.quoting import quote_name
+from signal_console.actions.sleep_plans import SleepStep, wake_text
 
 # Actions that touch the same thing share a lock, so a double click (or a load
 # during a calibrate) is refused while the first one runs.
 VOICE_LOCK = "voice"
 BOARD_LOCK = "board"
+SLEEP_LOCK = "sleep"
+# The tool a lock's actions belong to (the page's activity rows and Home read it).
+LOCK_TOOLS = {VOICE_LOCK: "audiohub", BOARD_LOCK: "whiteboard", SLEEP_LOCK: "sleepmode"}
 
 BOARD_LOAD = "board.load"
 BOARD_UPDATE = "board.update"
+SLEEP_ON = "sleep.on"
+SLEEP_ON_DONE = "Sleep mode is on."
 # The actions that name a save, and so need the saves read fresh from the whiteboard.
 SAVE_ACTIONS = frozenset({BOARD_LOAD, BOARD_UPDATE})
 TODO_REFRESHER = "todo"
 TASKS_REFRESHER = "tasks"
-# Characters a save name could hide behind: controls, bidi and other invisible format
-# characters, line and paragraph separators, and lone surrogates (by category), plus
-# the default-ignorable letters and marks no category catches: Hangul fillers,
-# variation selectors, the combining grapheme joiner and the like (an explicit list,
-# the same as the page's, so a Unicode update on one side can't make them differ).
-_HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp", "Cs"})
-_INVISIBLE_RANGES = (
-    (0x034F, 0x034F),
-    (0x115F, 0x1160),
-    (0x17B4, 0x17B5),
-    (0x180B, 0x180F),
-    (0x2065, 0x2065),
-    (0x3164, 0x3164),
-    (0xFE00, 0xFE0F),
-    (0xFFA0, 0xFFA0),
-    (0xFFF0, 0xFFF8),
-    (0xE0000, 0xE0FFF),
-)
-
-
-class ActionError(ValueError):
-    """The action can't run: unknown, or a bad or stale argument."""
 
 
 @dataclass(frozen=True)
@@ -70,7 +56,7 @@ class WhiteboardStep:
     shows_output: bool = False
 
 
-Step = HubStep | WhiteboardStep
+Step = HubStep | WhiteboardStep | SleepStep
 
 
 @dataclass(frozen=True)
@@ -80,6 +66,11 @@ class ActionPlan:
     display_text: str
     lock: str
     step: Step
+
+    @property
+    def tool(self) -> str:
+        """The tool this action belongs to, from its lock."""
+        return LOCK_TOOLS[self.lock]
 
 
 _TODO_SHOW = WhiteboardStep(("todo", "show"), "The to-do list is on the projector.")
@@ -101,6 +92,24 @@ _FIXED_PLANS = {
         BOARD_LOCK,
         WhiteboardStep(("calibrate",), "Calibration finished.", shows_output=True),
     ),
+    "board.outline": ActionPlan(
+        "Show board outline",
+        BOARD_LOCK,
+        WhiteboardStep(("fit", "show"), "The board outline is on the projector for 10 seconds."),
+    ),
+    "board.fit": ActionPlan(
+        "Find board edges",
+        BOARD_LOCK,
+        WhiteboardStep(
+            ("fit", "auto"), "Found the board's edges and fitted the projection to them."
+        ),
+    ),
+    "board.stop": ActionPlan(
+        "Stop whiteboard", BOARD_LOCK, WhiteboardStep(("stop",), "Whiteboard stopped.")
+    ),
+    "sleep.off": ActionPlan(
+        "Wake", SLEEP_LOCK, SleepStep(("wake",), "Awake: the screens are back.")
+    ),
 }
 # refresher (a save's meta.json, from a fixed enum) -> what board.update (the page's
 # "Show live version") runs. It redraws from live data; it never loads the old save.
@@ -114,8 +123,10 @@ def plan_action(
 
     Args:
         action: One of voice.start, voice.stop, board.load, board.todo, board.idle, board.realign,
-            board.calibrate, board.update.
-        args: The action's arguments; board.load and board.update need `name`
+            board.calibrate, board.outline, board.fit, board.update, board.stop, sleep.on,
+            sleep.off.
+        args: The action's arguments; sleep.on takes an optional `wakeAt`; board.load and
+            board.update need `name`
             (board.update still takes `{view: "todo"}` for the to-do list; the page
             no longer sends it, but a tab loaded before the update could still send it).
         saves: The whiteboard saves that exist now, each mapped to its refresher.
@@ -127,14 +138,24 @@ def plan_action(
     if action == BOARD_LOAD:
         name = _current_save(args, saves, BOARD_LOAD)
         # "--" ends the options, so a save named like "-x" is still read as the name.
-        quoted = _quoted(name)
+        quoted = quote_name(name)
         step = WhiteboardStep(("load", "--no-ink", "--", name), f"Sent {quoted} to the projector.")
         return ActionPlan(f"Send to projector: {quoted}", BOARD_LOCK, step)
     if action == BOARD_UPDATE:
         return _update(args, saves)
+    if action == SLEEP_ON:
+        return _sleep_on(args)
     if isinstance(action, str) and action in _FIXED_PLANS:
         return _FIXED_PLANS[action]
     raise ActionError(f"unknown action {action!r}")
+
+
+def _sleep_on(args: Mapping[str, Any]) -> ActionPlan:
+    wake = wake_text(args.get("wakeAt"))
+    if wake is None:
+        return ActionPlan("Sleep now", SLEEP_LOCK, SleepStep(("sleep",), SLEEP_ON_DONE))
+    step = SleepStep(("sleep", f"--wake={wake}"), SLEEP_ON_DONE)
+    return ActionPlan(f"Sleep now until {wake}", SLEEP_LOCK, step)
 
 
 def _update(args: Mapping[str, Any], saves: Mapping[str, str | None]) -> ActionPlan:
@@ -142,7 +163,7 @@ def _update(args: Mapping[str, Any], saves: Mapping[str, str | None]) -> ActionP
         return ActionPlan("Update the to-do list", BOARD_LOCK, _REFRESH_STEPS[TODO_REFRESHER])
     name = _current_save(args, saves, BOARD_UPDATE)
     refresher = saves.get(name)
-    quoted = _quoted(name)
+    quoted = quote_name(name)
     if refresher not in _REFRESH_STEPS:
         raise ActionError(f"the saved board {quoted} has no live data to redraw it from")
     return ActionPlan(f"Show live version: {quoted}", BOARD_LOCK, _REFRESH_STEPS[refresher])
@@ -154,23 +175,3 @@ def _current_save(args: Mapping[str, Any], saves: Mapping[str, str | None], acti
     if not isinstance(name, str) or name not in saves:
         raise ActionError(f"{action} needs the name of a current saved board")
     return name
-
-
-def _quoted(name: str) -> str:
-    # JSON quoting escapes quotes and newlines, and the hidden characters are escaped
-    # too, so a save name can't disguise itself as part of the words around it; every
-    # other letter shows as typed. The page's quoteName (web state/actions/actionLabels.ts)
-    # gives the same text, so a row doesn't change as the server's echo lands.
-    return "".join(_escape_hidden(char) for char in json.dumps(name, ensure_ascii=False))
-
-
-def _escape_hidden(char: str) -> str:
-    """`char`, or its `\\uXXXX` escape when it is hidden (see _INVISIBLE_RANGES)."""
-    code = ord(char)
-    is_invisible = any(low <= code <= high for low, high in _INVISIBLE_RANGES)
-    if not is_invisible and unicodedata.category(char) not in _HIDDEN_CATEGORIES:
-        return char
-    if code > 0xFFFF:  # As a UTF-16 pair, like JSON's own escapes and the page's.
-        code -= 0x10000
-        return f"\\u{0xD800 + (code >> 10):04x}\\u{0xDC00 + (code & 0x3FF):04x}"
-    return f"\\u{code:04x}"

@@ -1,10 +1,11 @@
-"""Sound device discovery and lookup on top of sounddevice (PortAudio).
+"""Sound device discovery and lookup.
 
-`list_devices` gives a typed snapshot of every device, and `resolve_device`
-turns a config/CLI device spec (name substring, index, or None) into the
-PortAudio index that Microphone and Speaker open.
+`list_devices` gives a typed snapshot of every device (PortAudio's on Windows,
+PipeWire's on Linux), and `resolve_device` turns a config/CLI device spec
+(name substring, index, or None) into that snapshot's index.
 """
 
+import sys
 from dataclasses import dataclass
 from typing import Literal
 
@@ -15,11 +16,16 @@ from audiohub.audio.device_names import friendly_device_name
 DeviceKind = Literal["input", "output"]
 
 WASAPI_HOSTAPI = "Windows WASAPI"
+PIPEWIRE_HOSTAPI = "PipeWire"
+
+# The one platform switch of audiohub.audio. Other modules read it as
+# `devices.USES_PIPEWIRE`, so tests can patch it.
+USES_PIPEWIRE = sys.platform != "win32"
 
 # Host APIs searched when a device is given by name, best first. WASAPI opens
 # shared-mode streams at the endpoint's native rate; MME is the universal
 # fallback. DirectSound and WDM-KS devices are only used when given by index.
-PREFERRED_HOSTAPIS: tuple[str, ...] = (WASAPI_HOSTAPI, "MME")
+PREFERRED_HOSTAPIS: tuple[str, ...] = (WASAPI_HOSTAPI, "MME", PIPEWIRE_HOSTAPI)
 
 
 class DeviceNotFoundError(LookupError):
@@ -28,10 +34,12 @@ class DeviceNotFoundError(LookupError):
 
 @dataclass(frozen=True)
 class DeviceInfo:
-    """One PortAudio device as reported by sounddevice.
+    """One device as reported by PortAudio (Windows) or PipeWire (Linux).
 
     `is_default_input`/`is_default_output` mean the default of this device's
     own host API, so the Windows default endpoint is marked once per host API.
+    `node` is the PipeWire node name and `hint` a Bluetooth hint the system
+    states outright; both stay empty on Windows.
     """
 
     index: int
@@ -42,6 +50,8 @@ class DeviceInfo:
     default_samplerate: float
     is_default_input: bool
     is_default_output: bool
+    node: str = ""
+    hint: str | None = None
 
     def supports(self, kind: DeviceKind) -> bool:
         """Return True if the device has at least one channel of the given kind."""
@@ -50,13 +60,20 @@ class DeviceInfo:
 
 
 def list_devices() -> list[DeviceInfo]:
-    """Return every PortAudio device, in PortAudio index order.
+    """Return every device: in PortAudio index order, or on Linux outputs, then inputs.
 
-    Names are cleaned with `friendly_device_name`.
+    On Windows these are PortAudio's, with names cleaned by
+    `friendly_device_name`; on Linux, PipeWire's sinks and sources.
 
     Raises:
         sounddevice.PortAudioError: If PortAudio cannot enumerate devices.
+        PactlError: On Linux, if the sound server can't be asked.
     """
+    if USES_PIPEWIRE:
+        # Imported here: audio.pipewire builds this module's DeviceInfo.
+        from audiohub.audio.pipewire import list_pipewire_devices
+
+        return list_pipewire_devices()
     hostapis = sd.query_hostapis()
     devices: list[DeviceInfo] = []
     for raw in sd.query_devices():
@@ -77,12 +94,12 @@ def list_devices() -> list[DeviceInfo]:
 
 
 def resolve_device(spec: str | int | None, kind: DeviceKind) -> int | None:
-    """Turn a device spec into a PortAudio device index.
+    """Turn a device spec into a device index (see `list_devices`).
 
     Args:
         spec: None for the system default, an int device index, or a
             case-insensitive name substring. A name is looked up under
-            PREFERRED_HOSTAPIS only, preferring WASAPI, then an exact name
+            PREFERRED_HOSTAPIS only, preferring the earliest, then an exact name
             match, then the lowest index.
         kind: Whether the device will be used for "input" or "output".
 
@@ -123,7 +140,11 @@ def _resolve_name(name: str, kind: DeviceKind, devices: list[DeviceInfo]) -> int
         and needle in device.name.casefold()
     ]
     if not candidates:
-        hostapis = " or ".join(PREFERRED_HOSTAPIS)
+        # Name only the host APIs this system has.
+        present = {device.hostapi for device in devices}
+        hostapis = " or ".join(
+            [api for api in PREFERRED_HOSTAPIS if api in present] or PREFERRED_HOSTAPIS
+        )
         raise DeviceNotFoundError(
             f"no {kind} device under {hostapis} has a name containing {name!r}; "
             "run `audiohub devices --all`"

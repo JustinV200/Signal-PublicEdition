@@ -175,7 +175,7 @@ ROWS = [
     ),
     Row(
         "continue_as_on_a_consent_page",
-        clicking('button "Continue as the owner"'),
+        clicking('button "Continue as Sam"'),
         False,
         path=CONSENT_PAGE,
     ),
@@ -236,6 +236,7 @@ class DenyingVault(FakeLoginFiller):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("desktop_session")
 async def test_an_empty_list_leaves_only_owner_patterns_and_the_vault_asking(
     make_ctx, fixture_server, caplog
 ):

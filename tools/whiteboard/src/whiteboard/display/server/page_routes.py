@@ -6,16 +6,15 @@ static handler, which already refuses paths outside STATIC_DIR.
 
 import json
 import logging
-from pathlib import Path
 
 from aiohttp import WSMsgType, web
 
 from whiteboard.display.scene import SceneError, resolve_image_path
 from whiteboard.display.server.app_keys import BOARD_KEY
+from whiteboard.display.server.static_files import STATIC_DIR
 
 log = logging.getLogger(__name__)
 
-STATIC_DIR: Path = Path(__file__).resolve().parents[1] / "static"
 # Ping the page this often so a dead projector window is noticed and dropped.
 WS_HEARTBEAT_S = 20.0
 

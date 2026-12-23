@@ -113,4 +113,5 @@ def _launch(launch: Callable[[], ClaudeRun]) -> ClaudeRun:
         return launch()
     except Exception as error:
         log.exception("claude's run raised; counting it as a failed run")
-        return ClaudeRun(error=f"claude's run raised {error!r}")
+        # The type only: this text reaches the brief, and a message could quote the mail.
+        return ClaudeRun(error=f"claude's run raised {type(error).__name__}")

@@ -1,5 +1,7 @@
 """Makes the pip-installed NVIDIA cuBLAS/cuDNN DLLs loadable on Windows.
 
+Linux needs another method, in `cuda_linux.py`.
+
 faster-whisper runs on CTranslate2. On first GPU use, CTranslate2 loads
 cublas64_12.dll (and cuDNN's sub-libraries) with a plain LoadLibrary call. The
 DLLs come from the `nvidia-cublas-cu12` / `nvidia-cudnn-cu12` wheels, under
@@ -36,7 +38,7 @@ def find_nvidia_bin_dirs(search_roots: Iterable[Path] | None = None) -> list[Pat
     Returns:
         Sorted, de-duplicated bin directories that hold at least one .dll.
     """
-    roots = list(search_roots) if search_roots is not None else _nvidia_package_roots()
+    roots = list(search_roots) if search_roots is not None else nvidia_package_roots()
     bin_dirs = {
         bin_dir.resolve()
         for root in roots
@@ -47,7 +49,9 @@ def find_nvidia_bin_dirs(search_roots: Iterable[Path] | None = None) -> list[Pat
 
 
 def register_nvidia_dll_dirs(search_roots: Iterable[Path] | None = None) -> list[Path]:
-    """Make the NVIDIA wheel DLLs findable by CTranslate2. No-op off Windows.
+    """Make the NVIDIA wheel DLLs findable by CTranslate2.
+
+    Off Windows this preloads the wheels' libraries instead (cuda_linux.py).
 
     Each bin directory is passed to `os.add_dll_directory` and prepended to
     PATH. Safe to call repeatedly: already-registered directories are skipped.
@@ -57,10 +61,13 @@ def register_nvidia_dll_dirs(search_roots: Iterable[Path] | None = None) -> list
             fake directories.
 
     Returns:
-        The directories newly registered by this call.
+        The directories (Linux: library files) newly registered by this call.
     """
     if sys.platform != "win32":
-        return []
+        # Imported here: cuda_linux uses this module's package lookup.
+        from audiohub.stt.cuda_linux import preload_nvidia_libs
+
+        return preload_nvidia_libs(search_roots)
     new_dirs = [path for path in find_nvidia_bin_dirs(search_roots) if path not in _registered]
     for path in new_dirs:
         _registered[path] = os.add_dll_directory(str(path))
@@ -73,7 +80,8 @@ def register_nvidia_dll_dirs(search_roots: Iterable[Path] | None = None) -> list
     return new_dirs
 
 
-def _nvidia_package_roots() -> list[Path]:
+def nvidia_package_roots() -> list[Path]:
+    """The folders of the installed `nvidia` namespace package; [] if absent."""
     spec = importlib.util.find_spec(NVIDIA_PACKAGE)
     if spec is None or spec.submodule_search_locations is None:
         return []

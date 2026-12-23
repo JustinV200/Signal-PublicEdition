@@ -6,12 +6,42 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+import signal_confirm
+from signal_confirm import launcher
 from support.browser_helpers import ALLOWED_HOST, headless_settings
 from support.fakes import FakeConfirmer, FakeLoginFiller
 from support.web_server import FixtureServer
 
 from browser_tool.actions import ActionContext
 from browser_tool.config import DownloadSettings, DuoSettings, GateSettings
+from browser_tool.cookie_store import linux_key
+
+
+@pytest.fixture(autouse=True)
+def no_real_dialog(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A test that reaches the real Allow/Deny dialog fails instead of popping it up."""
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AssertionError("a real dialog was opened")
+
+    monkeypatch.setattr(signal_confirm, "confirm", refuse)
+    monkeypatch.setattr(signal_confirm, "confirm_async", refuse)
+    # Also the child-process launchers, so no dialog process can start by another route.
+    for name in ("run_child", "run_child_async", "run_child_output_async"):
+        monkeypatch.setattr(launcher, name, refuse)
+
+
+@pytest.fixture(autouse=True)
+def no_real_cookie_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On Linux the cookie key lives in tmp_path, never in the owner's home."""
+    monkeypatch.setattr(linux_key, "default_key_path", lambda: tmp_path / "browser-cookies.key")
+
+
+@pytest.fixture
+def desktop_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """For a test that compares a failed fill exactly: with no DISPLAY, Linux adds a hint."""
+    monkeypatch.setenv("DISPLAY", ":0")
+
 
 ContextFactory = Callable[..., Awaitable[ActionContext]]
 

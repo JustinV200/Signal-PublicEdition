@@ -11,7 +11,8 @@ import json
 
 def output_schema(aliases: tuple[str, ...]) -> str:
     """The schema passed to --json-schema, as a compact string."""
-    alias = {"type": "string", "enum": list(aliases)}
+    # An empty enum isn't a valid schema, and there are none with no account signed in.
+    alias = {"type": "string", "enum": list(aliases)} if aliases else {"type": "string"}
     schema = closed_object(
         suspicious=array_of(alias=alias, message_id={"type": "string"}, sender={"type": "string"}),
         summary={"type": "string"},

@@ -1,0 +1,25 @@
+/* The Texts page's phone block (ds4 comms spec 4): the phone's state, its facts and warnings
+   above the conversations, a rule under it. Tokens only. */
+.phone {
+  display: grid;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--font-small);
+}
+
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5ch;
+}
+
+/* The state word reads at body size here, as the block's headline. */
+.lead > span:first-of-type {
+  font-size: var(--font-body);
+}
+
+.list {
+  margin-top: var(--sp-3);
+}

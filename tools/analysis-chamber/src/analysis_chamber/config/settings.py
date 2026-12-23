@@ -8,6 +8,7 @@ config.example.toml lists every key with exactly these defaults (a test checks i
 
 import os
 import re
+import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,18 +16,16 @@ from typing import Any
 
 from analysis_chamber.config.paths import DEFAULT_CONFIG_PATH, REPO_ROOT
 
-DEFAULT_MODEL_OPUS = "claude-opus-5-5"
-DEFAULT_MODEL_SONNET = "claude-sonnet-5-5"
 # Number keys: (default, lowest allowed value).
 INT_DEFAULTS: dict[str, tuple[int, int]] = {
     "max_parallel_runs": (3, 1),
     "critic_rounds_max": (2, 1),
 }
 STR_DEFAULTS: dict[str, str] = {
-    "lead_model": DEFAULT_MODEL_OPUS,
-    "critic_model": DEFAULT_MODEL_OPUS,
-    "qa_model": DEFAULT_MODEL_OPUS,
-    "fetch_model": DEFAULT_MODEL_SONNET,
+    "lead_model": "opus",
+    "critic_model": "opus",
+    "qa_model": "opus",
+    "fetch_model": "sonnet",
 }
 # String keys that may be empty. signup_mail_account is the one mailbox the signup agent
 # may read for verification mails; empty means chamber_get_api_key is off.
@@ -61,7 +60,7 @@ class ChamberConfig:
     Attributes:
         max_parallel_runs: Most runs active at once; more approved runs queue.
         critic_rounds_max: Most critic/fix rounds per run.
-        lead_model, critic_model, qa_model, fetch_model: Model id per agent role.
+        lead_model, critic_model, qa_model, fetch_model: Model per agent role (alias or id).
         repo_root: The Signal repo (derived, not configurable).
         analyses_root: Where non-personal runs live (life/analyses).
         private_root: Where personal and not-yet-approved runs live, outside the repo.
@@ -149,14 +148,37 @@ def _check_optional_str(key: str, value: object) -> str:
     return value.strip()
 
 
+def _expand_env(value: str) -> str:
+    """Expand environment variables; on POSIX also give %USERPROFILE% and %LOCALAPPDATA% meaning.
+
+    The default paths are written Windows-style. POSIX maps USERPROFILE to the home folder and
+    LOCALAPPDATA to $XDG_DATA_HOME (default ~/.local/share), turns `\\` into `/`, and expands `~`.
+    """
+    if sys.platform == "win32":
+        return os.path.expandvars(value)
+    home = str(Path.home())
+    fallbacks = {
+        "USERPROFILE": home,
+        "LOCALAPPDATA": os.environ.get("XDG_DATA_HOME") or f"{home}/.local/share",
+    }
+
+    # The real environment wins; the fallbacks only fill in what POSIX doesn't set.
+    def lookup(match: re.Match[str]) -> str:
+        name = match.group(1)
+        return os.environ.get(name) or fallbacks.get(name, match.group(0))
+
+    value = re.sub(r"%(\w+)%", lookup, value)
+    return os.path.expanduser(os.path.expandvars(value.replace("\\", "/")))
+
+
 def _resolve_path(key: str, value: str) -> Path:
-    """Expand %VAR%s; a relative path resolves against the repo root.
+    """Expand %VAR%s (see _expand_env); a relative path resolves against the repo root.
 
     An unset variable stays literal after expandvars, and the path would then
     land inside the repo (e.g. the kit venv), so a leftover %NAME%, $NAME or
     ${NAME} is refused.
     """
-    expanded = os.path.expandvars(value)
+    expanded = _expand_env(value)
     leftover = _UNEXPANDED_VAR.search(expanded)
     if leftover:
         raise ConfigError(f"config: {key} uses unset environment variable {leftover.group()}")

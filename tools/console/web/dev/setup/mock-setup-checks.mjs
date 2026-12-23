@@ -4,7 +4,10 @@
 // check fails with a fix and a command (`mail check`, an unreadable saved
 // sign-in); Voice's passes but carries a fix, since the hub isn't running
 // (`audiohub check` exits 0 then). Used by mock-setup-cli.mjs, which passes in
-// its live tools and how it works out each one's status and wiring.
+// its live tools and how it works out each one's status and wiring. Each row also
+// has the tool's registry `group` and its Active switch (the one /api/tools/switches
+// flips, from mock-ui.mjs), so an Off tool reads Off here too.
+import { mockToolActive } from "../mock-ui.mjs";
 
 // What each finished tool's check says. A finished tool missing here passes
 // with "installed", as a check without a summary line does in tools/setup.
@@ -57,6 +60,7 @@ export function healthRows(tools, { toolStatus, isWired }) {
     return {
       id: tool.id,
       name: tool.name,
+      group: tool.group,
       platform: tool.platform,
       supported_here: true,
       setup_status: status || "not set up",
@@ -65,6 +69,7 @@ export function healthRows(tools, { toolStatus, isWired }) {
       fix: check.fix ?? null,
       command: check.command ?? null,
       wired: isWired(tool),
+      active: mockToolActive(tool.id),
     };
   });
 }

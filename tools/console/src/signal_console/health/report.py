@@ -10,11 +10,15 @@ import logging
 from collections.abc import Callable
 from datetime import datetime
 
-from signal_console.health.claim_check import claim_row
-from signal_console.health.hook_activity import hook_errors_row, last_report_row
-from signal_console.health.hook_settings import hook_rows
 from signal_console.health.inputs import HealthPaths
-from signal_console.health.local_checks import edge_row, hub_log_row, web_build_row, whiteboard_row
+from signal_console.health.local_checks import (
+    edge_row,
+    hub_log_row,
+    venv_rows,
+    web_build_row,
+    whiteboard_row,
+)
+from signal_console.health.phone_check import phone_row
 from signal_console.health.row import ATTENTION, HealthRow
 from signal_console.health.server_check import server_rows
 
@@ -29,20 +33,18 @@ def health_rows(paths: HealthPaths, now: datetime | None = None) -> list[HealthR
         now: The current time, timezone-aware; defaults to now.
 
     Returns:
-        The rows: server, port, page, claim, turn hook, session hook, hooks
-        firing twice, last hook report, hook errors, Edge, whiteboard, hub log.
+        The rows: server, port, page, Edge, venv (only when behind), whiteboard, hub log,
+        phone access.
     """
     now = now or datetime.now().astimezone()
     checks: list[tuple[str, Callable[[], list[HealthRow]]]] = [
         ("server", lambda: server_rows(paths)),
         ("web-build", lambda: [web_build_row(paths)]),
-        ("claim", lambda: [claim_row(paths, now)]),
-        ("hooks", lambda: hook_rows(paths)),
-        ("hook-report", lambda: [last_report_row(paths)]),
-        ("hook-errors", lambda: [hook_errors_row(paths, now)]),
         ("edge", lambda: [edge_row(paths)]),
+        ("venv", lambda: venv_rows(paths)),
         ("whiteboard", lambda: [whiteboard_row(paths)]),
         ("hub-log", lambda: [hub_log_row(paths)]),
+        ("phone-access", lambda: [phone_row(paths)]),
     ]
     rows: list[HealthRow] = []
     for check_id, check in checks:

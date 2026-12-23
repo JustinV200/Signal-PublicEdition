@@ -1,0 +1,141 @@
+/* Night Glass (plan D14), from the rough Home candidate:
+   frosted layers
+   and round shapes instead of lines and grids, calm through a long evening.
+   A deep indigo page with two dim glows, sheets of frosted glass over it,
+   pill controls, a soft peach accent and slow 240ms motion. The faces are
+   system stacks (Segoe UI Variable on Windows, the platform sans elsewhere).
+
+   The frosting: every surface token is a solid hex (the frosted colour as
+   seen over the page), so contrast is measured on it and it is the fallback.
+   Where backdrop-filter is supported, --frost-fill and --frost-blur (after
+   the tokens) turn the big sheets that opt in (the conversation, the header
+   and composer, the phone's tab bar) translucent and blurred. High
+   contrast turns the glows and the frosting off: solid surfaces only.
+   Colour never carries meaning alone: every state also has a word and a
+   shape. */
+@layer theme {
+  :root[data-theme="night-glass"] {
+    color-scheme: dark;
+    /* The page, a frosted sheet (white at 8% over the page), and a brighter
+       pane (white at 14%) for hover, chips and the selected row. */
+    --bg: #12172b;
+    --bg-2: #252a3c;
+    --bg-3: #333849;
+    --fg: #f4f6fb;
+    --fg-2: #d8dde8;
+    --fg-3: #b9c0d0;
+    --rule: #3d4357;
+    --border: #8790a8;
+    --focus: #ffc291;
+    /* Peach accent, a soft blue for working, amber warnings, rose errors. */
+    --accent: #ffc291;
+    --ok: #a9c8ff;
+    --warn: #ffd27a;
+    --error: #ffa3b3;
+    /* The approval card: a peach-tinted pane with a peach edge. */
+    --attn-fill: #3f3c46;
+    --attn-ink: #ffe6d1;
+    --attn-border: #ffc291;
+    --accent-ink: #21160f;
+    /* Your messages: a violet-tinted pane. */
+    --accent-soft: #3a3552;
+    --primary-hover-mix: 14%;
+    --selection: #4a4466;
+    --glow: transparent;
+    --grid: transparent;
+    --meter-bg: #454a5c;
+    --meter-fg: #ffc291;
+    /* A dark face needs less ink for the radar's rings to show. */
+    --scope-line: 30%;
+    /* A thin light rim (the glass edge) and a deep, soft drop. */
+    --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 12%), 0 12px 40px rgb(0 0 0 / 35%);
+
+    --font-text: "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif;
+    --font-display: "Segoe UI Variable Display", "Segoe UI", -apple-system, system-ui, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --font-body: 15px;
+    --font-small: 13.5px;
+    --row: 24px;
+    --tracking-label: 0.02em;
+    --tracking-heading: -0.005em;
+
+    --sp-1: 2px;
+    --sp-2: 4px;
+    --sp-3: 6px;
+    --sp-4: 8px;
+    --sp-5: 12px;
+    --sp-6: 20px;
+    --sp-7: 26px;
+    --gutter: 26px;
+    --frame: 140ch;
+    --col: 78ch;
+    --label-col: 13ch;
+    --side-width: 352px;
+
+    --control-height: 38px;
+    --status-height: 46px;
+    /* Round everything: pills for controls, soft sheets. */
+    --radius: 14px;
+    --radius-control: 999px;
+    --radius-panel: 22px;
+    --border-width: 1.5px;
+    --focus-width: 3px;
+
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --duration: 240ms;
+  }
+
+  /* 4K: larger type; the layout widths are in ch, so they grow with it. */
+  @media (min-width: 2200px) {
+    :root[data-theme="night-glass"] {
+      --font-body: 16.5px;
+      --font-small: 15px;
+      --row: 26px;
+    }
+  }
+
+  /* The frosting: the big sheets keep 62% of --bg-2 and blur the glows behind
+     them; without backdrop-filter they stay solid (the defaults). High
+     contrast puts the defaults back (contrast/high-contrast.css).
+     Text stays readable: the teal glow (#0f4650) is lighter than --bg-2, so
+     at its peak the frosted fill is lighter than the solid one the token
+     test measures, but the worst pair there (--error) still reads 6.7:1
+     (--fg-3 7.0:1), checked with the same formula over the saturated glow. */
+  @supports (backdrop-filter: blur(1px)) {
+    :root[data-theme="night-glass"] {
+      --frost-fill: 62%;
+      --frost-blur: blur(18px) saturate(1.3);
+    }
+  }
+}
+
+/* High contrast over Night Glass: near-black solid surfaces (no frosting),
+   white ink, and brighter states, all 7:1 on every surface and on a darker
+   selection. */
+@layer theme-contrast {
+  :root[data-theme="night-glass"][data-contrast="high"] {
+    --bg: #05070f;
+    --bg-2: #10131f;
+    --bg-3: #1f2433;
+    --fg: #ffffff;
+    --border: #c9cfde;
+    --accent: #ffd2ad;
+    --ok: #c6dbff;
+    --focus: #ffd2ad;
+    --warn: #ffdc9e;
+    --error: #ffc4ce;
+    --attn-fill: #2a2018;
+    --attn-ink: #ffffff;
+    --attn-border: #ffd2ad;
+    --accent-soft: #1f1c30;
+    --selection: #403b59;
+    --shadow-sheet: 0 0 0 1px #c9cfde;
+  }
+}
+
+/* The two dim glows behind everything. Unlayered, like component styles. */
+:root[data-theme="night-glass"]:not([data-contrast="high"]) body {
+  background:
+    radial-gradient(60% 70% at 12% 0%, #2f2447 0, transparent 70%),
+    radial-gradient(60% 80% at 100% 100%, #0f4650 0, transparent 70%), var(--bg);
+}

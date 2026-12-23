@@ -1,0 +1,242 @@
+/* The Browser rules editor (plan m2-browser-policy P3). Tokens only. Every state is a word and a
+   Mark; the colours only repeat them. Targets are 44px tall under 720px. */
+.editor {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.profileRow,
+.addRow,
+.askRow,
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) 1.5ch;
+}
+
+.profileRow label,
+.addLabel {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.headline {
+  font-weight: 600;
+}
+
+.quiet {
+  display: block;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.notEditable,
+.problem,
+.noSites,
+.bannerHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75ch;
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.notEditable,
+.problem {
+  color: var(--error);
+}
+
+.noSites {
+  color: var(--warn);
+}
+
+.banner {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  font-size: var(--font-small);
+}
+
+.plainList,
+.rows,
+.chipList {
+  list-style: none;
+}
+
+.plainList {
+  display: grid;
+  gap: var(--sp-1);
+  font-size: var(--font-small);
+}
+
+.fieldset {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.legend {
+  padding: 0 var(--sp-1);
+  font-weight: 600;
+}
+
+.mode {
+  display: flex;
+  gap: 1ch;
+  align-items: flex-start;
+  min-height: var(--control-height);
+}
+
+.mode > span {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.group {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.groupHead {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.chipList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  font-size: var(--font-small);
+}
+
+.chip code {
+  padding: 0 var(--sp-1);
+  overflow-wrap: anywhere;
+}
+
+.chipRemove {
+  min-width: 2.25em;
+  height: 2em;
+  color: var(--fg-2);
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--rule);
+  cursor: pointer;
+}
+
+.chipRemove:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.input {
+  height: var(--control-height);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 1ch;
+  color: var(--fg);
+  font-size: var(--font-small);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.addRow .input {
+  flex: 1 1 24ch;
+  max-width: 40ch;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.askRow > span {
+  display: grid;
+  flex: 1 1 24ch;
+  gap: var(--sp-1);
+}
+
+.rows {
+  display: grid;
+  font-size: var(--font-small);
+}
+
+.patternRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1) 1.5ch;
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.patternRow code {
+  overflow-wrap: anywhere;
+}
+
+.rowActs {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.tryBox {
+  display: grid;
+  gap: var(--sp-1);
+  justify-items: start;
+  font-size: var(--font-small);
+}
+
+.tryBox label {
+  font-weight: 600;
+}
+
+.tryBox .input {
+  width: 100%;
+  max-width: 50ch;
+}
+
+.status,
+.edits {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.saveBar {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+@media (max-width: 720px) {
+  .chipRemove {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .mode {
+    min-height: 44px;
+  }
+
+  .mode input {
+    width: 24px;
+    height: 24px;
+  }
+
+  .addRow .input,
+  .tryBox .input {
+    max-width: none;
+  }
+}

@@ -8,6 +8,7 @@ Task Scheduler's last-run result.
 import argparse
 import sys
 from collections.abc import Sequence
+from datetime import date
 
 from calendar_tool.agenda import DEFAULT_DAYS, MAX_DAYS
 from calendar_tool.cli import commands
@@ -39,6 +40,13 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("--email", default=OWNER_EMAIL, help=f"expected address ({OWNER_EMAIL})")
     agenda = sub.add_parser("agenda", help="print the upcoming events and their ids")
     agenda.add_argument("--days", type=_days, default=DEFAULT_DAYS, help=f"1-{MAX_DAYS}")
+    agenda.add_argument(
+        "--from",
+        dest="from_day",
+        type=date.fromisoformat,
+        metavar="YYYY-MM-DD",
+        help="start with this day instead of now",
+    )
     agenda.add_argument("--json", action="store_true", help="print JSON, with ids and flags")
     sub.add_parser("sync-cache", help="rewrite .state/agenda.json for the idle board")
     sub.add_parser("mcp", help="run the stdio MCP server")

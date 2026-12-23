@@ -7,6 +7,7 @@ the project in editable mode; a non-editable install would break these paths.
 
 import ctypes
 import os
+import sys
 from pathlib import Path
 
 # GetDriveTypeW's answer for a mapped network drive.
@@ -38,7 +39,12 @@ def is_network_path(path: Path) -> bool:
     Reading a file there would open an SMB connection (and leak an NTLM
     handshake), so the loader refuses such folders. Lexical apart from
     GetDriveTypeW, which asks Windows about the drive letter only.
+
+    Off Windows only a path starting // counts: Linux sends no login to a share,
+    so mounted ones aren't checked.
     """
+    if sys.platform != "win32":
+        return str(path).startswith("//")
     drive = os.path.splitdrive(os.path.abspath(path))[0]
     if not drive.endswith(":"):  # a UNC share, or no drive at all
         return True

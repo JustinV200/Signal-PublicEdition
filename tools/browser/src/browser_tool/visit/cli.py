@@ -21,6 +21,7 @@ from browser_tool.actions import ActionContext
 from browser_tool.backends import LocalBackend
 from browser_tool.config import ConfigError, Settings, load_settings, resolve_tool_path
 from browser_tool.cookie_store import CookieMode
+from browser_tool.core_dumps import disable_core_dumps
 from browser_tool.credentials import LazyVaultFiller
 from browser_tool.gates import DialogConfirmer
 from browser_tool.visit.plan import PlanError, Target, parse_plan
@@ -43,6 +44,7 @@ def main(argv: list[str] | None = None) -> None:
         SystemExit: 0 when the visit's status is ok, 1 otherwise (busy, error, a
             refused config or plan), or 1 if even the out file can't be written.
     """
+    disable_core_dumps()
     args = _parse_args(argv)
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format=LOG_FORMAT)
     result = _visit(args.config, args.plan)

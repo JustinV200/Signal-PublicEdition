@@ -10,7 +10,7 @@ The code-tier market watcher (spec 7.4): one shared stock stream (IEX trades + m
   - Agents: `add_symbol(symbol, until) -> str | None` (None = accepted, else the reason). Crypto is written `BASE/QUOTE`.
   - Outputs: `stock_symbols()`, `crypto_symbols()`, `news_symbols()` (streamed symbols plus crypto news proxies), `ranked()` (`(symbol, SymbolSignals)`, best first), `score(symbol)`, `drain() -> tuple[Flag, ...]` (highest priority first).
 - `build_feeds(settings, watcher, clock) -> MarketFeeds`: the real streams and news poll (news only when `[sources] alpaca_news`). `await feeds.run(watcher)` runs them; `feeds.stale_sources()` names inputs that are down (`stocks_stream`, `crypto_stream`, `alpaca_news`) for the context pack. `data_book(settings)`: the book whose keys market data uses (first paper book).
-- `Flag` (`symbol`, `kind`, `detail`, `at`, `priority` 0-100, `news`, `news_price`), kinds `BIG_MOVE`, `DAY_MOVE`, `VOLUME_SPIKE`, `NEWS_HIT`, `NEAR_STOP`, `NEAR_TARGET`. `detail` is code-written; `news.headline` is untrusted and must go through `agents.runtime.frame_untrusted`. A news hit's `at` is the story's publish time and `news_price` the price at or just before it, read from the bar window when the flag is raised (`market.price_before`: last bar ended by then, or the open of the bar it falls in; `None` if the bars don't reach back or ended over 5 min before).
+- `Flag` (`symbol`, `kind`, `detail`, `at`, `priority` 0-100, `news`, `news_price`), kinds `BIG_MOVE`, `DAY_MOVE`, `VOLUME_SPIKE`, `NEWS_HIT`, `NEAR_STOP`, `NEAR_TARGET`, `EARNINGS_SOON`, `EARNINGS_REPORTED` (the last two raised by the daemon from Finnhub data, `trading_desk.fundamentals`, through `Watcher.raise_flags(flags)`; cooldowns apply). `priority_for(kind, is_held)`. Base priorities: near stop 80, earnings reported 65, big move 60, day move 55, near target 50, earnings soon 45 (held only), news hit 40, volume spike 30. `detail` is code-written; `news.headline` is untrusted and must go through `agents.runtime.frame_untrusted`. A news hit's `at` is the story's publish time and `news_price` the price at or just before it, read from the bar window when the flag is raised (`market.price_before`: last bar ended by then, or the open of the bar it falls in; `None` if the bars don't reach back or ended over 5 min before).
 - `AlpacaDayStats(book, clock).fetch(symbols) -> {symbol: DayStats}` (`prev_close`, `open`, `high`, `low`, `last`; `None` = unknown): one Alpaca snapshot call per asset class for all symbols given. Before today's first session the latest daily bar is the last session's, so it gives `prev_close` and today's open/high/low stay `None`. `DayStatsSource` is its protocol (tests pass fakes).
 - Building blocks (tests and later packages): `SymbolSet`, `FlagBuffer`, `NewsPoller`, `NewsFeed`, `NewsItem`, `StreamRunner`, `StreamTarget`, `StreamHooks`, `Backoff`, `Bar`, `Trade`, `SymbolSignals`.
 
@@ -24,21 +24,21 @@ The code-tier market watcher (spec 7.4): one shared stock stream (IEX trades + m
 - **Crypto news proxies:** Alpaca never tags crypto pairs, so `[stream] crypto_news_proxies` maps each pair to stock tickers whose news stands in for it (defaults: BTC/USD to COIN, MSTR, IBIT; ETH/USD to COIN, ETHA). `news_symbols()` adds the proxies of streamed crypto pairs (polled, not streamed). A story tagged with any of a pair's proxies gives one news hit on the pair, detail `news <id> via proxy COIN, MSTR, not tagged BTC/USD`, so the decider can weigh it as indirect; none when the story tags the pair itself. A proxy that is also streamed or held gets its own flag as usual. Matching is on tags only, never headline text.
 - **Keys:** the first paper book's keys, revealed only in the auth frame (`protocol.auth_message`) and the REST client constructors. Keys never go in a URL or header; REST errors go through `broker.call_sdk` (keyless).
 
-## Verified on paper (2026-12-08)
+## Verified on paper
 
-- News on the free plan works: triage quoted Tesla, BNP, MSFT, TSLA and AAPL headlines from the poll.
+- News on the free plan works: triage quoted headlines from the poll.
 - The crypto stream delivers BTC/USD and ETH/USD bars (volume flags on both for the whole day), and one market-data login served the stock and crypto streams at once.
 - Bars parse as documented (stock and crypto flags carry correct prices and times).
 
 ## Not verified yet
 
-- Crypto news coverage. Alpaca's news API takes crypto without the slash (its `symbols` example is `AAPL,TSLA,BTCUSD`), which is what the poll sends, and a story tagged `BTCUSD` maps back to a `BTC/USD` flag through symbol_key (tested). But a read-only check on 2026-12-09 found no story tagged `BTCUSD` or `ETHUSD` at all in 2026: crypto stories come tagged only with company tickers (COIN, ABTC, FUFU, NOW and so on). So crypto pairs get their news through `[stream] crypto_news_proxies` (see Rules); how useful those proxy hits are in practice, and whether the default lists are right, is unchecked.
-- Held crypto positions' symbol format (the aggressive book holds none), so the daemon passing the slashed form to `set_held` is untested.
+- Crypto news coverage. Alpaca's news API takes crypto without the slash (its `symbols` example is `AAPL,TSLA,BTCUSD`), which is what the poll sends, and a story tagged `BTCUSD` maps back to a `BTC/USD` flag through symbol_key (tested). But a read-only check found no story tagged `BTCUSD` or `ETHUSD`: crypto stories come tagged only with company tickers. So crypto pairs get their news through `[stream] crypto_news_proxies` (see Rules); how useful those proxy hits are in practice, and whether the default lists are right, is unchecked.
+- Held crypto positions' symbol format, so the daemon passing the slashed form to `set_held` is untested.
 - Whether a quiet-but-connected stream needs a no-data watchdog (websockets pings should catch dead sockets).
 
 ## Out of scope for M1 (TODO)
 
-- TODO: earnings, insider buys (Form 4), gov awards and KG-node flags; slow-source polling.
+- TODO: insider buys (Form 4), gov awards and KG-node flags; slow-source polling. (Earnings flags are in: `trading_desk.fundamentals` raises them through `raise_flags`.)
 - TODO: agent cadence raises for sources (only symbol adds now); options streaming.
 - TODO: the news websocket (`/v1beta1/news`) instead of polling, once the poll proves the plan includes news.
 

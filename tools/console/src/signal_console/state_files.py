@@ -1,10 +1,10 @@
 """Read and write the console's files in .state/: JSON records and owner-only secrets.
 
-The .state folder holds the claimed session's inbox token, the local key and
+The .state folder holds the local key, page session digests and
 conversation history, so it is locked to the current user whenever it's
-ensured (at each start), and each secret file is locked again before its
-secret goes in. A lock that fails raises, so a secret never lands in a file
-other users can read. Stdlib only (the turn hook imports it).
+ensured (at each start, and before every write), so a file made in it is
+owner-only from the start. Each secret file is locked as well. A folder lock
+that fails raises before anything is written.
 """
 
 import getpass
@@ -15,9 +15,13 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from signal_jsonstate import StateFileError, read_bytes_retrying, write_text_atomic
+
 # 32 random bytes, URL-safe base64: plenty against guessing over loopback.
 SECRET_BYTES = 32
 OWNER_ONLY_MODE = 0o600
+# Shown when a save failed without a system reason: the lock's own error names the account.
+NO_LOCK = "its folder couldn't be locked to your account"
 
 
 def ensure_state_dir(state_dir: Path) -> None:
@@ -37,18 +41,31 @@ def ensure_state_dir(state_dir: Path) -> None:
 def read_json(path: Path) -> dict[str, Any] | None:
     """A JSON object from a file, or None if it's missing, unreadable or not an object."""
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(read_bytes_retrying(path))
     except (OSError, ValueError, RecursionError):  # RecursionError: nested too deep to parse
         return None
     return payload if isinstance(payload, dict) else None
 
 
 def write_json(path: Path, payload: dict[str, Any], *, is_private: bool = False) -> None:
-    """Write a JSON object, owner-only first when `is_private` (it holds a secret)."""
+    """Replace a file with a JSON object in one step, so a reader never sees half of it.
+
+    The temporary file is made inside the folder ensure_state_dir has just locked, so it
+    is owner-only from the start; `is_private` (it holds a secret) also locks the file.
+
+    Raises:
+        OSError: The folder or file couldn't be written or locked.
+    """
     ensure_state_dir(path.parent)
+    try:
+        write_text_atomic(path, json.dumps(payload))
+    except StateFileError as error:
+        # The system's own error, so callers can show its strerror.
+        if isinstance(error.__cause__, OSError):
+            raise error.__cause__ from None
+        raise OSError(str(error)) from error
     if is_private:
-        _lock_before_writing(path)
-    path.write_text(json.dumps(payload), encoding="utf-8")
+        restrict_to_owner(path)
 
 
 def new_secret() -> str:

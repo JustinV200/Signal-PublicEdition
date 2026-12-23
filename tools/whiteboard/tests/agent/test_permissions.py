@@ -1,5 +1,6 @@
 """Tests for the board agent's permission routing: what runs silently and what asks the owner."""
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -8,7 +9,8 @@ from whiteboard.agent import PermissionRouter
 
 pytestmark = pytest.mark.asyncio
 
-SNAPSHOT = Path(r"C:\src\Signal\tools\whiteboard\.state\snapshots\snapshot-1.png")
+_REPO = r"C:\src\Signal" if sys.platform == "win32" else "/home/owner/Signal"
+SNAPSHOT = Path(_REPO) / "tools/whiteboard/.state/snapshots/snapshot-1.png"
 
 
 class FakeDialog:
@@ -40,8 +42,12 @@ def router_for_turn(dialog: FakeDialog) -> PermissionRouter:
         # MCP tools are deferred, so the agent must load their schemas first.
         ("ToolSearch", {"query": "select:mcp__whiteboard__board_draw", "max_results": 5}),
         ("Read", {"file_path": str(SNAPSHOT)}),
-        # Same string after normalizing case and separators.
-        ("Read", {"file_path": str(SNAPSHOT).upper().replace("\\", "/")}),
+        # Same string after normalizing case and separators (Windows paths ignore case).
+        pytest.param(
+            "Read",
+            {"file_path": str(SNAPSHOT).upper().replace("\\", "/")},
+            marks=pytest.mark.skipif(sys.platform != "win32", reason="Windows path rules"),
+        ),
     ],
 )
 async def test_board_tools_and_the_exact_snapshot_run_without_asking(tool_name, tool_input) -> None:

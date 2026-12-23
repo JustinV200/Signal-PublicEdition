@@ -1,0 +1,46 @@
+/* The header brand and the FULL AUTO badge. Sizes follow the text; colours
+   and type are theme tokens. */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: calc(var(--font-body) * 1.3);
+  font-weight: 700;
+}
+
+.mark {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  color: var(--accent);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-5);
+  border: var(--border-width) solid var(--attn-border);
+  border-radius: var(--radius-control);
+  background: var(--attn-fill);
+  color: var(--attn-ink);
+  font-weight: 800;
+  letter-spacing: var(--tracking-label);
+  white-space: nowrap;
+  /* A theme with hard shadows raises it, and may tilt it like a slapped-on sticker. */
+  box-shadow: var(--shadow-control-hard);
+  transform: rotate(var(--badge-tilt));
+}
+
+/* Inside a list row or a pane head. */
+.small {
+  padding: 0 var(--sp-3);
+  font-size: var(--font-small);
+}
+
+.bolt {
+  width: 1em;
+  height: 1em;
+}

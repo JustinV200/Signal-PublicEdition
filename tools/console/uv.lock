@@ -296,6 +296,20 @@ dev = [
 ]
 
 [[package]]
+name = "signal-confirm"
+version = "0.1.0"
+source = { editable = "../../packages/confirm" }
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = "==9.1.1" },
+    { name = "pytest-asyncio", specifier = "==1.4.0" },
+    { name = "ruff", specifier = "==0.17.1" },
+]
+
+[[package]]
 name = "signal-console"
 version = "0.1.0"
 source = { editable = "." }
@@ -303,9 +317,9 @@ dependencies = [
     { name = "aiohttp" },
     { name = "psutil" },
     { name = "signal-brief" },
+    { name = "signal-confirm" },
     { name = "signal-jsonstate" },
     { name = "signal-modelchoice" },
-    { name = "signal-orchestrator" },
     { name = "signal-tasks" },
     { name = "signal-untrusted" },
 ]
@@ -322,9 +336,9 @@ requires-dist = [
     { name = "aiohttp", specifier = "==3.14.5" },
     { name = "psutil", specifier = "==7.2.2" },
     { name = "signal-brief", editable = "../../packages/brief" },
+    { name = "signal-confirm", editable = "../../packages/confirm" },
     { name = "signal-jsonstate", editable = "../../packages/jsonstate" },
     { name = "signal-modelchoice", editable = "../../packages/modelchoice" },
-    { name = "signal-orchestrator", editable = "../../packages/orchestrator" },
     { name = "signal-tasks", editable = "../../packages/tasks" },
     { name = "signal-untrusted", editable = "../../packages/untrusted" },
 ]
@@ -357,24 +371,7 @@ source = { editable = "../../packages/modelchoice" }
 [package.metadata]
 
 [package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = "==9.1.1" },
-    { name = "ruff", specifier = "==0.17.1" },
-]
-
-[[package]]
-name = "signal-orchestrator"
-version = "0.1.0"
-source = { editable = "../../packages/orchestrator" }
-
-[package.metadata]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = "==9.1.1" },
-    { name = "pytest-asyncio", specifier = "==1.4.0" },
-    { name = "ruff", specifier = "==0.17.1" },
-]
+dev = [{ name = "ruff", specifier = "==0.17.1" }]
 
 [[package]]
 name = "signal-tasks"

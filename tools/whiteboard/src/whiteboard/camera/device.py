@@ -1,8 +1,9 @@
 """Opening webcams through OpenCV: backend choice and probing.
 
 `Camera` (camera.py) opens its device here. `open_capture` tries the configured
-capture API first, then the other Windows one, and keeps whichever delivers frames
-at the requested resolution. `list_cameras` backs the `whiteboard cameras` command.
+capture API first, then the other Windows one (on Linux it's always V4L2), and keeps
+whichever delivers frames at the requested resolution. `list_cameras` backs the
+`whiteboard cameras` command.
 """
 
 import logging
@@ -17,13 +18,23 @@ import cv2  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-BACKENDS: dict[str, int] = {"msmf": cv2.CAP_MSMF, "dshow": cv2.CAP_DSHOW, "any": cv2.CAP_ANY}
+BACKENDS: dict[str, int] = {
+    "msmf": cv2.CAP_MSMF,
+    "dshow": cv2.CAP_DSHOW,
+    "v4l2": cv2.CAP_V4L2,
+    "any": cv2.CAP_ANY,
+}
+IS_WINDOWS = os.name == "nt"
 # Tried after the configured backend when it can't deliver the requested size.
 FALLBACK_ORDER: tuple[str, ...] = ("msmf", "dshow")
+# The one backend used outside Windows, whatever [camera] backend says.
+LINUX_ORDER: tuple[str, ...] = ("v4l2",)
 # Webcams often return a few empty reads while they start streaming.
 WARMUP_READS = 10
-# Indexes `list_cameras` probes. Windows rarely numbers webcams past 4.
-PROBE_INDEXES = range(5)
+# Indexes `list_cameras` probes. Windows rarely numbers webcams past 4; a Linux
+# webcam often takes two /dev/video numbers.
+WINDOWS_PROBE_INDEXES = range(5)
+LINUX_PROBE_INDEXES = range(10)
 
 
 class CameraError(RuntimeError):
@@ -63,9 +74,11 @@ def _try_open(index: int, backend: str, width: int, height: int) -> OpenedCaptur
 
 
 def _backend_order(preferred: str) -> list[str]:
-    """The configured backend first, then the Windows fallbacks it isn't."""
+    """The configured backend first, then the Windows fallbacks it isn't; V4L2 on Linux."""
     if preferred not in BACKENDS:
         raise CameraError(f"unknown camera backend {preferred!r}; use one of {sorted(BACKENDS)}")
+    if not IS_WINDOWS:
+        return list(LINUX_ORDER)
     return [preferred, *(name for name in FALLBACK_ORDER if name != preferred)]
 
 
@@ -76,7 +89,7 @@ def open_capture(index: int, width: int, height: int, preferred: str) -> OpenedC
         index: OpenCV camera index.
         width: Requested frame width in pixels.
         height: Requested frame height in pixels.
-        preferred: Backend name to try first ("msmf", "dshow" or "any").
+        preferred: Backend name to try first ("msmf", "dshow" or "any"); ignored on Linux.
 
     Returns:
         The open capture. If no backend gives the requested size, the first backend
@@ -108,7 +121,8 @@ def open_capture(index: int, width: int, height: int, preferred: str) -> OpenedC
                 opened.height,
             )
             return opened
-    raise CameraError(f"camera {index} would not open or deliver frames (tried {preferred})")
+    tried = ", ".join(_backend_order(preferred))
+    raise CameraError(f"camera {index} would not open or deliver frames (tried {tried})")
 
 
 @dataclass(frozen=True)
@@ -123,7 +137,7 @@ class CameraInfo:
 
 
 def list_cameras(width: int = 1920, height: int = 1080) -> list[CameraInfo]:
-    """Probe camera indexes 0-4 on MSMF and DirectShow at the requested size.
+    """Probe camera indexes 0-4 on MSMF and DirectShow (Linux: 0-9 on V4L2) at the given size.
 
     Opens and closes each device, so it takes a few seconds and must not run while
     the daemon holds the camera. OpenCV can't read device names, so entries are
@@ -133,15 +147,16 @@ def list_cameras(width: int = 1920, height: int = 1080) -> list[CameraInfo]:
     previous_level = cv2.utils.logging.getLogLevel()
     cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_ERROR)
     try:
-        return [info for index in PROBE_INDEXES for info in _probe(index, width, height)]
+        indexes = WINDOWS_PROBE_INDEXES if IS_WINDOWS else LINUX_PROBE_INDEXES
+        return [info for index in indexes for info in _probe(index, width, height)]
     finally:
         cv2.utils.logging.setLogLevel(previous_level)
 
 
 def _probe(index: int, width: int, height: int) -> list[CameraInfo]:
-    """Each Windows backend that opens camera `index`, with the size it delivered."""
+    """Each platform backend that opens camera `index`, with the size it delivered."""
     found: list[CameraInfo] = []
-    for backend in FALLBACK_ORDER:
+    for backend in FALLBACK_ORDER if IS_WINDOWS else LINUX_ORDER:
         opened = _try_open(index, backend, width, height)
         if opened is None:
             continue

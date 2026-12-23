@@ -26,7 +26,7 @@ class Backend:
     Attributes:
         agents: phases.PhaseAgents (runner plus option builders), passed through untouched.
         notifier: Notifier; the daemon awaits `progress` in on_update and `closed`
-            once per failed or cancelled run.
+            once per failed or cancelled run (both no-ops now; the hook stays).
         make_context: Builds the RunContext for a run.
         make_hooks: (on_update, notifier) -> phases.PipelineHooks (notifier, on_update, kit).
             The daemon passes a per-run notifier that sends one closed notice per run.

@@ -112,3 +112,36 @@ async def test_board_page_starts_the_night_sky_and_stops_it_on_leaving(run_harne
     assert result["idleThinking"] is True
     assert result["scratch"] == "0"
     assert (result["fitted"], result["size"]) == ("stage", [320, 180])
+
+
+# The page reloads itself once a scene brings a different static_version (newer page code
+# on the daemon), and only then. A reload re-runs this harness, which then reports.
+RELOAD_HARNESS = """<!doctype html>
+<html><body>
+<script>window.WebSocket = class { constructor() { window.fakeSocket = this; } };</script>
+<script type="module">
+if (sessionStorage.getItem("kept")) {
+  fetch("/result", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ kept: sessionStorage.getItem("kept") }) });
+} else {
+  const html = await (await fetch("/static/board.html")).text();
+  const page = new DOMParser().parseFromString(html, "text/html");
+  document.body.replaceChildren(...page.body.children);
+  await import("/static/board.js");
+  const stage = { width: 320, height: 180, matrix3d: null, quad: null,
+    projector: { width: 320, height: 180 } };
+  const send = (version) => window.fakeSocket.onmessage({ data: JSON.stringify({ type: "scene",
+    items: [], board_quad: null, view: "items", night: null, stage, static_version: version }) });
+  send("a");
+  send("a");
+  await new Promise((done) => setTimeout(done, 100));
+  // Still this page after the same version twice; the next one must reload it.
+  sessionStorage.setItem("kept", "yes");
+  send("b");
+}
+</script></body></html>"""
+
+
+@pytest.mark.asyncio
+async def test_board_page_reloads_when_the_static_files_change(run_harness) -> None:
+    assert await run_harness(RELOAD_HARNESS) == {"kept": "yes"}

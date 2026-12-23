@@ -1,4 +1,4 @@
-"""run_daemon: the `whiteboard serve` process, from startup to a clean Ctrl+C.
+"""run_daemon: the `whiteboard serve` process, from startup to a clean Ctrl+C (or SIGTERM on Linux).
 
 Startup order: claim the port, then the API token, projector, scene, the TODO
 view's first sync from life/, the idle view's first read and its refresh loop, camera
@@ -6,7 +6,7 @@ view's first sync from life/, the idle view's first read and its refresh loop, c
 kiosk and reopens it whenever it's gone), then the change watcher, board agent and
 drift monitor. Claiming the port first means a second `serve` dies before it can
 overwrite .state/token or grab the camera. Every step registers its own cleanup on one
-AsyncExitStack, so a failure anywhere (or Ctrl+C, or POST /api/shutdown) unwinds in
+AsyncExitStack, so a failure anywhere (or Ctrl+C, POST /api/shutdown, SIGTERM on Linux) unwinds in
 reverse: drift monitor, watcher, agent, kiosk watchdog, kiosk, daemon.json, the stop
 event (ends open camera streams), HTTP server, camera, the idle loop, port.
 """
@@ -14,7 +14,9 @@ event (ends open camera streams), HTTP server, camera, the idle loop, port.
 import asyncio
 import contextlib
 import logging
+import signal
 import socket
+import sys
 from pathlib import Path
 
 from aiohttp import web
@@ -71,7 +73,7 @@ LOOPBACK_HOST = "127.0.0.1"
 
 
 async def run_daemon(settings: Settings, state_dir: Path = STATE_DIR) -> None:
-    """Run the daemon until Ctrl+C or POST /api/shutdown.
+    """Run the daemon until Ctrl+C, POST /api/shutdown, or SIGTERM on Linux.
 
     Args:
         settings: The loaded config.
@@ -82,6 +84,9 @@ async def run_daemon(settings: Settings, state_dir: Path = STATE_DIR) -> None:
         CalibrationError: calibration.json is invalid (delete it and recalibrate).
     """
     stop = asyncio.Event()
+    if sys.platform != "win32":
+        # A session ending sends SIGTERM: unwind, so the kiosk and camera are closed.
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
     display = settings.display
     async with contextlib.AsyncExitStack() as stack:
         listener = stack.enter_context(claim_port(display.port))
@@ -226,9 +231,16 @@ def claim_port(port: int) -> socket.socket:
     """
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        # Windows lets a socket with SO_REUSEADDR steal a plain bind; this forbids it.
-        listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        listener.bind((LOOPBACK_HOST, port))
+        if sys.platform == "win32":
+            # Windows lets a socket with SO_REUSEADDR steal a plain bind; this forbids it.
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            listener.bind((LOOPBACK_HOST, port))
+        else:
+            # Lets a restart straight after a stop bind; listening at once is what
+            # makes a second claim fail.
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            listener.bind((LOOPBACK_HOST, port))
+            listener.listen()
     except OSError:
         listener.close()
         raise

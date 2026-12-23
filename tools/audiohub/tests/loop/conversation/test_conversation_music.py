@@ -33,4 +33,4 @@ async def test_a_hung_music_backend_never_holds_up_the_replies(fakes, make_hub):
         await fakes.wait_until(lambda: music.names == ["now_playing"])
         hub.hearing.hear("Hey Claude, and the date?")
         await fakes.wait_until(lambda: len(hub.speaker.played) == 2)
-    assert hub.brain.requests == ["what's the time?", "and the date?"]
+    assert hub.relay.requests == ["what's the time?", "and the date?"]

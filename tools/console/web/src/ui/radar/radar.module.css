@@ -1,0 +1,62 @@
+/* The radar spinner: `--accent` draws the rim, beam and trail, the faint range
+   rings are `--accent` at `--scope-line` (so a heavy-ink theme
+   keeps them light), `--fg-2` the words (`--fg` under High contrast). */
+.spinner {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+  font-size: var(--font-small);
+  color: var(--fg-2);
+}
+
+/* Three quarters of the theme's line height: 15-20px across the themes and text sizes. */
+.radar {
+  flex: none;
+  width: calc(var(--row) * 0.75);
+  height: calc(var(--row) * 0.75);
+  overflow: visible;
+}
+
+.ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--accent) var(--scope-line), transparent);
+  stroke-width: 1;
+}
+
+.rim {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.25;
+}
+
+.trail {
+  fill: var(--accent);
+  opacity: 0.25;
+}
+
+.beam {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+@keyframes radar-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* One turn every 1.4 s, linear: steady, never urgent. */
+.sweep {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: radar-turn 1400ms linear infinite;
+}
+
+/* Reduced motion: the sweep stands still at 45° (it still reads as a radar); the words carry the state. */
+@media (prefers-reduced-motion: reduce) {
+  .sweep {
+    animation: none;
+    transform: rotate(45deg);
+  }
+}

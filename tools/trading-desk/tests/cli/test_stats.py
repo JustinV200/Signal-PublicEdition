@@ -1,5 +1,6 @@
 """`trading-desk stats`: per book and source, open/closed counts, win rate and realized P&L."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -53,6 +54,15 @@ def test_stats_group_by_book_and_source(
     out = capsys.readouterr().out.splitlines()
     assert "a\tnews\t1\t3\t50% of 2\t$+2.00\t$+1.00" in out
     assert "a\tunknown\t1\t0\tn/a\tn/a\tn/a" in out
+    assert main(["stats", "--json"]) == 0
+    reply = json.loads(capsys.readouterr().out)
+    news_row = {"book": "a", "source": "news", "open": 1, "closed": 3}
+    news_row |= {"scored": 2, "wins": 1, "pnl_cents": 200}
+    assert news_row in reply["rows"] and reply["words"] is None
+    monkeypatch.setattr(stats, "DB_PATH", tmp_path / "missing.db")
+    assert main(["stats", "--json"]) == 0
+    reply = json.loads(capsys.readouterr().out)
+    assert reply["rows"] == [] and reply["words"].startswith("no trades yet")
 
 
 def test_stats_refuses_an_older_desk_db_without_migrating_it(

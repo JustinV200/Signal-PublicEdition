@@ -1,0 +1,196 @@
+/* Home's Needs you region: a quiet panel (the outline and --bg-2 fill, not the attention look
+   the approval cards use), because a brief wait doesn't time out or block an agent. Shapes
+   and words carry every state; tokens only. */
+.section {
+  display: grid;
+  gap: var(--sp-3);
+  max-width: var(--col);
+  padding: var(--sp-5) var(--sp-6);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--bg-2);
+  color: var(--fg);
+}
+
+/* The small type goes on the children, so the panel's own max-width (--col, in ch) is
+   measured in the body size, as the approval cards' is. */
+.section > * {
+  font-size: var(--font-small);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-5);
+}
+
+.heading {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.stale {
+  font-weight: 400;
+  color: var(--fg-2);
+}
+
+.tools,
+.bulk,
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+}
+
+.tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--control-height);
+}
+
+.hint {
+  margin: 0;
+  flex-basis: 100%;
+  color: var(--fg-2);
+}
+
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.result:empty {
+  display: none;
+}
+
+.error {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  font-weight: 600;
+}
+
+.list {
+  display: grid;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-3);
+  padding-top: var(--sp-4);
+  border-top: var(--border-width) solid var(--rule);
+}
+
+/* The checkbox's label is the tap target, so a row can be picked with a thumb. */
+.pick {
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  padding-top: var(--sp-2);
+}
+
+.body {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.title,
+.meta,
+.detail {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--fg-2);
+}
+
+.detail {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  color: var(--fg-2);
+}
+
+/* A tag, not a colour: a bordered pill with the words. */
+.outside {
+  padding: 0 var(--sp-3);
+  border: var(--border-width) dashed var(--fg-2);
+  border-radius: var(--radius-control);
+  color: var(--fg);
+}
+
+.text {
+  box-sizing: border-box;
+  width: min(33ch, 100%);
+  height: var(--control-height);
+  padding: 0 1ch;
+  color: var(--fg);
+  background: var(--bg);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  font: inherit;
+}
+
+/* The longer answer: a textarea (it grows past the one-line height) with its key hint under. */
+.longBox {
+  display: grid;
+  gap: var(--sp-1);
+  width: min(45ch, 100%);
+}
+
+textarea.text {
+  width: 100%;
+  height: auto;
+  padding: var(--sp-2) 1ch;
+  resize: vertical;
+}
+
+/* Under 720px every control is a 48px target (the shared button is shorter there). */
+@media (max-width: 720px) {
+  .section {
+    padding: var(--sp-4);
+  }
+
+  .section button,
+  .section select,
+  .section label,
+  .text {
+    min-height: 48px;
+  }
+
+  .section label {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .pick {
+    min-width: 48px;
+  }
+}

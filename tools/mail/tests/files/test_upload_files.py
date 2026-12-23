@@ -1,6 +1,9 @@
-"""Attachment path security: only plain, direct paths to non-secret regular files in the roots."""
+"""Attachment path security: only plain, direct paths to non-secret regular files in the roots.
 
-import _winapi
+The on-disk table runs the rows of the OS it runs on (junctions on Windows, symlinks on
+POSIX). The POSIX path-shape rows also run on Windows, since they refuse before any disk access.
+"""
+
 import os
 from pathlib import Path
 
@@ -8,7 +11,9 @@ import pytest
 
 from mail_tool.config import UploadSettings
 from mail_tool.errors import FileRefused
-from mail_tool.files import read_attachments
+from mail_tool.files import read_attachments, read_checked_file
+
+IS_WINDOWS = os.name == "nt"
 
 # 2 KB in all, so "big.bin" (3 KB) and two 1.5 KB files are over it.
 MAX_MB = 2 / 1024
@@ -43,9 +48,34 @@ def root(tmp_path: Path) -> Path:
         (life / name).parent.mkdir(parents=True, exist_ok=True)
         (life / name).write_bytes(data)
     (tmp_path / "outside.txt").write_bytes(b"o")
-    _winapi.CreateJunction(str(life / "real"), str(life / "junction"))
+    if IS_WINDOWS:
+        import _winapi
+
+        _winapi.CreateJunction(str(life / "real"), str(life / "junction"))
+    else:
+        (life / "junction").symlink_to(life / "real", target_is_directory=True)
+        (life / "escape").symlink_to(tmp_path, target_is_directory=True)
+        (life / "linkfile.txt").symlink_to(life / "ok.pdf")
     os.link(life / "linked.txt", life / "linked-again.txt")
     return life
+
+
+WINDOWS_ONLY_ROWS = [
+    (["\\\\server\\share\\ok.pdf"], "full path"),
+    (["\\\\?\\{root}\\ok.pdf"], "full path"),
+    (["\\\\.\\{root}\\ok.pdf"], "full path"),
+    (["{root}/nul.txt"], "device"),
+    (["{root}/CON .log"], "device"),
+    (["{root}/ok.pdf:hidden"], "device"),
+    (["{root}/conin$"], "device"),
+    (["{root}/../outside.txt"], "must come from"),
+]
+POSIX_ONLY_ROWS = [
+    (["{root}/../outside.txt"], "full path"),
+    (["{root}/escape/outside.txt"], "link, junction"),
+    (["{root}/linkfile.txt"], "link, junction"),
+    (["{root}/nul.txt"], "no such file"),  # a legal name on POSIX, just absent
+]
 
 
 @pytest.mark.parametrize(
@@ -53,13 +83,6 @@ def root(tmp_path: Path) -> Path:
     [
         (["{root}/ok.pdf", "{root}/half1.txt"], None),
         (["life/ok.pdf"], "full path"),
-        (["\\\\server\\share\\ok.pdf"], "full path"),
-        (["\\\\?\\{root}\\ok.pdf"], "full path"),
-        (["\\\\.\\{root}\\ok.pdf"], "full path"),
-        (["{root}/nul.txt"], "device"),
-        (["{root}/CON .log"], "device"),
-        (["{root}/ok.pdf:hidden"], "device"),
-        (["{root}/../outside.txt"], "must come from"),
         (["{root}/junction/x.txt"], "link, junction"),
         (["{root}/missing.pdf"], "no such file"),
         (["{root}/.env"], "never attached"),
@@ -75,10 +98,10 @@ def root(tmp_path: Path) -> Path:
         (["{root}/.git-credentials"], "never attached"),
         (["{root}/.ssh/config"], "never attached"),
         (["{root}/.aws/credentials"], "never attached"),
-        (["{root}/conin$"], "device"),
         (["{root}/linked.txt"], "single name"),
         (["{root}/big.bin"], "over the"),
         (["{root}/half1.txt", "{root}/half2.txt"], "over the"),
+        *(WINDOWS_ONLY_ROWS if IS_WINDOWS else POSIX_ONLY_ROWS),
     ],
 )
 def test_only_direct_non_secret_files_inside_the_roots_are_read(
@@ -97,3 +120,13 @@ def test_only_direct_non_secret_files_inside_the_roots_are_read(
     else:
         with pytest.raises(FileRefused, match=reason):
             read_attachments(given, settings)
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["relative/ok.pdf", "~/ok.pdf", "./ok.pdf", "//server/share/ok.pdf", "/ok/../../etc/passwd",
+     "/ok\0.pdf", "C:/ok.pdf"],
+)  # fmt: skip
+def test_posix_path_shape_is_checked_before_any_disk_access(path: str) -> None:
+    with pytest.raises(FileRefused, match="starting with /"):
+        read_checked_file(path, [Path("/ok")], 1024, windows=False)

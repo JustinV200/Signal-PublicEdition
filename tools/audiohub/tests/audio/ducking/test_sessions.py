@@ -8,7 +8,9 @@ import contextlib
 import psutil
 import pytest
 
-from audiohub.audio.ducking import sessions
+pytest.importorskip("comtypes")  # Windows only
+
+from audiohub.audio.ducking import sessions  # noqa: E402 - after the skip
 
 
 class FakeControl:
@@ -23,6 +25,9 @@ class FakeControl:
 
     def GetSessionIdentifier(self) -> str:  # noqa: N802
         return f"app-of-{self._process_id}"
+
+    def GetSessionInstanceIdentifier(self) -> str:  # noqa: N802
+        return f"session-of-{self._process_id}"
 
     def QueryInterface(self, interface: object) -> object:  # noqa: N802
         return self.volume

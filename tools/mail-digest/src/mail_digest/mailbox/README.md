@@ -12,9 +12,14 @@ Step 2 of the mail digest routine, done by the runner instead of the model: list
 - `MailClient`: the `accounts()` and `search(alias, query, max_results)` interface, faked in tests.
 - `CliMailClient(command=MAIL_COMMAND)`: the real one, running `mail accounts` and `mail search` from `tools/mail` (`uv run --frozen --no-sync`, hidden, 120 s timeout, with `PYTHONIOENCODING=utf-8` from `child_env` so non-ASCII mail isn't garbled). An account row is read from its start (alias, email, status), so odd detail text after it can't hide the status. Search results keep only `id`, `thread_id`, `date`, `from`, `to`, `subject`, `snippet` and `labels`; the mail tool has already wrapped the email-derived ones in `<untrusted_email_content>`.
 
+- `load_aliases(known, path=None)` reads `[accounts] aliases` from `mail-digest.toml` and never raises. With no usable list it gives every `known` one (those the mail tool lists, plus those the state file has a window for), so an account never drops out because the setting is missing.
+- `load_triage(path=None)` reads the owner's `[triage]` rules (`skip_senders`, `always_senders`) from `mail-digest.toml` and never raises: each entry is an address or an `@domain` (which covers subdomains), anything else is dropped with a warning, and an entry in both lists counts as always.
+- `apply_triage(mail, triage)` returns `(GatheredMail, removed)`: skipped senders' messages are removed before the model sees them, and always senders' messages get `"owner_rule": "always"` (a field the runner adds). The sender is the real address parsed from `from`, so a display name that looks like an address can't match. `completed` and `problems` are unchanged.
+- `Triage(skip, always)`: the two rule sets.
+
 ## Files
 
-`client.py`, `gather.py`.
+`accounts.py`, `client.py`, `gather.py`, `triage.py`.
 
 ## Dependencies
 

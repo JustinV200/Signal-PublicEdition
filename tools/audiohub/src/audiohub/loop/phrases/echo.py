@@ -1,6 +1,6 @@
 """Echo detection: did the mic just hear Claude's own speech?
 
-The glasses mic can pick up Claude's voice, which Whisper then transcribes,
+The mic can pick up Claude's voice, which Whisper then transcribes,
 e.g. "go ahead and delete them", which would read as a reply. Three checks,
 by when the utterance began:
 

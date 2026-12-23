@@ -1,0 +1,13 @@
+/* The whole file in one scrolling box: it never pushes the buttons off the pane. */
+.file {
+  width: 100%;
+  max-height: 40vh;
+  overflow: auto;
+  padding: var(--sp-3) 1ch;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  font-size: var(--font-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

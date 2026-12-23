@@ -1,7 +1,7 @@
 """Exceptions every music backend raises, with messages fit to be spoken to the user.
 
 `MusicUnavailable` carries an `UnavailableReason`, so FallbackController can
-tell "Spotify isn't set up" (try the Windows media session instead) apart from
+tell "Spotify isn't set up" (try the system's media controls instead) apart from
 "Spotify said no" (report it). `str(error)` is always the speakable message.
 """
 
@@ -26,9 +26,9 @@ class UnavailableReason(StrEnum):
     # Spotify: a player restriction refused the command ("Restriction
     # violated"), e.g. a private session, or pausing a paused player.
     RESTRICTED = "restricted"
-    # Windows media session: no app is exposing a media session.
+    # System media controls: no app is exposing a media session or player.
     NO_SESSION = "no_session"
-    # Windows media session: the winrt projection can't be imported.
+    # System media controls: winrt or playerctl is missing.
     BACKEND_MISSING = "backend_missing"
     # The backend was reached but refused or failed the request.
     REQUEST_FAILED = "request_failed"
@@ -49,7 +49,7 @@ class MusicUnavailable(Exception):
 
 
 class UnsupportedOperation(Exception):
-    """The backend can never do this (e.g. search through the Windows media session).
+    """The backend can never do this (e.g. search through the system's media controls).
 
     Attributes:
         message: A short sentence that can be spoken to the user as is.

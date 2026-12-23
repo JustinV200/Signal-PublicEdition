@@ -1,0 +1,21 @@
+{
+  "files": [
+    {
+      "path": "tools/scheduler/config.toml",
+      "example": "tools/scheduler/config.example.toml",
+      "group": "models"
+    }
+  ],
+  "settings": [
+    {
+      "key": "agents.model",
+      "file": "tools/scheduler/config.toml",
+      "type": "str",
+      "level": "basic",
+      "description": "Model for scheduled agent runs that don't pick one",
+      "hint": "Use the default recommended: scheduled managers then follow the sessions manager setting. Applies from the next run.",
+      "is_model": true,
+      "recommended": "default"
+    }
+  ]
+}

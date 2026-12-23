@@ -2,6 +2,8 @@
 
 Model values go straight to the Agent SDK's `model` option, so a CLI alias ("haiku",
 "sonnet", "opus", which track the latest of each tier) or a full model id both work.
+"default" lets Claude Code pick. Every call is capped at the model ceiling (agents.runtime.runner),
+so a model above it runs on the ceiling model. Applies after the desk restarts.
 """
 
 from dataclasses import dataclass

@@ -1,0 +1,21 @@
+# The mail digest's settings. Setup copies this to mail-digest.toml (gitignored);
+# a missing file or key keeps these values. "default" lets Claude Code pick.
+[models]
+# The morning digest run.
+digest = "sonnet"
+# The assignment checker's reader and writer runs.
+checker = "sonnet"
+
+# The mail tool aliases to digest (`mail accounts` lists them). Unset, it's every one of them.
+[accounts]
+# aliases = ["personal", "work"]
+
+# Which senders the digest skips or always keeps (the mail-rules skill sets these with
+# `setup config mail-digest`). Each entry is a full address ("news@shop.example.net") or a
+# whole domain with a leading @ ("@shop.example.net", which covers its subdomains too).
+# Anything else is ignored with a warning in the log.
+[triage]
+# Mail from these is left out before the run reads anything.
+skip_senders = []
+# Mail from these always gets at least an inbox.md line. Wins over skip_senders.
+always_senders = []

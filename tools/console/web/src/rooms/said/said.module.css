@@ -1,0 +1,128 @@
+/* How other people's words look. Tokens only. The line on the left and the filled box mark
+   where someone's words are; heads and console lines never have either. Nothing a member wrote
+   may paint outside its box. */
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.mine {
+  align-self: flex-end;
+  width: fit-content;
+  max-width: 85%;
+  margin-left: auto;
+}
+
+/* Stays in view over a long message, so its true head is never scrolled away. */
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+/* Key and name, never apart. The name is what gets cut. */
+.who {
+  display: inline-flex;
+  gap: 1ch;
+  max-width: 100%;
+  white-space: nowrap;
+  vertical-align: bottom;
+  color: var(--fg);
+}
+
+.who code {
+  flex: none;
+}
+
+.who bdi {
+  min-width: 0;
+}
+
+.quote,
+.mineWords,
+.reply {
+  margin: 0;
+  overflow: clip;
+  unicode-bidi: isolate;
+}
+
+.quote,
+.mineWords {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.quote,
+.reply {
+  border-left: 2px solid var(--rule);
+  padding-left: 1.5ch;
+}
+
+.reply {
+  max-width: 76ch;
+}
+
+.mineWords {
+  padding: var(--sp-3) 1.5ch;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.plain {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mention {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.note {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.options {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+  padding-left: 2ch;
+  list-style: none;
+}
+
+/* The fold button stays clear of the sticky head when brought into view. */
+.fold {
+  margin-top: var(--sp-2);
+  scroll-margin-top: 64px;
+}
+
+.clocks {
+  text-decoration: underline dotted;
+}
+
+.explained {
+  display: block;
+}
+
+/* Phone width (where --control-height is 48px): a full touch target in a line that stays as
+   high. */
+@media (max-width: 719.98px) {
+  .clocks {
+    display: inline-block;
+    position: relative;
+    min-height: var(--control-height);
+    margin-block: calc((1lh - var(--control-height)) / 2);
+  }
+}
+
+@media (max-width: 859.98px) {
+  .mine {
+    max-width: calc(100% - 2ch);
+  }
+}

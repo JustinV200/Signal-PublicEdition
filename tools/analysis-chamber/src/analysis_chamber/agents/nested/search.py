@@ -76,7 +76,7 @@ def check_results(structured: dict) -> list[dict]:
 class SdkSearcher:
     """Searcher over a nested session that may use only WebSearch."""
 
-    def __init__(self, model: str, cwd: Path, runner: AgentRunner | None = None) -> None:
+    def __init__(self, model: str | None, cwd: Path, runner: AgentRunner | None = None) -> None:
         """Args: model: config.fetch_model; cwd: the run folder; runner: SdkRunner by default."""
         self._options = nested_options(
             model,

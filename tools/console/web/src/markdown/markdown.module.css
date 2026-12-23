@@ -4,8 +4,8 @@
   min-width: 0;
 }
 
-/* 12px between blocks: under the chat's 16px between messages, so a reply's
-   paragraphs read as one message. */
+/* --sp-5 between blocks: under the chat's two --sp-4 between messages, so a
+   reply's paragraphs read as one message. */
 .body > * + * {
   margin-top: var(--sp-5);
 }

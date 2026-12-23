@@ -11,7 +11,7 @@ from sleepmode.schedule.task import (
     run_hidden,
     task_xml,
 )
-from sleepmode.schedule.wake_time import parse_wake_time
+from sleepmode.schedule.wake_time import parse_wake_time, require_future
 
 __all__ = [
     "SCHEDULER_FAILURES",
@@ -22,6 +22,7 @@ __all__ = [
     "delete_args",
     "parse_wake_time",
     "query_args",
+    "require_future",
     "run_hidden",
     "task_xml",
 ]

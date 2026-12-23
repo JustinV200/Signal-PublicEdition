@@ -65,7 +65,7 @@ class GateSettings:
     # needs no OK. Pattern, form, Control+Enter and Delete key rules still apply.
     no_confirm_origins: tuple[str, ...] = ()
     # True lets type_text type into password and one-time-code fields. Only for
-    # the job runner's dedicated job-site accounts (browser-jobs.toml); keep it
+    # the job runner's throwaway job-site accounts (browser-jobs.toml); keep it
     # off everywhere else. Values typed there are still redacted and scrubbed.
     allow_secret_fields: bool = False
 
@@ -110,7 +110,7 @@ class DuoSettings:
     code_poll_interval_s: float = 1.0
     # Owner-chosen names for login hosts, said instead of the hostname in Duo
     # heads-ups, notices and the signed-out note: exact hostname -> name, e.g.
-    # {"sso.example.edu": "the school login"}. Names are letters, digits, spaces,
+    # {"sso.example.edu": "school login"}. Names are letters, digits, spaces,
     # dots and hyphens, at most 40 characters (the loader checks). Only the tab's
     # own vetted hostname is looked up, never a page-supplied parameter.
     site_names: dict[str, str] = field(default_factory=dict)
@@ -150,7 +150,7 @@ class VisitSettings:
     """Visit mode only (browser-tool-visit, browser_tool.visit): the login and sign-in rules.
 
     The MCP server ignores this table. An empty login_host (the default) means the
-    launch never fills a login; only the checker's Moodle config sets the login keys.
+    launch never fills a login; only checker v2's Moodle config sets the login keys.
     """
 
     # The SSO login host a visit may fill on (CAS). Empty: no fill path at all.
@@ -168,7 +168,7 @@ class VisitSettings:
     sso_host: str = ""
     # The school's cookie domain (e.g. example.edu). A sign-in launch first clears every
     # cookie on it or its subdomains, so an SSO session a crashed run left can't meet a
-    # SAML hop. Empty: nothing is cleared.
+    # SAML hop. A config with signin_hosts needs both.
     school_domain: str = ""
     # After the fill, how long to wait for the tab to leave the login host and Duo.
     login_wait_s: float = 150.0

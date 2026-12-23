@@ -12,7 +12,7 @@ from sleepmode.screens import NIGHT_SKY, MonitorResult
 def test_round_trip(tmp_path: Path) -> None:
     path = tmp_path / "state.json"
     projector = MonitorResult(
-        "\\\\.\\DISPLAY1", "PROJ-1", NIGHT_SKY, "", (1920, 0, 1920, 1080), is_projector=True
+        "\\\\.\\DISPLAY1", "PROJ-1 TV", NIGHT_SKY, "", (3840, 0, 1920, 1080), is_projector=True
     )
     state = SleepState(
         True,
@@ -43,3 +43,10 @@ def test_an_old_black_page_projector_loads_as_the_night_sky(tmp_path: Path) -> N
     save_state(path, SleepState(True, "abc", datetime(2026, 11, 18), None, (projector,), 1))
     path.write_text(path.read_text(encoding="utf-8").replace(NIGHT_SKY, "black-page"), "utf-8")
     assert load_state(path).monitors == (projector,)
+
+
+@pytest.mark.parametrize("is_asleep", [True, False])
+def test_a_file_from_before_lights_off_means_off_only_while_asleep(tmp_path, is_asleep) -> None:
+    path = tmp_path / "state.json"
+    path.write_text(f'{{"is_asleep": {str(is_asleep).lower()}, "session_id": "a"}}', "utf-8")
+    assert load_state(path).lights_off is is_asleep

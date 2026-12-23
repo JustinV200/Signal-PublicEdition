@@ -73,7 +73,7 @@ def set_task(path: Path, task_id: str, change: TaskChange, now: datetime) -> Tas
         TaskError: A field breaks its rule (nothing is written).
         StateFileError: The file couldn't be locked, read or written.
     """
-    with state_lock(_lock_path(path)):
+    with state_lock(lock_path(path)):
         tasks = list(read_tasks(path).tasks)
         index = next((i for i, task in enumerate(tasks) if task.id == task_id), None)
         old = tasks[index] if index is not None else _new_task(task_id, change)
@@ -82,7 +82,7 @@ def set_task(path: Path, task_id: str, change: TaskChange, now: datetime) -> Tas
             tasks.append(task)
         else:
             tasks[index] = task
-        _write(path, tasks, now)
+        write_tasks(path, tasks, now)
     return task
 
 
@@ -103,12 +103,12 @@ def remove_task(path: Path, task_id: str, now: datetime) -> None:
         TaskError: No task has that id.
         StateFileError: The file couldn't be locked, read or written.
     """
-    with state_lock(_lock_path(path)):
+    with state_lock(lock_path(path)):
         tasks = list(read_tasks(path).tasks)
         kept = [task for task in tasks if task.id != task_id]
         if len(kept) == len(tasks):
             raise TaskError(f"no task has the id {task_id!r}")
-        _write(path, kept, now)
+        write_tasks(path, kept, now)
 
 
 def _new_task(task_id: str, change: TaskChange) -> Task:
@@ -137,7 +137,7 @@ def _require_id(path: Path, task_id: str) -> str:
     return task_id
 
 
-def _write(path: Path, tasks: list[Task], now: datetime) -> None:
+def write_tasks(path: Path, tasks: list[Task], now: datetime) -> None:
     kept = prune(tasks, now)
     payload = {
         "updated_at": now.isoformat(timespec="seconds"),
@@ -147,5 +147,5 @@ def _write(path: Path, tasks: list[Task], now: datetime) -> None:
     write_json_atomic(path, payload)
 
 
-def _lock_path(path: Path) -> Path:
+def lock_path(path: Path) -> Path:
     return path.with_name(f"{path.name}.lock")

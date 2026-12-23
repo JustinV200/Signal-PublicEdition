@@ -4,7 +4,10 @@
 import { dictList, isDict, numberOrNull, stringOr } from "../parseFields";
 import type { Dict } from "../parseFields";
 import type {
+  AutostartState,
+  AutostartTask,
   AutoStop,
+  ChoiceOption,
   HealthState,
   MailSample,
   MissingPrereq,
@@ -23,6 +26,7 @@ const STEP_KINDS: readonly StepKind[] = [
   "copy",
   "manual",
   "confirm",
+  "choice",
   "email",
   "env",
   "samples",
@@ -31,6 +35,7 @@ const STEP_KINDS: readonly StepKind[] = [
 const STEP_STATUSES: readonly StepStatus[] = ["done", "skipped", "failed", ""];
 const SETTING_TYPES: readonly SettingType[] = ["str", "int", "float", "bool", "list", "times"];
 const HEALTH_STATES: readonly HealthState[] = ["active", "down", "not_set_up"];
+const AUTOSTART_STATES: readonly AutostartState[] = ["on", "off", "missing"];
 
 type IdDict = Dict & { id: string };
 
@@ -51,6 +56,16 @@ function rows<T>(value: unknown, parse: (dict: IdDict) => T): T[] {
     .map(parse);
 }
 
+/** A choice step's options; one without a string value is dropped, a missing label is the value. */
+function parseOptions(value: unknown): ChoiceOption[] {
+  return dictList(value)
+    .filter((dict) => typeof dict.value === "string")
+    .map((dict) => ({
+      value: String(dict.value),
+      label: stringOr(dict.label, String(dict.value)),
+    }));
+}
+
 function parseStep(dict: IdDict): SetupStep {
   return {
     id: dict.id,
@@ -64,6 +79,9 @@ function parseStep(dict: IdDict): SetupStep {
     doc: stringOr(dict.doc, ""),
     group: stringOr(dict.group, ""),
     command: stringOr(dict.command, ""),
+    options: parseOptions(dict.options),
+    defaultOption: stringOr(dict.default_option, ""),
+    answer: stringOr(dict.answer, ""),
     status: pick(STEP_STATUSES, dict.status, ""),
   };
 }
@@ -101,6 +119,20 @@ export function parseAutoStops(value: unknown): AutoStop[] {
     }));
 }
 
+/** `setup autostart`: each tool's scheduled task (a row without a tool or task is dropped). */
+export function parseAutostart(value: unknown): AutostartTask[] {
+  return dictList(value)
+    .filter((dict) => typeof dict.tool === "string" && typeof dict.task === "string")
+    .map((dict) => ({
+      tool: stringOr(dict.tool, ""),
+      name: stringOr(dict.name, stringOr(dict.tool, "")),
+      task: stringOr(dict.task, ""),
+      trigger: stringOr(dict.trigger, ""),
+      state: pick(AUTOSTART_STATES, dict.state, "missing"),
+      running: dict.running === true,
+    }));
+}
+
 /** `setup config <tool> --list`: the tool's settings and unnamed placeholders. */
 export function parseSettings(value: unknown): SettingRow[] {
   return rows(value, (dict) => ({
@@ -113,7 +145,13 @@ export function parseSettings(value: unknown): SettingRow[] {
     hint: stringOr(dict.hint, ""),
     min: numberOrNull(dict.min),
     max: numberOrNull(dict.max),
+    choices: Array.isArray(dict.choices) ? strings(dict.choices) : null,
+    choicesFrom: stringOr(dict.choices_from, null),
+    emptyLabel: stringOr(dict.empty_label, ""),
+    unit: stringOr(dict.unit, ""),
     isPlaceholder: dict.is_placeholder === true,
+    recommended: stringOr(dict.recommended, null),
+    isModel: dict.is_model === true,
   }));
 }
 
@@ -122,6 +160,7 @@ export function parseHealth(value: unknown): ToolHealth[] {
   return rows(value, (dict) => ({
     id: dict.id,
     name: stringOr(dict.name, dict.id),
+    group: stringOr(dict.group, ""),
     platform: stringOr(dict.platform, ""),
     supportedHere: dict.supported_here !== false,
     setupStatus: stringOr(dict.setup_status, ""),
@@ -130,6 +169,8 @@ export function parseHealth(value: unknown): ToolHealth[] {
     fix: stringOr(dict.fix, ""),
     command: stringOr(dict.command, ""),
     wired: dict.wired === true,
+    // A CLI that predates the switch has no field: such a tool is on.
+    active: dict.active !== false,
   }));
 }
 

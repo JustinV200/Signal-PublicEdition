@@ -13,8 +13,7 @@ COM rules this module follows:
 
 import contextlib
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any
 
 import comtypes
 import psutil
@@ -23,34 +22,14 @@ from pycaw.api.audiopolicy import IAudioSessionControl2, IAudioSessionManager2
 from pycaw.constants import DEVICE_STATE, EDataFlow
 from pycaw.utils import AudioUtilities
 
+from audiohub.audio.ducking.app_session import AppSession
+
 # HRESULT 0x80010106: COM is already initialised on this thread in another
 # apartment mode. COM is still usable; the failed call must not be balanced.
 RPC_E_CHANGED_MODE = -2147417850
 
 # Process id of the shared "System Sounds" session, which has no process.
 SYSTEM_SOUNDS_PROCESS_ID = 0
-
-
-class SessionVolume(Protocol):
-    """The part of pycaw's ISimpleAudioVolume that Ducker uses."""
-
-    def GetMasterVolume(self) -> float: ...  # noqa: N802 - COM method name
-
-    def SetMasterVolume(self, level: float, event_context: Any) -> None: ...  # noqa: N802
-
-
-@dataclass(frozen=True)
-class AppSession:
-    """One app's audio session on one endpoint.
-
-    `app_id` is the session identifier. It names the app and endpoint without a
-    process id, so it survives restarts; several sessions can share it.
-    """
-
-    app_id: str
-    process_name: str
-    process_id: int
-    volume: SessionVolume
 
 
 @contextlib.contextmanager
@@ -151,4 +130,5 @@ def _to_app_session(control: Any) -> AppSession | None:
         process_name=process_name,
         process_id=process_id,
         volume=control.QueryInterface(ISimpleAudioVolume),
+        stream_id=control.GetSessionInstanceIdentifier(),
     )

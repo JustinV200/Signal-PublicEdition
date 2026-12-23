@@ -14,7 +14,7 @@ from analysis_chamber.daemon.engine.run_state import ChamberError
 from analysis_chamber.guard import check_run_location
 from analysis_chamber.runs import Manifest
 
-# Longest run folder path. LongPathsEnabled=0 on this PC and the run's own venv
+# Longest run folder path. Windows long paths may be off, and the run's own venv
 # (.venv/Lib/site-packages/...) and data/raw live inside it, so keep it short
 # (orchestrator's budget from spike notes, not published).
 MAX_RUN_DIR_CHARS = 100

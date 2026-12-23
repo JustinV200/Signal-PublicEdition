@@ -17,8 +17,8 @@ export const LAYOUT = {
   today: { x: 40, y: 186, w: 560, h: 282 },
   notes: { x: 40, y: 484, w: 560, h: 140 },
   divider: { x: 620, y: 186, w: 1, h: 450 },
-  // Capped at 4 lines (ending y 360) and UPCOMING starts at 444, around the projector's
-  // glare spot (an ellipse at 815, 420); keep the gap even if the spot moves.
+  // Capped at 4 lines (ending y 360) and UPCOMING starts at 444, leaving room for one
+  // possible projector glare spot (an ellipse at 815, 420); keep the gap even without one.
   agents: { x: 640, y: 186, w: 432, h: 176 },
   upcoming: { x: 640, y: 444, w: 432, h: 196 },
   footRule: { x: 40, y: 646, w: 1032, h: 1 },
@@ -29,7 +29,7 @@ export const LAYOUT = {
 export const SLOTS = { today: 6, notes: 3, keynotes: 4, agents: 4, upcoming: 5 };
 
 // The task grid's numbers and colours (tasks_grid/items.py). The number and the word
-// carry the meaning, so it also works for colourblind users; the colour is a second cue.
+// carry the meaning (for colourblind users); the colour is a second cue.
 export const STATUS = {
   review: { number: 1, word: "review", color: "#00e5ff" },
   building: { number: 2, word: "building", color: "#ffea00" },

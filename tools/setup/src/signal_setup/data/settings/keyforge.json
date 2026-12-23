@@ -1,0 +1,34 @@
+{
+  "files": [
+    {
+      "path": "tools/keyforge/.state/keyforge.toml",
+      "example": "tools/keyforge/keyforge.example.toml"
+    }
+  ],
+  "settings": [
+    {
+      "key": "model_dir",
+      "file": "tools/keyforge/.state/keyforge.toml",
+      "type": "str",
+      "level": "basic",
+      "description": "Folder holding best_model.pt and cont_stats.json",
+      "hint": "an absolute folder path"
+    },
+    {
+      "key": "users_dir",
+      "file": "tools/keyforge/.state/keyforge.toml",
+      "type": "str",
+      "level": "basic",
+      "description": "Folder of per-user adapters (<name>/adapter.pt)",
+      "hint": "an absolute folder path"
+    },
+    {
+      "key": "passive_layers",
+      "file": "tools/keyforge/.state/keyforge.toml",
+      "type": "list",
+      "level": "advanced",
+      "description": "Linux: bars and notification popups that may stay open while KeyForge types (never a launcher, menu or lock screen). Your list replaces the default, so keep the ones you use of waybar, notifications and swaync-notification-window",
+      "hint": "layer namespaces, comma separated"
+    }
+  ]
+}

@@ -15,3 +15,11 @@ class ClientFileError(GoogleAuthError):
 
 class SignInError(GoogleAuthError):
     """The browser sign-in timed out, was cancelled, failed, or granted too few scopes."""
+
+
+class SecretStoreError(Exception):
+    """The secret store couldn't protect or unprotect: wrong user or key, tampered or corrupt
+    blob, different entropy, or the key itself couldn't be read or stored.
+
+    Exported as DpapiError too, the name callers used before the Linux backend existed.
+    """

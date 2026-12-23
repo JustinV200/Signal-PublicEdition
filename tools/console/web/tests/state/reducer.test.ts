@@ -5,7 +5,7 @@
 // retries, and a sign-out reason survives a keyless retry. Chat's `N new` counts
 // live replies and notes, never replayed history, and clears once seen. The
 // wizard's page and drafts outlast a view switch, and the tour follows a tab
-// that is one of its stops.
+// that is one of its stops. The new shell's tool page opens by name.
 import { describe, expect, it } from "vitest";
 import type { Message, Note } from "../../src/api";
 import {
@@ -33,6 +33,12 @@ function run(actions: StoreAction[], from: AppState = initialState): AppState {
 }
 
 describe("reduce", () => {
+  it("leaves the state object alone for a room event", () => {
+    const data = { id: "r1", room: "a", people: [] };
+    const event = { type: "room.typing", data } as const;
+    expect(reduce(initialState, { type: "server", event, now: 1 })).toBe(initialState);
+  });
+
   it("dedupes replayed messages and notes by id (first wins) and keeps time order", () => {
     const note: Note = { id: "n", at: "2026-10-19T14:01:30Z", text: "Claude session changed" };
     const state = run([
@@ -58,7 +64,7 @@ describe("reduce", () => {
           at: 1000,
           kind: "chat",
           delivery: "sending",
-          origin: { kind: "text", text: "hi" },
+          origin: { kind: "text", text: "hi", agent: null, stop: false },
         },
       },
       { type: "sendAccepted", tempId: "local-1", id: "m1" },
@@ -83,7 +89,7 @@ describe("reduce", () => {
     expect(failed.messages[0]).toMatchObject({
       delivery: "failed",
       error: "No Claude session",
-      origin: { kind: "text", text: "hi" },
+      origin: { kind: "text", text: "hi", agent: null, stop: false },
     });
   });
 
@@ -95,7 +101,7 @@ describe("reduce", () => {
       { type: "server", event: { type: "state", data: serverState() }, now: openedAt },
       messageEvent({ id: "old", at: at(-60_000) }),
       noteEvent({ id: "old-note", at: at(-30_000), text: "Claude session changed" }),
-      { type: "view", view: "tasks" },
+      { type: "view", view: "system" },
       // Live: a reply, a note and the owner's own message (never new to them).
       messageEvent({ id: "reply", at: at(1000) }),
       noteEvent({ id: "note", at: at(2000), text: "Voice started" }),
@@ -105,7 +111,7 @@ describe("reduce", () => {
       messageEvent({ id: "reply", at: at(1000) }),
     ]);
     expect(chatNewCount(offChat)).toBe(2);
-    const seen = run([{ type: "view", view: "chat" }, { type: "chatSeen" }], offChat);
+    const seen = run([{ type: "view", view: "home" }, { type: "chatSeen" }], offChat);
     expect(chatNewCount(seen)).toBe(0);
   });
 
@@ -167,10 +173,10 @@ describe("reduce", () => {
       [
         { type: "openSetup", tool: null },
         { type: "setupDraft", key: "value/mail/email", text: "me@example.com" },
-        { type: "view", view: "scope" },
+        { type: "view", view: "home" },
         { type: "view", view: "setup" },
       ],
-      startState("setup", "mail"),
+      startState({ view: "setup", tool: "mail", agent: null }),
     );
     expect(state.setupPage).toBe("tool:mail");
     expect(state.setupDrafts).toEqual({ "value/mail/email": "me@example.com" });
@@ -178,17 +184,28 @@ describe("reduce", () => {
 
   // Regression (P14): a tab click left the tour bar naming the tab it was on before.
   it.each([
-    ["a stop's tab moves the tour there", ["audiohub"], "tasks", "tasks"],
-    ["a picked tool's tab is a stop", ["whiteboard"], "boards", "boards"],
-    ["an unpicked tool's tab is not", ["whiteboard"], "voice", "chat"],
-    ["Setup is not a stop", null, "setup", "chat"],
-  ] as const)("%s", (_, picks, view, stop) => {
+    ["Home's tab moves the tour there", "home", "home"],
+    ["Settings' tab moves the tour there", "system", "system"],
+    ["Setup is not a stop", "setup", "tool"],
+  ] as const)("%s", (_, view, stop) => {
     const state = run([
-      ...(picks ? [{ type: "setupPicks", picks } as const] : []),
-      { type: "tour", stop: "chat" },
+      { type: "tour", stop: "tool" },
       { type: "view", view },
     ]);
     expect(state.view).toBe(view);
     expect(state.tourStop).toBe(stop);
+  });
+
+  it("routes to a tool page, keeps it named after leaving, and drops a Fix's check", () => {
+    const check = { id: "mail", name: "Mail", state: "down" } as never;
+    const opened = run([
+      { type: "openSetup", tool: "mail", check },
+      { type: "openTool", tool: "mail" },
+    ]);
+    expect(opened).toMatchObject({ view: "tool", toolPage: "mail", setupCheck: null });
+
+    const home = run([{ type: "view", view: "home" }], opened);
+    expect(home).toMatchObject({ view: "home", toolPage: "mail" });
+    expect(run([{ type: "openTool", tool: "usage" }], home).toolPage).toBe("usage");
   });
 });

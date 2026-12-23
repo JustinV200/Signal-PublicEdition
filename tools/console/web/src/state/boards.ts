@@ -2,8 +2,8 @@
 // board, then one row per save, each with the action that puts it on the
 // projector and a key that names it across snapshots; the preview's buttons per
 // row; plus the words for what `board.view` says is showing and whether a
-// drawing is up. Shared by the boards view, the status line, the scope, the
-// reducer's selection, the confirm rule and the palette.
+// drawing is up. Shared by the Whiteboard page, the
+// reducer's selection and the confirm rule.
 import type { ActionArgs, ActionName, BoardSave, BoardState, ServerState } from "../api";
 
 /** Shown wherever the to-do list cannot be requested. */
@@ -15,7 +15,7 @@ const TODO_VIEW = "todo";
 const ITEMS_VIEW = "items";
 const IDLE_VIEW = "idle";
 
-/** One row of the boards view. */
+/** One row of the Whiteboard page's saves list. */
 export interface BoardRowInfo {
   name: string;
   description: string | null;
@@ -35,7 +35,7 @@ export interface BoardRowInfo {
 }
 
 /** One button in a board's preview: its label and the action it runs. */
-export interface BoardButton {
+interface BoardButton {
   label: string;
   action: ActionName;
   args?: ActionArgs;
@@ -65,7 +65,7 @@ const IDLE_ROW: BoardRowInfo = {
 export const NIGHT_VIEW = "night";
 export const NIGHT_REASON = "Night view is on; calibration would light the room";
 
-/** The rows of the boards view: the to-do list, then the saves in server order. */
+/** The rows of the Whiteboard page's saves list: the to-do list, then the saves in server order. */
 export function boardRows(server: ServerState | null): BoardRowInfo[] {
   const saves = server?.board.saves ?? [];
   const available = isTodoAvailable(server);
@@ -150,7 +150,7 @@ export function isDrawingUp(board: BoardState | undefined): boolean {
   return board?.view === ITEMS_VIEW && board.itemCount !== 0;
 }
 
-/** `board.view` in words for the header and scope; `nothing` while there is no view. */
+/** `board.view` in words for the Whiteboard page; `nothing` while there is no view. */
 export function boardViewWords(view: string | null): string {
   if (view === TODO_VIEW) return "the to-do list";
   if (view === IDLE_VIEW) return "the idle board";

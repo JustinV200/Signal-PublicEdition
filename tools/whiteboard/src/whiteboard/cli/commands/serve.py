@@ -1,6 +1,6 @@
 """`whiteboard serve | stop | status`: run the daemon here, stop a running one, or ask if one is up.
 
-serve runs until Ctrl+C (or `whiteboard stop`), then closes the kiosk and
+serve runs until Ctrl+C (or `whiteboard stop`, or SIGTERM on Linux), then closes the kiosk and
 releases the camera. stop is how to end a daemon the MCP server started
 detached, since that one has no console to press Ctrl+C in. status never
 starts one: it's the setup tool's health check.
@@ -30,7 +30,7 @@ STALE_DAEMON_FIX = (
 
 
 def run_serve(args: argparse.Namespace, settings: Settings) -> int:
-    """Run the daemon until Ctrl+C or a stop request."""
+    """Run the daemon until Ctrl+C, a stop request, or SIGTERM on Linux."""
     # Imported here: the daemon pulls in OpenCV, aiohttp and the Agent SDK.
     from whiteboard.daemon import run_daemon
 

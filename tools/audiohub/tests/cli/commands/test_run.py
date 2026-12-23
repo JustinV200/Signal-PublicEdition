@@ -1,5 +1,8 @@
 """Tests for `audiohub run` and `audiohub listen` option handling (nothing real is started)."""
 
+import asyncio
+import signal
+import sys
 import wave
 
 import pytest
@@ -43,6 +46,30 @@ def test_no_listen_runs_a_speak_only_hub(fake_hub):
     ((args, kwargs),) = fake_hub
     assert args[1] is False and args[2].source is None
     assert RecordingConversation.instances[0].listen is False
+
+
+def test_sigterm_stops_the_hub_even_when_sigint_was_ignored(monkeypatch):
+    # As for a background job: without the fix, SIGTERM did nothing at all.
+    stopped = []
+
+    async def run_until_told(conversation) -> None:
+        signal.raise_signal(signal.SIGTERM)
+        try:
+            await asyncio.sleep(5)
+        except asyncio.CancelledError:
+            stopped.append(True)  # where the real hub restores the music
+            raise
+
+    monkeypatch.setattr(RecordingConversation, "run", run_until_told)
+    monkeypatch.setattr(sys, "platform", "linux")
+    saved = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        assert main(["run", "--no-listen"]) == 130
+    finally:
+        for number, handler in saved.items():
+            signal.signal(number, handler)
+    assert stopped == [True]
 
 
 def test_input_wav_is_rejected_without_listening(tmp_path, capsys):

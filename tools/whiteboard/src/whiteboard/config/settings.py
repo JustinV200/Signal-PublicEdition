@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 
 from whiteboard.config.validation import bounded, one_of
 
+# Values accepted by [idle] units.
+WEATHER_UNITS: tuple[str, ...] = ("celsius", "fahrenheit")
 # Values accepted by [camera] backend: OpenCV's Media Foundation or DirectShow
 # capture API, or "any" to let OpenCV pick.
 CAMERA_BACKENDS: tuple[str, ...] = ("msmf", "dshow", "any")
@@ -19,12 +21,13 @@ class DisplaySettings:
     """The projector, the daemon's HTTP port (on 127.0.0.1 only), and the board page kiosk.
 
     `name_match` is a case-insensitive substring of the monitor's friendly name
-    or its `\\\\.\\DISPLAYn` device name. With no match, the non-primary display is used.
+    or its `\\\\.\\DISPLAYn` device name. With no match, or "" (no name set), the
+    non-primary display is used.
     `fit_height` is the logical stage height once a board fit (keystone quad) is
     set; the width follows the board's aspect ratio.
     """
 
-    name_match: str = "PROJ-1"
+    name_match: str = ""
     # No host setting: the daemon always binds 127.0.0.1, never a public interface.
     port: int = bounded(8770, minimum=1, maximum=65535)
     launch_kiosk: bool = True
@@ -126,11 +129,12 @@ class IdleSettings:
     With `auto` on, the board switches to it once the items view has had no items
     (the "thinking" box aside) for `empty_s`. Weather is for the PC's place from an IP
     lookup at daemon start and every `locate_hours` when `locate` is on, else (and
-    whenever the lookup fails with nothing cached) for `place` at `lat`/`lon`. The
+    whenever the lookup fails with nothing cached) for `place` at `lat`/`lon`; with no
+    `place` or coordinates set the card asks for them. `units` is the temperature's unit. The
     weather and the headline from `news_feed` (an https RSS 2.0 or Atom feed, labelled
     `news_source`) refresh every `weather_min` and `news_min` minutes; the headlines
     scroll by in the footer at `ticker_px_s` design pixels a second. `tag_labels`
-    gives course chips a short name, as "tag=Label"; other tags show title-cased.
+    gives tag chips a short name, as "tag=Label"; other tags show title-cased.
     New ink on the physical board blanks the idle view, and the rule then waits until
     no new ink has been seen for `ink_quiet_minutes` (or the ink is wiped off again).
     The board counts as having new ink once at least `ink_min_ratio` of its pixels
@@ -143,9 +147,10 @@ class IdleSettings:
     ink_min_ratio: float = bounded(0.0015, minimum=0.0, maximum=1.0)
     locate: bool = True
     locate_hours: float = bounded(6.0, minimum=1.0, maximum=24.0)
-    place: str = "Springfield, IL"
-    lat: float = bounded(39.7817, minimum=-90.0, maximum=90.0)
-    lon: float = bounded(-89.6501, minimum=-180.0, maximum=180.0)
+    place: str = ""
+    lat: float = bounded(0.0, minimum=-90.0, maximum=90.0)
+    lon: float = bounded(0.0, minimum=-180.0, maximum=180.0)
+    units: str = one_of("celsius", WEATHER_UNITS)
     news_feed: str = "https://www.allsides.com/rss/news"
     news_source: str = "AllSides"
     weather_min: float = bounded(30.0, minimum=5.0)

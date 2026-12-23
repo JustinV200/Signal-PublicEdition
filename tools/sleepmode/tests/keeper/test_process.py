@@ -2,10 +2,11 @@
 
 import subprocess
 import sys
+import time
 
 from sleepmode.keeper import is_process_alive, process_creation_time, stop_keeper
+from sleepmode.shared import NO_WINDOW
 
-CREATE_NO_WINDOW = 0x08000000
 SLEEPER = [sys.executable, "-c", "import time; time.sleep(60)"]
 
 
@@ -14,12 +15,13 @@ def _start(command: list[str]) -> subprocess.Popen[bytes]:
         command,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        creationflags=CREATE_NO_WINDOW,
+        creationflags=NO_WINDOW,
     )
 
 
 def test_stop_keeper_ends_only_the_process_it_recorded() -> None:
     keeper = _start(SLEEPER)
+    time.sleep(0.05)  # Linux counts start times in 10 ms ticks
     # This venv's python too (an MCP server, say), as if it had reused the keeper's pid.
     other = _start(SLEEPER)
     try:

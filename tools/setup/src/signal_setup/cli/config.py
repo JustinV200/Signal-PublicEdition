@@ -5,6 +5,7 @@ setup config <tool> --list                every setting as JSON (the agent's vie
 setup config <tool> --set id=value ...    set values without prompting (the agent)
 """
 
+import argparse
 import json
 from pathlib import Path
 
@@ -26,9 +27,12 @@ def _schema(tool_id: str) -> settings.Schema:
 def list_settings(root: Path, tool_id: str) -> int:
     """Print every setting of the tool, plus unnamed placeholders, as JSON."""
     schema = _schema(tool_id)
+    # Only groups a settings step owns: a step-less group (the model files) isn't a placeholder
+    # to fill, so its missing file isn't listed as one.
+    steps = {s.group for s in registry.by_id(tool_id).steps if s.kind == "settings"}
     extra = [
         s
-        for g in {f.group for f in schema.files}
+        for g in {f.group for f in schema.files} & steps
         for s in settings.leftovers(root, schema, g)
         if s not in schema.settings
     ]
@@ -48,6 +52,12 @@ def list_settings(root: Path, tool_id: str) -> int:
                 "hint": s.hint,
                 "min": s.min,
                 "max": s.max,
+                "choices": list(s.choices) or None,
+                "choices_from": s.choices_from or None,
+                "empty_label": s.empty_label or None,
+                "unit": s.unit or None,
+                "recommended": s.recommended or None,
+                "is_model": s.is_model,
                 "is_placeholder": settings.is_placeholder(value, settings.is_prose_file(s.file)),
             }
         )
@@ -63,16 +73,24 @@ def set_settings(root: Path, tool_id: str, pairs: list[str]) -> int:
     schema, tool = _schema(tool_id), registry.by_id(tool_id)
     data, asker = progress.load(root), AgentAsker(None, None)
     changed, errors = [], {}
+    step_groups = {s.group for s in tool.steps if s.kind == "settings"}
     for pair in pairs:
         setting_id, sep, text = pair.partition("=")
         try:
             if not sep:
                 raise ValueError("use id=value")
             setting = settings.find(root, schema, setting_id.strip())
+            settings.check_value(setting, text)  # refuse a bad value before any file is made
+            if setting.group not in step_groups:
+                # A step-less model file nobody set up yet is made from its example; a
+                # step-owned file still needs `setup <tool>` first (set_value refuses it).
+                settings.ensure_setting_file(root, schema, setting)
             settings.set_value(root, setting, text)
             changed.append(setting)
         except (KeyError, ValueError) as error:
             errors[setting_id] = str(error.args[0])
+        except OSError as error:  # e.g. the example to copy is missing
+            errors[setting_id] = str(error)
     reruns = {s.id: run_step(root, tool, s, data, asker) for s in rerun_steps(tool, changed, data)}
     groups = {s.group for s in changed}
     for step in (s for s in tool.steps if s.kind == "settings" and s.group in groups):
@@ -106,3 +124,14 @@ def interactive(root: Path, tool_id: str | None) -> int:
             run_step(root, tool, step, data, asker)
             progress.save(root, data)
     return 0
+
+
+def run_command(root: Path, args: argparse.Namespace) -> int:
+    """`setup config`: --list and --set need a tool; with neither it's interactive."""
+    if (args.list or args.set) and not args.tool:
+        raise KeyError("--list and --set need a tool id")
+    if args.list:
+        return list_settings(root, args.tool)
+    if args.set:
+        return set_settings(root, args.tool, args.set)
+    return interactive(root, args.tool)

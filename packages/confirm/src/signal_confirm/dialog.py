@@ -89,7 +89,7 @@ class ConfirmDialog:
         text = tk.Text(
             box,
             width=TEXT_WIDTH_CHARS,
-            height=min(MAX_TEXT_LINES, _estimate_lines(message)),
+            height=min(MAX_TEXT_LINES, estimate_lines(message)),
             wrap="word",
             relief="flat",
             font="TkDefaultFont",
@@ -152,6 +152,6 @@ class ConfirmDialog:
         self._root.quit()
 
 
-def _estimate_lines(message: str) -> int:
+def estimate_lines(message: str) -> int:
     """Roughly how many lines `message` wraps to at TEXT_WIDTH_CHARS (at least 1 per line)."""
     return sum(max(1, -(-len(line) // TEXT_WIDTH_CHARS)) for line in message.split("\n"))

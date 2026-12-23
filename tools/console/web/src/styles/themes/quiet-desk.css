@@ -1,0 +1,116 @@
+/* Quiet Desk, the default theme (plan D14): calm, bright
+   and roomy, one white sheet (what you are reading) on cool grey paper.
+   Atkinson Hyperlegible Next for text, Bricolage Grotesque for names and
+   titles, round controls, soft 180ms motion. Every text colour reaches 4.5:1
+   on all three surfaces, and 7:1 under High contrast (the refinements at the
+   end). Colour never carries meaning alone: every state also has a word and a
+   shape. The fonts are self-hosted under public/fonts/quiet-desk/ (SIL OFL). */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/quiet-desk/atkinson-hyperlegible-next.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url("/fonts/quiet-desk/bricolage-grotesque.woff2") format("woff2");
+}
+
+@layer theme {
+  :root[data-theme="quiet-desk"] {
+    color-scheme: light;
+    /* Paper, the white sheet, and the sheet's hover/selected step. */
+    --bg: #eef1f6;
+    --bg-2: #ffffff;
+    --bg-3: #e2e8f2;
+    --fg: #18202f;
+    --fg-2: #4b5669;
+    --fg-3: #4f5a6d;
+    /* Hairlines; anything you click is outlined in --border (3:1). */
+    --rule: #d3dae6;
+    --border: #76829a;
+    --focus: #1d4ed8;
+    --accent: #1d4ed8;
+    --ok: #1d4ed8;
+    --warn: #8f4500;
+    --error: #8f1650;
+    --attn-fill: #fff2dc;
+    --attn-ink: #3b2100;
+    --attn-border: #c26a00;
+    /* A primary button is solid --accent with a white label. */
+    --accent-ink: #ffffff;
+    --accent-soft: #e4ecff;
+    --primary-hover-mix: 18%;
+    --selection: #c9d7ff;
+    /* No glow and no HUD grid: the paper stays plain. */
+    --glow: transparent;
+    --grid: transparent;
+    --meter-bg: #cbd4e4;
+    --meter-fg: #1d4ed8;
+    /* The radar rings wash out on a light face at low alphas. */
+    --scope-line: 40%;
+    --shadow-sheet: 0 0 0 1px #d3dae6, 0 1px 3px rgb(24 32 47 / 8%);
+
+    --font-text: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
+    --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --font-body: 15.5px;
+    --font-small: 13.5px;
+    --row: 24px;
+    --tracking-label: 0.04em;
+    --tracking-heading: 0;
+
+    --sp-1: 2px;
+    --sp-2: 4px;
+    --sp-3: 6px;
+    --sp-4: 8px;
+    --sp-5: 12px;
+    --sp-6: 18px;
+    --sp-7: 24px;
+    --gutter: 24px;
+    --frame: 140ch;
+    --col: 80ch;
+    --label-col: 13ch;
+    --side-width: 348px;
+
+    --control-height: 38px;
+    --status-height: 44px;
+    --radius: 12px;
+    --radius-control: 999px;
+    --radius-panel: 18px;
+    --border-width: 1.5px;
+    --focus-width: 3px;
+
+    --ease-out: ease;
+    --duration: 180ms;
+  }
+
+  /* 4K: larger type; the layout widths are in ch, so they grow with it. */
+  @media (min-width: 2200px) {
+    :root[data-theme="quiet-desk"] {
+      --font-body: 17px;
+      --font-small: 15px;
+      --row: 26px;
+    }
+  }
+}
+
+/* High contrast over Quiet Desk: the state colours darken to 7:1 on every
+   surface and on the selection (lightened), and the approval card's edge to
+   full ink. */
+@layer theme-contrast {
+  :root[data-theme="quiet-desk"][data-contrast="high"] {
+    --accent: #1638a8;
+    --ok: #1638a8;
+    --focus: #1638a8;
+    --warn: #5e2d00;
+    --error: #6a0f3b;
+    --attn-border: #3b2100;
+    --selection: #cfdcff;
+  }
+}

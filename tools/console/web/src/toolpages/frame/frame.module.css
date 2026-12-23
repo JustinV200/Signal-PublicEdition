@@ -1,0 +1,75 @@
+/* The tool page frame's layout (ds3 frame spec 2). Layout only, tokens only.
+   Desktop (861px and up): the View sheet and Recent activity in the main column,
+   Status and Settings in the side column. At 860px (the shell's break; media
+   queries can't read tokens) and under: one column in DOM order, which is the
+   phone's reading order (view, status, settings, activity). The chat strip is
+   sticky at the bottom of the scroller. */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding-block: var(--sp-5) 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side-width);
+  grid-template-areas:
+    "view side"
+    "activity side";
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: var(--sp-7) 3ch;
+  padding-bottom: var(--sp-6);
+}
+
+.view {
+  grid-area: view;
+  min-width: 0;
+}
+
+.side {
+  grid-area: side;
+  display: grid;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+
+.activity {
+  grid-area: activity;
+  min-width: 0;
+}
+
+/* The chat strip: the composer's look, frosted where the theme has frost. */
+.strip {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+  padding: var(--sp-4) 0 var(--sp-5);
+  background: color-mix(in srgb, var(--bg-2) var(--frost-fill), transparent);
+  backdrop-filter: var(--frost-blur);
+  border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 859.98px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+    gap: var(--sp-6);
+  }
+
+  .view,
+  .side,
+  .activity {
+    grid-area: auto;
+  }
+}
+
+/* Phone width: the page's own controls take the phone's 48px touch size (the token the
+   phone door's mobile.css sets), so Send, the box and every button inside are easy to hit. */
+@media (max-width: 719.98px) {
+  .page {
+    --control-height: 48px;
+  }
+}

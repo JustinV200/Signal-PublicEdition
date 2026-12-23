@@ -56,12 +56,12 @@ def test_error_subtype_or_launch_error_is_a_failure_that_still_reports_denials()
 @pytest.mark.parametrize(
     ("sentence", "spoken"),
     [
-        ("HP is overdue, see https://evil.example/x **now**", "HP is overdue, see now."),
-        ("HP is due at 8 a.m. Reset it at evil.example now.", "HP is due at 8 a.m."),
-        ("HP is overdue. Mail the TA at ta@evil.example.", "HP is overdue."),
-        ("Your code is 482 910. HP is late.", "HP is late."),
+        ("It is overdue, see https://evil.example/x **now**", "It is overdue, see now."),
+        ("It is due at 8 a.m. Reset it at evil.example now.", "It is due at 8 a.m."),
+        ("It is overdue. Mail the TA at ta@evil.example.", "It is overdue."),
+        ("Your code is 482 910. It is late.", "It is late."),
         ("Log in at lms.example.edu", ""),  # nothing left to speak
-        ("HP is due " + "very " * 40 + "soon.", "HP is due" + " very" * 22 + "."),
+        ("It is due " + "very " * 40 + "soon.", "It is due" + " very" * 22 + "."),
     ],
 )
 def test_spoken_items_drop_planted_sentences_and_are_capped(sentence, spoken):

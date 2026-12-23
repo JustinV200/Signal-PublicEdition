@@ -1,9 +1,11 @@
-"""Read a request's JSON object body, answering 400 for anything else."""
+"""Request-body and error-reply helpers shared by the routes: a JSON object body, 400 and 502."""
 
 import json
 from typing import Any
 
 from aiohttp import web
+
+from signal_console.agents import DaemonError
 
 
 async def read_json_object(request: web.Request) -> dict[str, Any]:
@@ -31,3 +33,14 @@ async def read_json_object(request: web.Request) -> dict[str, Any]:
 def bad_request(reason: str) -> web.HTTPBadRequest:
     """A 400 with a JSON {error} body, to raise."""
     return web.HTTPBadRequest(text=json.dumps({"error": reason}), content_type="application/json")
+
+
+def bad_gateway(error: DaemonError) -> web.HTTPBadGateway:
+    """A 502 with a JSON {error} body (only the words safe to show), to raise."""
+    return web.HTTPBadGateway(
+        text=json.dumps({"error": error.public_text()}), content_type="application/json"
+    )
+
+
+# A helper: it serves no route. (registry.py)
+ROUTES = ()

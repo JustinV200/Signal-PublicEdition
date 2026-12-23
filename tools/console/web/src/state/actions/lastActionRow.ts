@@ -1,4 +1,4 @@
-// The row the result strip (app/ResultStrip) reports: the newest action this
+// The row the result strip (result/ResultStrip) reports: the newest action this
 // page sent, of any kind, once it has an outcome. A replayed row has no local
 // origin, so a reload never shows an old result. A newer action replaces the
 // last one's result; a done result also clears DONE_SHOW_MS after the page

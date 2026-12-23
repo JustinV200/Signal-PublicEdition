@@ -1,8 +1,8 @@
 """Shared fixture for the board page's JS tests: serve the static folder and a harness
-page to headless Edge and hand back the JSON the harness POSTs to /result. Edge's
---dump-dom is no use here: msedge.exe hands the launch to a detached child, so the
-launcher's stdout stays empty. A test is skipped where Edge isn't installed or never
-calls back (some sandboxes stop it from starting).
+page to the headless browser (Edge on Windows, Chromium on Linux) and hand back the JSON
+the harness POSTs to /result. Edge's --dump-dom is no use here: msedge.exe hands the
+launch to a detached child, so the launcher's stdout stays empty. A test is skipped
+where no browser is installed or it never calls back (some sandboxes stop it starting).
 """
 
 import asyncio
@@ -24,11 +24,11 @@ RunHarness = Callable[[str], Awaitable[dict]]
 
 @pytest.fixture
 def run_harness(tmp_path: Path) -> RunHarness:
-    """run_harness(html) -> the JSON the page POSTed to /result, via headless Edge."""
+    """run_harness(html) -> the JSON the page POSTed to /result, via the headless browser."""
     try:
         edge = find_edge()
     except EdgeNotFoundError:
-        pytest.skip("Microsoft Edge isn't installed")
+        pytest.skip("no browser to run the page in (Edge, or Chromium on Linux)")
 
     async def run(page: str) -> dict:
         served = asyncio.Event()  # set once Edge has fetched the harness page
@@ -37,7 +37,7 @@ def run_harness(tmp_path: Path) -> RunHarness:
         except TimeoutError:
             if served.is_set():
                 pytest.fail("harness ran but never posted")
-            pytest.skip("headless Edge didn't run here (sandboxed?)")
+            pytest.skip("the headless browser didn't run here (sandboxed?)")
 
     return run
 
@@ -86,6 +86,8 @@ def _open_headless(edge: Path, url: str, profile: Path) -> None:
             "--headless=new",
             "--disable-gpu",
             "--no-first-run",
+            # Linux: don't stop at a keyring prompt before loading the page.
+            "--password-store=basic",
             f"--user-data-dir={profile}",
             url,
         ],

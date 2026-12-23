@@ -1,6 +1,7 @@
 """Claude Code status line command: record the session's usage, print a short usage line.
 
-Run as `<tools/usage venv>/Scripts/python.exe -I -m usage.statusline`. It runs
+Run as `<tools/usage venv python> -I -m usage.statusline` (`Scripts/python.exe` on
+Windows, `bin/python` elsewhere). It runs
 in every repo's sessions, so -I keeps the cwd off sys.path: a stray json.py
 there would otherwise shadow the stdlib, crashing the line and running that
 file. Claude Code pipes the session's JSON to stdin and shows stdout as the
@@ -24,7 +25,7 @@ from typing import Any
 from usage.agents import prune_subagents
 from usage.error_log import log_error
 from usage.paths import ERROR_LOG, STATE_FILE
-from usage.rate_limits import merge_rate_limits
+from usage.readings import merge_rate_limits
 from usage.store import StateLockTimeoutError, read_state, update_state
 from usage.times import local_now
 

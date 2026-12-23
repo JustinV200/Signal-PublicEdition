@@ -12,11 +12,9 @@ import threading
 
 import pytest
 
-from audiohub.audio import Ducker
 from audiohub.audio.ducking import ducker as ducking_module
 from audiohub.audio.ducking import fade as fade_module
-from audiohub.audio.ducking.sessions import AppSession
-from audiohub.config import DuckingSettings
+from audiohub.audio.ducking.app_session import AppSession
 
 SPOTIFY = "Spotify.exe"
 
@@ -45,10 +43,13 @@ class FakeAudio:
     def __init__(self) -> None:
         self.sessions: list[AppSession] = []
         self.lookup_error: Exception | None = None
+        self._added = 0
 
     def add(self, volume: FakeVolume, process: str = SPOTIFY) -> FakeVolume:
         # The app id is the process name here; on Windows it also has no PID.
-        self.sessions.append(AppSession(process, process, 1000, volume))
+        self._added += 1
+        # Real platforms always give a stream id.
+        self.sessions.append(AppSession(process, process, 1000, volume, str(self._added)))
         return volume
 
     def restart_app(self, level: float) -> FakeVolume:
@@ -69,21 +70,9 @@ def audio(monkeypatch: pytest.MonkeyPatch) -> FakeAudio:
     monkeypatch.setattr(ducking_module, "find_sessions", fake.find_sessions)
     monkeypatch.setattr(ducking_module, "com_initialized", contextlib.nullcontext)
     monkeypatch.setattr(fade_module.time, "sleep", lambda seconds: None)
+    # Some tests fail a numbered set call, so the step count can't vary by OS.
+    monkeypatch.setattr(fade_module, "FADE_STEP_MS", 10)
     return fake
-
-
-@pytest.fixture
-def state_path(tmp_path):
-    return tmp_path / "cache" / "ducking.json"
-
-
-@pytest.fixture
-def make_ducker(state_path):
-    def build(**overrides) -> Ducker:
-        settings = DuckingSettings(**{"level": 0.25, "fade_ms": 50, **overrides})
-        return Ducker(settings, state_path=state_path)
-
-    return build
 
 
 def test_duck_then_restore_puts_back_the_exact_volume(audio, make_ducker, state_path):
@@ -97,14 +86,14 @@ def test_duck_then_restore_puts_back_the_exact_volume(audio, make_ducker, state_
     assert not state_path.exists()
 
 
-def test_all_sessions_of_an_app_share_its_loudest_original(audio, make_ducker):
+def test_each_session_of_an_app_gets_its_own_volume_back(audio, make_ducker):
     loud, quiet = audio.add(FakeVolume(1.0)), audio.add(FakeVolume(0.4))
     other = audio.add(FakeVolume(1.0), process="chrome.exe")
     ducker = make_ducker()
     ducker.duck()
     assert (loud.level, quiet.level, other.level) == (0.25, 0.25, 1.0)
     ducker.restore()
-    assert (loud.level, quiet.level) == (1.0, 1.0)
+    assert (loud.level, quiet.level) == (1.0, 0.4)
 
 
 def test_ducked_restores_when_the_body_raises(audio, make_ducker):
@@ -221,7 +210,9 @@ def test_crash_state_file_holds_original_and_ducked_level(audio, make_ducker, st
     audio.add(FakeVolume(0.8))
     make_ducker().duck()
     saved = json.loads(state_path.read_text())
-    assert saved == {SPOTIFY: {"original": 0.8, "ducked": pytest.approx(0.2)}}
+    assert saved[SPOTIFY]["original"] == 0.8 and saved[SPOTIFY]["ducked"] == pytest.approx(0.2)
+    assert saved[SPOTIFY]["streams"] == {"1": {"level": 0.8, "balance": []}}
+    assert "fading" not in saved[SPOTIFY]
 
 
 class BlockingVolume(FakeVolume):

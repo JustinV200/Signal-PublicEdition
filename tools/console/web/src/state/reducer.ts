@@ -1,30 +1,30 @@
 // The console's single reducer: session auth, connection, server snapshot,
-// the task list, the message stream with local delivery status (and how many
-// of its rows are new to the owner), the voice feed, the console's health
+// the task list, the message stream with local delivery status (its row
+// transitions are in chat/rows.ts), the agents slice (agents/: the tree,
+// whether the daemon answers, streamed replies, approvals, the target), the questions slice (questions/:
+// the waiting queue and the dialog's hidden flag), the voice feed, the console's health
 // checks, the public edition's update status, how fresh the data is (and the
 // Refresh button's tick), the setup wizard's page, drafts and picks, the
-// console tour's stop, and UI mode.
+// console tour's stop, UI mode, and the new shell's tool page, tool switches
+// and UI choices.
 import { NOT_SIGNED_IN } from "../api";
 import type { ServerEvent, ServerState } from "../api";
-import { toMs } from "../time";
 import { boardIndexOf, boardRowKey, boardRows, IDLE_ROW_KEY } from "./boards";
 import { claudeLink } from "./claude";
+import { findAgent, finishStream, initialAgents, reduceAgentEvent } from "./agents";
+import type { AgentsState } from "./agents";
+import { acceptSend, addRow, markChatSeen } from "./chat";
 import { updateById, upsertSorted } from "./dedupe";
-import { tourStops } from "./prefs";
-import type { AppState, Auth, Connection, LocalMessage, StoreAction, View } from "./types";
+import { initialQuestions, reduceQuestionAction, reduceQuestionEvent } from "./questions";
+import type { AppState, Auth, Connection, StoreAction, View } from "./types";
 
-/** Every view, in tab order (Ctrl+1 to Ctrl+6, then Setup on Ctrl+9: see keys/viewKeys.ts). */
-export const VIEWS: readonly View[] = [
-  "scope",
-  "chat",
-  "voice",
-  "boards",
-  "tasks",
-  "system",
-  "setup",
-];
-/** Where the console opens and where Esc returns. */
-export const HOME_VIEW: View = "scope";
+/** The views a `#v=` link may open (a tool's page needs a tool: `#t=`). */
+export const VIEWS: readonly View[] = ["home", "system", "setup"];
+/** Where the console opens. */
+export const HOME_VIEW: View = "home";
+
+/** The views a running tour follows onto: the new tour's Home and Settings stops. */
+const TOUR_FOLLOW_VIEWS = new Set<View>(["home", "system"]);
 
 export const initialState: AppState = {
   auth: "checking",
@@ -39,7 +39,6 @@ export const initialState: AppState = {
   openedAt: null,
   voiceFeed: [],
   view: HOME_VIEW,
-  inputMode: { kind: "text" },
   boardKey: IDLE_ROW_KEY,
   helpOpen: false,
   syncedAt: null,
@@ -48,32 +47,34 @@ export const initialState: AppState = {
   healthTick: 0,
   updates: null,
   updatesTick: 0,
-  updateIntent: null,
   setupTool: null,
   setupCheck: null,
   setupPage: null,
   setupDrafts: {},
-  setupPicks: null,
   tourStop: null,
+  agents: initialAgents,
+  questions: initialQuestions,
+  toolPage: null,
+  toolSwitches: null,
+  uiPrefs: null,
+  schedulesChanged: null,
+  showTick: 0,
 };
 
-/** The first state, opened on `view` (when it names a view) and the wizard at `tool`. */
-export function startState(view: string | null, tool: string | null): AppState {
-  const known = VIEWS.find((name) => name === view);
-  const setupTool = known === "setup" ? tool : null;
-  // The tool's page is kept as the wizard's place, as an `openSetup` jump keeps it.
-  const setupPage = setupTool === null ? null : `tool:${setupTool}`;
-  return { ...initialState, view: known ?? HOME_VIEW, setupTool, setupPage };
+function applySnapshot(state: AppState, server: ServerState): AppState {
+  // The command is cached so the page can still show it while the server is down.
+  return { ...state, server, openCommand: server.openCommand ?? state.openCommand };
 }
 
-function applySnapshot(state: AppState, server: ServerState, now: number): AppState {
-  const { turn } = server.orchestrator;
-  // Busy only while the turn hooks say so (a sent request reads `sent` until the turn starts),
-  // and never for a closed session: its last turn will never end.
-  const isWorking = turn.state === "working" && claudeLink(server.orchestrator) === "linked";
-  const busySince = isWorking ? (turn.startedAt ?? state.busySince ?? now) : null;
-  // The command is cached so the page can still show it while the server is down.
-  return { ...state, server, busySince, openCommand: server.openCommand ?? state.openCommand };
+/**
+ * When main was first seen working (kept while it works), else null. Busy only while the
+ * daemon's tree says so (a sent request reads `sent` until main starts), and never for a
+ * main that isn't running: its last turn will never end.
+ */
+function mainBusySince(agents: AgentsState, previous: number | null, now: number): number | null {
+  const main = agents.tree?.main ?? null;
+  const isWorking = main?.state === "working" && claudeLink(main) === "linked";
+  return isWorking ? (previous ?? now) : null;
 }
 
 /** The new connection; a retry while still offline keeps when the outage began. */
@@ -97,13 +98,17 @@ function nextSignOutReason(previous: string | null, auth: Auth, reason?: string)
 function applyServerEvent(state: AppState, event: ServerEvent, now: number): AppState {
   switch (event.type) {
     case "state":
-      return applySnapshot(state, event.data, now);
+      return applySnapshot(state, event.data);
     case "tasks":
       // A full snapshot each time, like `state`.
       return { ...state, tasks: event.data };
-    case "message":
+    case "message": {
       // First-wins dedupe keeps a local row's delivery/origin through the server echo.
-      return addRow(state, event.data);
+      const next = addRow(state, event.data);
+      const key = event.data.streamKey;
+      // The finished reply replaces its streamed text.
+      return key ? { ...next, agents: finishStream(next.agents, key) } : next;
+    }
     case "delivery": {
       const { messageId, status, error, result } = event.data;
       // Applying a replayed delivery again is a no-op, so no event-id bookkeeping is
@@ -126,52 +131,43 @@ function applyServerEvent(state: AppState, event: ServerEvent, now: number): App
     case "note":
       // Console notices live in the chat stream as their own row kind.
       return addRow(state, { ...event.data, role: "console", kind: "note" });
+    case "schedules": {
+      const seq = (state.schedulesChanged?.seq ?? 0) + 1;
+      return { ...state, schedulesChanged: { tool: event.data.tool, seq } };
+    }
+    case "show": {
+      // An agent the tree doesn't have (gone, or not read yet) opens Main, never a blank chat.
+      const node = findAgent(state.agents.tree, event.data.agent);
+      const target = node && node.role !== "main" ? node.id : null;
+      // showTick tells Home to close an open subagent transcript, which would hide the chat.
+      const showTick = state.showTick + 1;
+      return { ...openView(state, "home"), agents: { ...state.agents, target }, showTick };
+    }
+    case "question":
+    case "question_resolved": {
+      const { questions, note } = reduceQuestionEvent(state.questions, event, now);
+      const next = { ...state, questions };
+      // A Note says why a question this page didn't answer went away (in the asker's conversation).
+      return note ? addRow(next, { ...note, role: "console", kind: "note" }) : next;
+    }
+    // The Rooms screens hear these on api/rooms' bus; the store keeps nothing of them.
+    case "room.chat":
+    case "room.agent":
+    case "room.typing":
+    case "room.receipt":
+    case "room.presence":
+    case "room.working":
+    case "room.changed":
+    case "room.unread":
+    case "room.notice":
+      return state;
+    default: {
+      // The agent events; a part whose message already arrived takes no more text.
+      const isFinished = (key: string) => state.messages.some((row) => row.streamKey === key);
+      const agents = reduceAgentEvent(state.agents, event, now, isFinished);
+      return { ...state, agents, busySince: mainBusySince(agents, state.busySince, now) };
+    }
   }
-}
-
-/** A row that can be new to the owner: a reply, an unprompted reply or a note, never their own. */
-function isNewsRow(message: LocalMessage): boolean {
-  return message.role !== "you";
-}
-
-/** Reply and note rows the owner hasn't seen yet: the Chat tab's and the window title's `N new`. */
-export function chatNewCount(state: AppState): number {
-  return Math.max(0, state.messages.filter(isNewsRow).length - state.chatSeenCount);
-}
-
-// Adds a message or note row (a repeated id changes nothing). The server replays its
-// history on every connect: a row stamped before the page's first server event was
-// there before the page opened, so it counts as seen; the ones after it are new.
-function addRow(state: AppState, row: LocalMessage): AppState {
-  const messages = upsertSorted(state.messages, row);
-  const isAdded = messages.length > state.messages.length;
-  const isHistory = state.openedAt === null || toMs(row.at) < state.openedAt;
-  const seen = isAdded && isNewsRow(row) && isHistory ? 1 : 0;
-  return { ...state, messages, chatSeenCount: state.chatSeenCount + seen };
-}
-
-// Chat is open at the bottom: every news row so far is seen. Unchanged state when
-// nothing is new, so the scroll handler's repeat dispatches don't re-render.
-function markChatSeen(state: AppState): AppState {
-  const total = state.messages.filter(isNewsRow).length;
-  return total === state.chatSeenCount ? state : { ...state, chatSeenCount: total };
-}
-
-// The POST reply may arrive after the SSE echo: then the echo already holds the
-// real id, so drop the temp row and move its origin/delivery onto the echo.
-function acceptSend(state: AppState, tempId: string, id: string): AppState {
-  const temp = state.messages.find((m) => m.id === tempId);
-  if (!temp) return state;
-  const echo = state.messages.find((m) => m.id === id);
-  const merged: LocalMessage = {
-    ...(echo ?? temp),
-    id,
-    localId: tempId,
-    origin: temp.origin,
-    delivery: echo?.delivery ?? temp.delivery,
-  };
-  const others = state.messages.filter((m) => m.id !== tempId && m.id !== id);
-  return { ...state, messages: upsertSorted(others, merged) };
 }
 
 /** Pure state transition. `now` rides on server actions so the reducer never reads the clock. */
@@ -187,6 +183,7 @@ export function reduce(state: AppState, action: StoreAction): AppState {
     case "connection":
       return { ...state, connection: nextConnection(state.connection, action.connection) };
     case "server":
+      if (action.event.type.startsWith("room.")) return state;
       // The first one (the sign-in snapshot, or the stream's own) comes before any replay.
       return applyServerEvent(
         { ...state, openedAt: state.openedAt ?? action.now },
@@ -210,8 +207,6 @@ export function reduce(state: AppState, action: StoreAction): AppState {
       return openView(state, action.view);
     case "chatSeen":
       return markChatSeen(state);
-    case "inputMode":
-      return { ...state, inputMode: action.mode };
     case "boardSelect":
       return { ...state, boardKey: action.key };
     case "boardCursorMove":
@@ -230,11 +225,6 @@ export function reduce(state: AppState, action: StoreAction): AppState {
       return { ...state, updates: action.updates };
     case "recheckUpdates":
       return { ...state, updatesTick: state.updatesTick + 1 };
-    case "updateIntent":
-      // Asking for something opens System, where the card is; clearing it leaves the view alone.
-      return action.intent === null
-        ? { ...state, updateIntent: null }
-        : { ...openView(state, "system"), updateIntent: action.intent };
     case "openSetup":
       // The wizard's own `tool: null` (the jump is done) keeps the check and the page;
       // a new jump replaces both.
@@ -250,8 +240,19 @@ export function reduce(state: AppState, action: StoreAction): AppState {
       return { ...state, setupPage: action.page };
     case "setupDraft":
       return withDraft(state, action.key, action.text);
-    case "setupPicks":
-      return { ...state, setupPicks: action.picks };
+    case "target":
+      return { ...state, agents: { ...state.agents, target: action.agent } };
+    case "openTool":
+      return { ...openView(state, "tool"), toolPage: action.tool };
+    case "toolSwitches":
+      return { ...state, toolSwitches: action.rows };
+    case "uiPrefs":
+      return { ...state, uiPrefs: action.prefs };
+    case "questionSending":
+    case "questionStale":
+    case "questionClosed":
+    case "questionsHidden":
+      return { ...state, questions: reduceQuestionAction(state.questions, action) };
     case "tour":
       // Starting or moving the tour opens its stop and closes Help: the two show one at a time.
       if (action.stop === null) return { ...state, tourStop: null };
@@ -261,10 +262,11 @@ export function reduce(state: AppState, action: StoreAction): AppState {
 
 /**
  * `view` opened. A Fix's check belongs to the visit it opened, so leaving Setup drops it.
- * A running tour follows a tab that is one of its stops; another tab keeps its last stop.
+ * A running tour follows a tab that is one of its Home or Settings stops; another tab keeps
+ * its last stop.
  */
 function openView(state: AppState, view: View): AppState {
-  const isStop = state.tourStop !== null && tourStops(state.setupPicks).includes(view);
+  const isStop = state.tourStop !== null && TOUR_FOLLOW_VIEWS.has(view);
   return {
     ...state,
     view,

@@ -1,19 +1,41 @@
 // Optimistic send flow: a local `sending` row appears at once, takes the
 // server's id when the POST resolves, and turns `failed` with `[retry]` if
-// the request itself fails. Text and actions share one path.
+// the request itself fails. Text and actions share one path. A text goes to
+// one agent (main by default) through /api/agent/send, queued or as a Stop & send.
 import type { Dispatch } from "react";
-import { sendAction, sendText, UnauthorizedError } from "../../api";
+import { sendAction, sendToAgent, UnauthorizedError } from "../../api";
 import type { ActionArgs, ActionName } from "../../api";
 import type { LocalMessage, Origin, StoreAction } from "../types";
 import { actionLabel } from "./actionLabels";
 
 export interface Sender {
-  /** Sends a chat message to the orchestrator. */
-  send: (text: string) => Promise<void>;
+  /**
+   * Sends a chat message.
+   *
+   * @param text What the owner typed.
+   * @param to The agent (null or left out: main), and `stop` for a Stop & send.
+   */
+  send: (text: string, to?: SendTarget) => Promise<void>;
   /** Runs one of the fixed actions through the backend. */
   runAction: (action: ActionName, args?: ActionArgs) => Promise<void>;
   /** Re-sends a failed message's origin as a new message. */
   retry: (origin: Origin) => Promise<void>;
+}
+
+/**
+ * What Retry re-sends for a failed row: its local origin, or for a replayed
+ * chat row (no origin) its text; undefined for a replayed action row.
+ */
+export function retryOrigin(message: LocalMessage): Origin | undefined {
+  if (message.origin) return message.origin;
+  if (message.kind !== "chat") return undefined;
+  return { kind: "text", text: message.text, agent: message.agent ?? null, stop: false };
+}
+
+/** Where a chat message goes: an agent's id (null: main), and whether it is a Stop & send. */
+export interface SendTarget {
+  agent: string | null;
+  stop?: boolean;
 }
 
 let localCounter = 0;
@@ -24,12 +46,14 @@ function localId(): string {
 }
 
 function postOrigin(origin: Origin): Promise<{ id: string }> {
-  return origin.kind === "text" ? sendText(origin.text) : sendAction(origin.action, origin.args);
+  if (origin.kind === "action") return sendAction(origin.action, origin.args);
+  const mode = origin.stop ? "stop" : "queue";
+  return sendToAgent({ text: origin.text, agent: origin.agent, mode });
 }
 
-function describe(origin: Origin): Pick<LocalMessage, "text" | "kind"> {
+function describe(origin: Origin): Pick<LocalMessage, "text" | "kind" | "agent"> {
   return origin.kind === "text"
-    ? { text: origin.text, kind: "chat" }
+    ? { text: origin.text, kind: "chat", agent: origin.agent ?? undefined }
     : { text: actionLabel(origin.action, origin.args), kind: "action" };
 }
 
@@ -59,7 +83,8 @@ export function createSender(dispatch: Dispatch<StoreAction>): Sender {
   }
 
   return {
-    send: (text) => deliver({ kind: "text", text }),
+    send: (text, to) =>
+      deliver({ kind: "text", text, agent: to?.agent ?? null, stop: to?.stop ?? false }),
     runAction: (action, args) => deliver({ kind: "action", action, args }),
     retry: (origin) => deliver(origin),
   };

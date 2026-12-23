@@ -100,9 +100,13 @@ class SdkSignup:
         ctx: RunContext,
         runner: AgentRunner | None = None,
         delete_transcript: Callable[..., None] = delete_session,
+        *,
+        model: str | None,
     ) -> None:
         """Args: ctx: the run; runner: SdkRunner by default; delete_transcript:
-        claude_agent_sdk.delete_session(session_id, directory=...) (tests fake it)."""
+        claude_agent_sdk.delete_session(session_id, directory=...) (tests fake it);
+        model: required; the model, already capped at the ceiling (None names no model)."""
+        self._model = model
         self._ctx = ctx
         self._runner = runner or SdkRunner()
         self._delete_transcript = delete_transcript
@@ -179,7 +183,7 @@ class SdkSignup:
         unused = {DOCKER_BROWSER, DESKTOP_BROWSER} - {browser}
         servers = {name: cfg for name, cfg in loaded.items() if name not in unused}
         return nested_options(
-            self._ctx.config.fetch_model,
+            self._model,
             self._ctx.run_dir,
             _system_prompt(self._ctx.config.signup_mail_account, browser),
             SIGNUP_SCHEMA,

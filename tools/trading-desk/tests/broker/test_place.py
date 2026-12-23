@@ -196,3 +196,44 @@ def test_one_sided_or_stale_quote_sends_nothing(make_broker, ledger, bid, ask, a
     broker.quotes.quotes["XYZ"] = Quote(bid, ask, datetime.now(UTC) - age)
     (outcome,) = place(broker, _proposal(), ledger)
     assert "quote" in outcome.error and broker.api.orders == {}
+
+
+# (symbol, asset_class, notional, limit, time_in_force)
+NOTIONAL_LIMIT_CASES = [
+    ("XYZ", "equity", D(15), D("258.50"), "day"),
+    ("ETH/USD", "crypto", D(20), D(3000), "gtc"),
+]
+
+
+@pytest.mark.parametrize(
+    ("symbol", "asset_class", "notional", "limit", "tif"), NOTIONAL_LIMIT_CASES
+)
+def test_notional_limit_is_sent_as_fractional_qty(
+    make_broker, ledger, symbol, asset_class, notional, limit, tif
+):
+    broker = make_broker("aggressive")
+    proposal = _proposal(
+        symbol=symbol,
+        asset_class=asset_class,
+        qty=None,
+        notional=notional,
+        order_type="limit",
+        limit_price=limit,
+    )
+    (outcome,) = place(broker, proposal, ledger)
+    (body,) = broker.api.orders.values()
+    expected = (notional / limit).quantize(D("0.000000001"), rounding="ROUND_DOWN")
+    assert outcome.is_sent
+    assert body["qty"] == format(expected, "f") and "notional" not in body
+    assert body["type"] == "limit" and body["limit_price"] == format(limit, "f")
+    assert body["time_in_force"] == tif and "order_class" not in body
+
+
+def test_notional_limit_sell_sends_nothing(make_broker, make_position, ledger):
+    broker = make_broker("aggressive")
+    broker.api.positions = [make_position("XYZ", "5")]
+    proposal = _proposal(
+        side="sell", qty=None, notional=D(15), order_type="limit", limit_price=D(100)
+    )
+    (outcome,) = place(broker, proposal, ledger)
+    assert not outcome.is_sent and outcome.error and not broker.api.orders

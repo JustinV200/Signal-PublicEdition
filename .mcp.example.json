@@ -2,43 +2,55 @@
   "mcpServers": {
     "audiohub": {
       "command": "uv",
-      "args": ["run", "--project", "packages/mcpshim", "--frozen", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/audiohub", "--frozen", "audiohub", "mcp"]
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/audiohub", "--frozen", "--no-sync", "audiohub", "mcp"]
     },
     "sessions": {
       "command": "uv",
-      "args": ["run", "--project", "packages/mcpshim", "--frozen", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/sessions", "--frozen", "sessions", "mcp"]
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/sessions", "--frozen", "--no-sync", "sessions", "mcp"]
     },
     "browser": {
       "command": "uv",
-      "args": ["run", "--project", "packages/mcpshim", "--frozen", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/browser", "--frozen", "browser-tool"]
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/browser", "--frozen", "--no-sync", "browser-tool"]
     },
     "whiteboard": {
       "command": "uv",
-      "args": ["run", "--project", "packages/mcpshim", "--frozen", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/whiteboard", "--frozen", "whiteboard", "mcp"]
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/whiteboard", "--frozen", "--no-sync", "whiteboard", "mcp"]
     },
     "mail": {
       "command": "uv",
-      "args": ["run", "--project", "packages/mcpshim", "--frozen", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/mail", "--frozen", "mail", "mcp"]
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/mail", "--frozen", "--no-sync", "mail", "mcp"]
     },
     "calendar": {
       "command": "uv",
-      "args": ["run", "--project", "packages/mcpshim", "--frozen", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/calendar", "--frozen", "calendar", "mcp"]
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/calendar", "--frozen", "--no-sync", "calendar", "mcp"]
     },
     "sleepmode": {
       "command": "uv",
-      "args": ["run", "--project", "packages/mcpshim", "--frozen", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/sleepmode", "--frozen", "sleepmode", "mcp"]
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/sleepmode", "--frozen", "--no-sync", "sleepmode", "mcp"]
     },
     "browser-docker": {
       "command": "uv",
-      "args": ["run", "--project", "packages/mcpshim", "--frozen", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/browser", "--frozen", "browser-tool", "--backend", "docker", "--config", "tools/browser/browser-docker.toml"]
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/browser", "--frozen", "--no-sync", "browser-tool", "--backend", "docker", "--config", "tools/browser/browser-docker.toml"]
     },
     "brief": {
       "command": "uv",
-      "args": ["run", "--project", "packages/mcpshim", "--frozen", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/brief", "--frozen", "brief", "mcp"]
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/brief", "--frozen", "--no-sync", "brief", "mcp"]
     },
     "analysis-chamber": {
       "command": "uv",
-      "args": ["run", "--project", "packages/mcpshim", "--frozen", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/analysis-chamber", "--frozen", "analysis-chamber", "mcp"]
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/analysis-chamber", "--frozen", "--no-sync", "analysis-chamber", "mcp"]
+    },
+    "scheduler": {
+      "command": "uv",
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/scheduler", "--frozen", "--no-sync", "scheduler", "mcp"]
+    },
+    "rooms": {
+      "command": "uv",
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/rooms", "--frozen", "--no-sync", "rooms", "mcp"]
+    },
+    "rcs": {
+      "command": "uv",
+      "args": ["run", "--project", "packages/mcpshim", "--frozen", "--no-sync", "mcpshim", "--", "uv", "run", "--env-file", ".env", "--project", "tools/rcs", "--frozen", "--no-sync", "rcs", "mcp"]
     }
   }
 }

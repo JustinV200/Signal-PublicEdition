@@ -6,12 +6,11 @@ authors = [
     { email = "owner@example.com" }
 ]
 requires-python = "==3.12.*"
-license = "PolyForm-Noncommercial-1.0.0"
 dependencies = [
     # The sleep_mode_* MCP tools. Same pin as tools/audiohub, sessions and whiteboard.
     "mcp==2.3.0",
     # The client for OpenRGB's SDK server, which turns the RGB lights off and back on.
-    # GPL-3.0, a separate dependency installed from PyPI, not bundled; Signal itself is PolyForm Noncommercial 1.0.0.
+    # It's GPL-3.0. It's installed from PyPI and not bundled; see the licence note in the root README.
     "openrgb-python==0.3.8",
     # Monitor listing and projector pick, shared with the whiteboard's rules (stdlib only).
     "signal-displays",

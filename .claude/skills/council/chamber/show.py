@@ -7,7 +7,7 @@ Entry point of the chamber, run by the council skill (SKILL.md section 4):
         and opens it.
     uv run --no-project python .claude/skills/council/chamber/show.py <folder> --live
         Serves the page on 127.0.0.1 while the council runs. The page follows
-        transcript.json and posts the user's remarks to floor.jsonl. Ctrl+C stops it.
+        transcript.json and posts the owner's remarks to floor.jsonl. Ctrl+C stops it.
 
 Run from the repo root. The gallery shows "Citizen <name>" from SIGNAL_OWNER_NAME
 in the repo's .env (owner.py), or plain "Citizen" when it isn't set.

@@ -1,0 +1,11 @@
+<!doctype html>
+<html>
+<head><title>Self-submitting into a frame fixture</title></head>
+<body>
+  <form method="post" action="/posted" target="t"><input name="note" value="hi"></form>
+  <iframe name="t" title="target frame"></iframe>
+  <!-- Submits after domcontentloaded, while load is still held back. -->
+  <img alt="" src="/slow?ms=1500">
+  <script>addEventListener("DOMContentLoaded", () => setTimeout(() => document.forms[0].submit(), 300));</script>
+</body>
+</html>

@@ -1,10 +1,10 @@
 """Wake-phrase matching: was the user talking to Claude, and what did they ask?
 
-The conversation only sends a transcript to the brain when it starts with a
+The conversation only sends a transcript on when it starts with a
 wake phrase ("Hey Claude, what's the time?") or ends with one after a comma
 ("What's the time, Claude?"). "Hey Signal" works too; its bare form "Signal"
 counts only as that trailing vocative, since "signal" is an everyday word.
-Whisper often mishears "Claude" on the noisy narrowband glasses mic, so
+Whisper often mishears "Claude" on the noisy narrowband Bluetooth headset mic, so
 common soundalikes are accepted too. Matching is
 case- and punctuation-insensitive; the returned request keeps the user's
 original wording.

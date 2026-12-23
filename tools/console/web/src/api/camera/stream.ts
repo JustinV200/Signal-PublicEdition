@@ -1,4 +1,4 @@
-// The webcam's live view for System's camera panel: GET /api/camera/stream
+// The webcam's live view for Settings' camera panel: GET /api/camera/stream
 // with the page's own X-Console-Token (the console server adds the
 // whiteboard's token upstream, so this page never holds it). Frames come out as blob: URLs for an
 // <img>; the caller revokes each one when the next replaces it. Closing aborts

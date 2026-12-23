@@ -3,11 +3,16 @@
 Read-only. The setup window shows the guide inline (collapsed, as Markdown). It takes
 only registry ids, never a path: the file is the step's `doc` in data/tools.json, and
 even that must stay inside the repo root (no absolute path, no `..`, no symlink out).
+
+Also `setup tour [topic]` (show_tour): the guided tour at the terminal, or with `--json`
+every section as {heading, body} for the wizard.
 """
 
+import json
 from pathlib import Path
 
 from signal_setup import registry
+from signal_setup.ui import tour
 
 # Exit code when the step names a guide this copy of Signal doesn't have (e.g. the
 # copytone skill, which only the public edition ships).
@@ -49,4 +54,14 @@ def show_guide(root: Path, tool_id: str, step_id: str) -> int:
         print(f"The guide for this step ({rel}) isn't in this copy of Signal.")
         return EXIT_NO_GUIDE
     print(path.read_text("utf-8"))
+    return 0
+
+
+def show_tour(root: Path, topic: str, as_json: bool) -> int:
+    """The tour at the terminal, or with `as_json` every section as {heading, body}."""
+    if as_json:
+        rows = [{"heading": h, "body": b} for h, b in tour.sections(root)]
+        print(json.dumps(rows, indent=2))
+        return 0
+    tour.run(root, topic)
     return 0

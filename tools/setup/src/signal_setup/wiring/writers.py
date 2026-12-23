@@ -37,7 +37,7 @@ SETTINGS_BACKUP = "settings.local.json"
 USER_SETTINGS_BACKUP = "user-settings.json"
 
 
-def _section(container: dict[str, Any], key: str, kind: type, path: Path) -> Any:
+def section(container: dict[str, Any], key: str, kind: type, path: Path) -> Any:
     """`container[key]`, or an empty `kind` when the key is absent.
 
     Raises:
@@ -50,34 +50,63 @@ def _section(container: dict[str, Any], key: str, kind: type, path: Path) -> Any
     return value
 
 
-def _put(container: dict[str, Any], key: str, value: Any) -> None:
+def put(container: dict[str, Any], key: str, value: Any) -> None:
     """Set `container[key]`, unless that would only add an empty entry the file didn't have."""
     if value or key in container:
         container[key] = value
 
 
+def untemplated_servers(root: Path, plan: Plan) -> list[str]:
+    """The plan's servers .mcp.example.json has no entry for (write_mcp skips them)."""
+    example = json.loads((root / MCP_EXAMPLE).read_text("utf-8"))["mcpServers"]
+    return [name for name in plan.mcp_servers if name not in example]
+
+
 def write_mcp(root: Path, plan: Plan, added: Ledger) -> Ledger:
     """Merge the plan's servers (from .mcp.example.json) into .mcp.json.
 
-    Returns `added` with the servers that are setup's now.
+    Returns `added` with the servers that are setup's now. A plan server the example
+    lacks is skipped here (untemplated_servers; apply_plan notes each).
     Raises WiringError (see update_json_file) when .mcp.json can't be safely rewritten.
     """
     path = root / MCP_FILE
     example = json.loads((root / MCP_EXAMPLE).read_text("utf-8"))["mcpServers"]
-    wanted = {name: example[name] for name in plan.mcp_servers}
+    # A server the example has no template for (rcs's) is the owner's to add to .mcp.json
+    # by hand (its README says how); setup still approves it in settings.local.json.
+    # Setup's own servers of tools found set up by hand (plan.found) follow the example too.
+    owned_found = [name for name in _found(plan).mcp_servers if name in added.servers]
+    names = [*plan.mcp_servers, *owned_found]
+    wanted = {name: example[name] for name in names if name in example}
     owned: dict[str, Any] = {}
 
     def merge(config: dict[str, Any]) -> dict[str, Any]:
         nonlocal owned
-        current = _section(config, "mcpServers", dict, path)
+        current = section(config, "mcpServers", dict, path)
         servers, owned = merge_named(current, added.servers, wanted)
-        _put(config, "mcpServers", servers)  # other top-level keys stay
+        put(config, "mcpServers", servers)  # other top-level keys stay
         return config
 
     if plan.mcp_servers:
         ensure_env_file(root)  # every server runs `uv run --env-file .env`
     update_json_file(path, root / BACKUP_DIR / MCP_BACKUP, merge)
     return replace(added, servers=owned)
+
+
+def _found(plan: Plan) -> Plan:
+    """plan.found, or an empty plan when there is none."""
+    return plan.found or Plan(tools=(), mcp_servers=(), allow=(), hooks=(), statusline=False)
+
+
+def _owned(wanted: tuple[str, ...], owned: list[str]) -> list[str]:
+    """The entries of `wanted` the ledger list `owned` already has."""
+    return [entry for entry in wanted if entry in owned]
+
+
+def _is_owned_hook(record: dict[str, Any], module: str, owned: list[dict[str, Any]]) -> bool:
+    """True when the ledger has a hook on the record's event for that module (any version)."""
+    return any(
+        r["event"] == record["event"] and module in (r["hook"].get("args") or []) for r in owned
+    )
 
 
 def _wanted_hooks(root: Path, plan: Plan, platform: str) -> list[tuple[str, dict[str, Any]]]:
@@ -105,27 +134,33 @@ def write_settings(root: Path, plan: Plan, added: Ledger, platform: str) -> Ledg
     Raises WiringError (see update_json_file) when the file can't be safely rewritten.
     """
     path = root / SETTINGS_FILE
-    wanted_hooks = _wanted_hooks(root, plan, platform)
+    # A found tool (plan.found) keeps only what setup already owns of it, refreshed.
+    found = _found(plan)
+    wanted_allow = [*plan.allow, *_owned(found.allow, added.allow)]
+    wanted_enabled = [*plan.mcp_servers, *_owned(found.mcp_servers, added.enabled)]
+    wanted_hooks = _wanted_hooks(root, plan, platform) + [
+        (module, record)
+        for module, record in _wanted_hooks(root, found, platform)
+        if _is_owned_hook(record, module, added.hooks)
+    ]
     elsewhere = hook_args(read_object(root / PROJECT_SETTINGS_FILE).get("hooks"))
     owned = added
 
     def merge(settings: dict[str, Any]) -> dict[str, Any]:
         nonlocal owned
-        permissions = _section(settings, "permissions", dict, path)
-        current_allow = _section(permissions, "allow", list, path)
-        allow, owned_allow = merge_listed(current_allow, added.allow, list(plan.allow))
-        _put(permissions, "allow", allow)
-        _put(settings, "permissions", permissions)
-        current_enabled = _section(settings, ENABLED_KEY, list, path)
-        enabled, owned_enabled = merge_listed(
-            current_enabled, added.enabled, list(plan.mcp_servers)
-        )
-        _put(settings, ENABLED_KEY, enabled)
-        events = _section(settings, "hooks", dict, path)
+        permissions = section(settings, "permissions", dict, path)
+        current_allow = section(permissions, "allow", list, path)
+        allow, owned_allow = merge_listed(current_allow, added.allow, wanted_allow)
+        put(permissions, "allow", allow)
+        put(settings, "permissions", permissions)
+        current_enabled = section(settings, ENABLED_KEY, list, path)
+        enabled, owned_enabled = merge_listed(current_enabled, added.enabled, wanted_enabled)
+        put(settings, ENABLED_KEY, enabled)
+        events = section(settings, "hooks", dict, path)
         for _, record in wanted_hooks:
-            _section(events, record["event"], list, path)
+            section(events, record["event"], list, path)
         owned_hooks = merge_hooks(events, added.hooks, wanted_hooks, elsewhere)
-        _put(settings, "hooks", events)
+        put(settings, "hooks", events)
         owned = replace(added, allow=owned_allow, enabled=owned_enabled, hooks=owned_hooks)
         return settings
 

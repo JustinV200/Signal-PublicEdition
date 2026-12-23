@@ -1,17 +1,22 @@
 [project]
 name = "signal-googleauth"
 version = "0.1.0"
-description = "Google OAuth plumbing shared by Signal's mail and calendar tools: client file, sign-in, DPAPI tokens."
+description = "Google OAuth plumbing shared by Signal's mail and calendar tools: client file, sign-in, encrypted tokens."
 authors = [
     { email = "owner@example.com" }
 ]
 requires-python = "==3.12.*"
 license = "PolyForm-Noncommercial-1.0.0"
 dependencies = [
+    # AES-GCM for the Linux token store (secrets/store.py). Same pin as tools/vault.
+    "cryptography==50.0.2",
     # Credentials objects and token refresh. Same pins as tools/mail.
     "google-auth==2.62.0",
     # The installed-app loopback OAuth flow.
     "google-auth-oauthlib==1.5.0",
+    # Linux: keeps the AES key in the Secret Service (libsecret). Installed everywhere so
+    # the Linux path's tests run on Windows too; Windows itself uses DPAPI.
+    "keyring==25.7.0",
 ]
 
 [build-system]

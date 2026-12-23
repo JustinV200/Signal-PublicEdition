@@ -1,19 +1,27 @@
 """`console` command line: parse the subcommand, run it, print any error on one line.
 
-The orchestrator runs these to carry out what the owner asks for in the console
-(e.g. `console hub start`), runs `console claim` once per session, and
-reports its tasks with `console tasks set|done|rm|show`. `console doctor` checks the setup.
+Agents run these to carry out what the owner asks for in the console
+(e.g. `console hub start`) and list tasks with `console tasks show`.
+`console doctor` checks the setup.
+`console phone` turns the phone door on or off and pairs phones (cli/phone_command.py).
+`console desktop` lets a desktop shell connect, or stops it (cli/desktop_command.py).
 `console update` checks for, applies or undoes a public-edition update (cli/update_command.py).
+`console appearance set` saves the theme and High contrast (cli/appearance_command.py).
+`console skills propose` submits a drafted skill folder for approval (cli/skills/).
 """
 
 import argparse
 import logging
 import sys
 
-from signal_console.cli.commands import run_claim, run_hub, run_serve
+from signal_console.cli.appearance_command import add_appearance_parser
+from signal_console.cli.commands import run_hub, run_serve
+from signal_console.cli.desktop_command import add_desktop_parser
 from signal_console.cli.doctor_command import run_doctor
-from signal_console.cli.open_command import open_console
+from signal_console.cli.open_command import OpenAt, open_console
+from signal_console.cli.phone_command import add_phone_parser
 from signal_console.cli.server_log import LOG_FORMAT, print_to_server_log
+from signal_console.cli.skills import add_skills_parser
 from signal_console.cli.tasks_command import add_tasks_parser
 from signal_console.cli.update_command import add_update_parser
 from signal_console.health import HealthPaths
@@ -24,7 +32,6 @@ def main(argv: list[str] | None = None) -> int:
     """Run one `console` command. Returns the process exit code."""
     logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
     try:
-        # Inside the try: building the parser reads .env (the tasks help names the owner).
         args = _parser().parse_args(argv)
         return args.run(args)
     except (OSError, RuntimeError, ValueError) as error:
@@ -39,7 +46,7 @@ def _run_open(args: argparse.Namespace) -> int:
         # The log handler was made before this, with no stderr: remake it on server.log.
         logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, force=True)
     paths = HealthPaths(state_dir=STATE_DIR, default_port=args.port)
-    page = open_console(paths, args.view, args.tool)
+    page = open_console(paths, OpenAt(args.view, args.tool, args.agent))
     print(f"Opening the console at {page}")
     return 0
 
@@ -56,11 +63,8 @@ def _parser() -> argparse.ArgumentParser:
     open_page.add_argument("--port", type=int, default=DEFAULT_PORT, help="port for a new server")
     open_page.add_argument("--view", help="open on this view, e.g. setup or system")
     open_page.add_argument("--tool", help="with --view setup: open the wizard at this tool")
+    open_page.add_argument("--agent", help="open Home at this agent's chat (its id)")
     open_page.set_defaults(run=_run_open)
-
-    claim = commands.add_parser("claim", help="link this Claude Code session to the console")
-    claim.add_argument("--label", help="a name to show in the console")
-    claim.set_defaults(run=run_claim)
 
     hub = commands.add_parser("hub", help="start, stop or check Voice")
     hub.add_argument("hub_command", choices=["start", "stop", "status"])
@@ -75,5 +79,9 @@ def _parser() -> argparse.ArgumentParser:
     doctor.set_defaults(run=run_doctor)
 
     add_tasks_parser(commands)
+    add_phone_parser(commands)
+    add_desktop_parser(commands)
     add_update_parser(commands)
+    add_appearance_parser(commands)
+    add_skills_parser(commands)
     return parser
