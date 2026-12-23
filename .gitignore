@@ -13,6 +13,9 @@ dist/
 .coverage
 htmlcov/
 
+# Agents' plans and notes while they work
+.scratch/
+
 # Secrets
 .env
 *.env
@@ -154,3 +157,26 @@ credentials*.json
 
 # TypeScript incremental build info (written by tsc -b)
 *.tsbuildinfo
+
+# Per-machine tool configs, copied from the *.example.* files or written by a tool
+tools/sessions/models.toml
+tools/sessions/sessions.toml
+tools/mail-digest/mail-digest.toml
+tools/calendar/config.toml
+tools/usage/usage.toml
+tools/brief/brief.toml
+tools/scheduler/config.toml
+tools/backup/backup.toml
+tools/jobhunt/config.toml
+tools/trading-desk/config.toml
+
+# rooms: built programs (its state is under .state/, above)
+tools/rooms/bin/
+
+# keyforge: predicted CSVs and model files, which stay outside the repo
+tools/keyforge/output/
+tools/keyforge/**/*.pt
+tools/keyforge/**/cont_stats.json
+
+# Office lock files
+~$*
