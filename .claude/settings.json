@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(//**/tools/console/.state/skills-pending)",
+      "Read(//**/tools/console/.state/skills-pending/**)",
+      "Edit(//**/tools/console/.state/skills-pending)",
+      "Edit(//**/tools/console/.state/skills-pending/**)",
+      "Write(//**/tools/console/.state/skills-pending)",
+      "Write(//**/tools/console/.state/skills-pending/**)",
+      "Read(//**/tools/console/.state/desktop-key)",
+      "Edit(//**/tools/console/.state/desktop-key)",
+      "Write(//**/tools/console/.state/desktop-key)",
+      "Edit(//**/tools/scheduler/config.toml)",
+      "Write(//**/tools/scheduler/config.toml)"
+    ]
+  }
+}
