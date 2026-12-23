@@ -4,7 +4,7 @@ Signal is a personal assistant for Claude Code that runs on your own PC, on Wind
 
 ## What you can do with it
 
-Once the tools are set up you just ask, like these.
+Once the tools are set up, just ask. For example:
 
 - "Any mail from my landlord this week?"
 - "Add the dentist Thursday at 3"
@@ -16,8 +16,8 @@ For bigger coding jobs, the agents follow rules where one plans the work, others
 
 ## What you need
 
-- **Windows 11 or Linux.** Linux is built for Arch with Hyprland, other setups may need some fixing.
-- **[Claude Code](https://code.claude.com/docs/en/setup)**, signed in with a paid Claude plan or an API key. The usage tracker only reads plan limits.
+- **Windows 11 or Linux.** The Linux version is built for Arch with Hyprland, so other setups may need some fixing.
+- **[Claude Code](https://code.claude.com/docs/en/setup)**, signed in with a paid Claude plan or an API key. With an API key, the usage tool has no plan limits to show.
 - **[Git](https://git-scm.com)** 2.38 or newer.
 - **[uv](https://docs.astral.sh/uv/getting-started/installation/)**, which installs Python 3.12 for you.
 - **[Node.js LTS](https://nodejs.org) and a browser** for the console, Signal's local web page. Use Microsoft Edge on Windows, or Edge, Chromium, Chrome or Brave on Linux.
@@ -152,7 +152,17 @@ uv run --project tools/console --frozen --no-sync console update check
 uv run --project tools/console --frozen --no-sync console update apply
 ```
 
-If you changed any files, `apply` saves your edits in a commit first and stops if they clash with the update. Restart the console afterwards. `console update undo` takes the last update back.
+If you changed any files, `apply` stops if your edits clash with the update. Otherwise it saves them in a commit first. Restart the console afterwards. `console update undo` takes the last update back.
+
+If you set up mail before December 23, 2026, the update will say that `self_send.py` and `paths.py` clash. Your email address used to be saved in those two files. Run `update check`, then this, then `update apply`:
+
+```
+git checkout upstream/main -- tools/mail/src/mail_tool/service/self_send.py tools/calendar/src/calendar_tool/paths.py
+```
+
+Then save your address again with `.\setup.cmd step mail email` (Linux: `./setup.sh step mail email`).
+
+If you built the Android app, delete the old `tools/glasses` folder after updating. It's now `tools/phone-app`, so move your signing key there first if you kept it in the old folder.
 
 ## Read more
 
