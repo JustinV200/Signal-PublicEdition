@@ -262,6 +262,7 @@ async def console(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncItera
             # Never the real rooms daemon's folder.
             make_rooms_service(session, tmp_path / "rooms-daemon", tmp_path, events.publish),
             DesktopKey(tmp_path),
+            tmp_path,
         )
         app = build_app(services, tmp_path / "dist")
         async with TestClient(TestServer(app, host="127.0.0.1")) as client:

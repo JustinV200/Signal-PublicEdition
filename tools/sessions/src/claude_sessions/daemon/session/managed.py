@@ -21,29 +21,21 @@ answered (daemon.events.AgentPublisher).
 """
 
 import asyncio
-import dataclasses
 from collections.abc import Sequence
 
-from claude_sessions.agents import AgentSession, LaunchSpec
+from claude_sessions.agents import AgentAdapter, AgentSession, LaunchSpec
 from claude_sessions.daemon.events import new_turn_id
 from claude_sessions.daemon.session.checking import task_while_starting
 from claude_sessions.daemon.session.commanding import CommandingSession
-from claude_sessions.daemon.session.errors import NOT_BEGUN_WORDS, SessionError
+from claude_sessions.daemon.session.errors import CLOSING_WORDS, NOT_BEGUN_WORDS, SessionError
 from claude_sessions.daemon.session.hold import SWITCHING_WORDS, Hold
+from claude_sessions.daemon.session.launch_spec import full_spec
+from claude_sessions.daemon.session.named_launch import first_total, launch_instructions
 from claude_sessions.daemon.session.private.launch import guard, hold_start, private_spec
 from claude_sessions.daemon.session.queue import Control, DropReason, QueuedPrompt, Sent
-from claude_sessions.daemon.session.record import AgentRole, SessionRecord, SessionState
-from claude_sessions.daemon.session.room_policy import stored_room_policy
+from claude_sessions.daemon.session.record import SessionState
 from claude_sessions.daemon.session.turns import READY_STATES
-from claude_sessions.daemon.session.work import REVIEW_JOB
 from claude_sessions.models import ModelRefused
-from claude_sessions.roles import REVIEWER_HELPER_ROLE
-
-
-def launch_role(record: SessionRecord) -> str:
-    """The role an agent launches with: a reviewing helper has its own limits."""
-    is_reviewer = record.role is AgentRole.HELPER and record.work.job == REVIEW_JOB
-    return REVIEWER_HELPER_ROLE if is_reviewer else record.role.value
 
 
 class ManagedSession(CommandingSession):
@@ -63,6 +55,16 @@ class ManagedSession(CommandingSession):
     def can_control(self) -> bool:
         """True when compact and clear can be sent (not while adopted and open elsewhere)."""
         return self._deps.can_control
+
+    @property
+    def adapter(self) -> AgentAdapter:
+        """What opens its process."""
+        return self._deps.adapter
+
+    @property
+    def told_commands(self) -> tuple[str, ...]:
+        """The owner's read-only commands its prompt names."""
+        return self._gate.told_commands
 
     @property
     def agent(self) -> AgentSession | None:
@@ -99,25 +101,17 @@ class ManagedSession(CommandingSession):
                 daemon.lifecycle.start_saved, the only caller that passes it.
 
         Raises:
-            SessionError: The session is already live or held by a switch, or the rules
-                refuse its model.
+            SessionError: The session is already live or held by a switch, the daemon is
+                stopping, the rules refuse its model, or a named one's settings can't be read.
             PermissionModeError: spec's permission mode isn't allowed.
         """
+        if self._deps.is_closing():
+            raise SessionError(CLOSING_WORDS)
         if hold is not self.hold:
             raise SessionError(SWITCHING_WORDS)  # The last line of defence.
         if self.is_live:
             raise SessionError(f"Session {self.record.id} is already running; use send instead.")
-        # Every launch (create, resume, restart, clear) takes the role from the record, so
-        # main always gets its prompt and tool limits whichever path started it.
-        # A room agent's tool limits come from its stored policy, so a resume can't loosen them.
-        room = stored_room_policy(self.record)
-        spec = dataclasses.replace(
-            spec,
-            role=launch_role(self.record),
-            agent_id=self.record.id,
-            room=room,
-            job=self.record.work.job,
-        )
+        spec = full_spec(self, spec, launch_instructions(self, is_going_back=keeps_queue))
         decide, ask = self._gate.decide, self._gate.ask
         if hold is not None:
             decide, ask = self._answering(hold, decide), self._answering(hold, ask)
@@ -128,6 +122,7 @@ class ManagedSession(CommandingSession):
             # As a SessionError, so every caller that restarts agents already handles it.
             raise SessionError(str(error)) from error
         self._agent = agent = guard(self.record, agent, spec.model)
+        self.launched_instructions = spec.instructions
         if hold is not None:
             hold.awaiting = agent
         elif not keeps_queue and more is None:
@@ -136,8 +131,9 @@ class ManagedSession(CommandingSession):
         # A new Claude session has cost nothing; a resumed one reports its old cost again,
         # so it starts from what was counted (see cost.py).
         if spec.resume is None and hold is None:
-            self.record.cli_total_usd = 0.0
-        self._cost.restart(0.0 if hold is not None else self.record.cli_total_usd)
+            self.record.cli_total_usd = first_total(self.record)
+        is_new = spec.resume is None or hold is not None
+        self._cost.restart(0.0 if is_new else self.record.cli_total_usd)
         self.record.error = None
         self.task_before_start = task_while_starting(self.record, spec.model)
         self.launched_at = self._deps.clock()

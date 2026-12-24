@@ -14,12 +14,13 @@ The process that holds live managed sessions, one per agent (`sessions serve`).
   - `resume` accepts a managed id or a Claude session id. An unmanaged session is adopted (role `adopted`) by looking up its transcript's `cwd`. It refuses a session Claude Code's registry shows open in another process (two writers fork a transcript); an adopted live session is taken over once it is closed there.
   - `adopt(pid, claude_session_id, prompt=None, mark=None)` adopts a session open in VS Code or a terminal as a manager under main, and the `list_live` op (`ipc/ops/agents/list_live.py`, straight from the registry) lists the ones that can be adopted (see `adopt/`). Its `ManagedSession.can_control` is false, so compact and clear are refused.
   - `session(agent_id)` returns the `ManagedSession`, for daemon services that act on it (the context keeper).
-- `agent_table.py`: `AgentTable`, the base of `SessionManager`: holds the sessions, loads, saves and shows them (`status`, `tree`, `subscribe`, `list`, `session`, `stop_all`).
+- `agent_table.py`: `AgentTable`, the base of `SessionManager`: holds the sessions, loads, saves and shows them (`status`, `tree`, `subscribe`, `list`, `session`, `stop_all`). `stop_all` sets `is_closing` first; no process starts after that.
 - `helper_table.py`: `HelperTable`, `AgentTable`'s part for helpers.
 - `adopt_table.py`: `AdoptTable`, `SessionManager.adopt` (taking over a session open elsewhere).
 - `helpers/`: the builders and reviewers Signal starts for a manager (its README).
 - `fallback/`: moves a job off a local model that isn't up to it (its README).
 - `private/`: private jobs, run on a local model only (see its README). Their records are in `private-agents.json`.
+- `named/`: the managers the owner set up by name (see its README). `send` starts one that isn't running.
 - `records.py`: new record ids, the one-main rule on load, and which fields `update` may change. `lookup.py`: finding main, a session by id or Claude id, the live session on a transcript, and an earlier adoption to reuse (`find_readoptable`).
 - `dispatch(manager, request, on_shutdown, approvals=None)`: runs a validated request through its op from the registry (`ipc/ops/<group>/<op>.py`, found by `ipc.ops.op_registry`). Adding an op is adding its file there; nothing in the daemon changes.
 - `DaemonServer(manager, ListenSpec(host, port, token_file), on_shutdown, approvals=None)`: `approvals` is what the approvals ops act on (serve() always passes it). It binds loopback only and requires the token on every request.

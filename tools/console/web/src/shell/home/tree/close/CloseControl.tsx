@@ -59,7 +59,11 @@ export function CloseControl({ node }: { node: AgentNode }) {
         </span>
       )}
       {step.kind === "asking" && (
-        <ConfirmInPlace question={closeQuestion(step.data, node.name)} onYes={close} onNo={stop} />
+        <ConfirmInPlace
+          question={closeQuestion(step.data, node.name, node.named !== null)}
+          onYes={close}
+          onNo={stop}
+        />
       )}
       {line && (
         <p className={treeStyles.line} role="status">

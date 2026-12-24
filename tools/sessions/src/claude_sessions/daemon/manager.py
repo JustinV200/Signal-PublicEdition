@@ -16,11 +16,12 @@ from typing import Any
 
 from claude_sessions.agents import LaunchSpec
 from claude_sessions.approvals import validate_permission_mode
-from claude_sessions.daemon.adopt import refuse_record_open_elsewhere
 from claude_sessions.daemon.adopt_table import AdoptTable
+from claude_sessions.daemon.context import is_clearing
 from claude_sessions.daemon.lifecycle import send_after_reload, start_saved
 from claude_sessions.daemon.lifecycle.local_data import forget_closed, forget_local_data
 from claude_sessions.daemon.lookup import find_by_ref, find_live_on, find_main
+from claude_sessions.daemon.named import is_down, is_unsaved, launch_unsaved, refuse_old_text, wake
 from claude_sessions.daemon.private.folders import discard_data, refuse_private_folder
 from claude_sessions.daemon.private.waiting import resume_unstarted
 from claude_sessions.daemon.records import apply_update, new_record
@@ -30,10 +31,12 @@ from claude_sessions.daemon.session import (
     ManagedSession,
     Sent,
     SessionError,
-    SessionRecord,
+    has_new_instructions,
+    one_at_a_time,
     refuse_room_resume,
+    refuse_stopped,
     refuse_switching,
-    refuse_unlaunchable,
+    refuse_unstartable,
     sent_status,
     session_status,
 )
@@ -131,22 +134,40 @@ class SessionManager(AdoptTable):
         Returns the status plus the prompt's turn_id and whether it queued. An agent
         marked by a repo-scoped reload_tools is reloaded here, with this prompt. A manager
         that isn't running but has a saved job is started with it (lifecycle.start_saved).
+        One the owner set up by name is started again when it isn't running, and is reloaded
+        when its instructions changed; its messages are taken one at a time, and one that
+        would start it is refused when someone pressed Stop meanwhile.
         """
+        session = self._get(agent_id)
+        presses, chat = session.stop_presses, session.chat_count
+        await self.settle_wait(session, prompt)
+        async with one_at_a_time(session):
+            refuse_old_text(self, session, prompt, chat)
+            if is_down(session):
+                refuse_stopped(session, presses)
+            return await self._send(agent_id, prompt, interrupt)
+
+    async def _send(self, agent_id: str, prompt: str, interrupt: bool) -> dict[str, Any]:
+        """send, inside a named manager's lock."""
         session = self._get(agent_id)
         if session.record.first_prompts and not session.is_live:
             await self.resume(agent_id, prompt)
             session = self._get(agent_id)
             return sent_status(session, Sent(session.last_queued_id, queued=True))
-        self.note_later(session, prompt)
-        reloaded = await send_after_reload(self, agent_id, prompt, interrupt)
+        if session.record.named and is_down(session):
+            return await wake(self, session, prompt)
+        # Not in the middle of a clear, which its next message comes after.
+        has_changed = has_new_instructions(session) and not is_clearing(agent_id)
+        reloaded = await send_after_reload(self, agent_id, prompt, interrupt, has_changed)
         if reloaded is not None:
             return reloaded
-        session = self._get(agent_id)
+        self.note_later(session, prompt)
         return sent_status(session, await session.send(prompt, interrupt))
 
     async def interrupt(self, agent_id: str) -> dict[str, Any]:
         """Stop the agent's running turn; a no-op when none runs (see ManagedSession.interrupt)."""
         session = self._get(agent_id)
+        session.stop_presses += 1
         await session.interrupt()
         return session_status(session, 0)
 
@@ -165,36 +186,54 @@ class SessionManager(AdoptTable):
 
         Raises:
             SessionError: A room's run; live here, switching models or open in VS Code or a
-                terminal; no transcript or folder for it, or one outside the repo roots.
+                terminal; no transcript or folder for it, or one outside the repo roots; the
+                daemon is stopping.
         """
         session = find_by_ref(self._sessions, session_ref)
+        if session is None:
+            return await self._resume(None, session_ref, prompt, mark)
+        presses = session.stop_presses
+        async with one_at_a_time(session):
+            refuse_stopped(session, presses)
+            return await self._resume(session, session_ref, prompt, mark)
+
+    async def _resume(
+        self, session: ManagedSession | None, session_ref: str, prompt: str, mark: RoomMark | None
+    ) -> dict[str, Any]:
+        """resume, for the agent session_ref names (None: none does), inside its lock."""
+        presses = session.stop_presses if session else 0
         job = session.record.private if session else None
         if job is not None and job.first_prompt is not None:
             return resume_unstarted(self, session, prompt)
         await refuse_room_resume(session, session_ref)
         # Before the record is made or marked: a refused resume leaves both as they were.
-        refuse_unlaunchable(self.adapter, session.record.model if session else None)
+        refuse_unstartable(self.adapter, session)
         is_new_record = False
         if session is None:
             session, is_new_record = await self._adopt_transcript(session_ref)
         record = session.record
         try:
             await self.refuse_if_open_elsewhere(record)
+            is_new = await is_unsaved(record)
             refuse_switching(self._sessions.get(record.id))  # No await up to admit.
+            self.refuse_closing()
+            self._get(record.id)  # Removed meanwhile: it mustn't come back.
+            refuse_stopped(session, presses)
             # Any live record on this transcript counts: two CLIs on one transcript conflict.
             by = find_live_on(self._sessions.values(), record.claude_session_id)
             if by is not None:
                 raise SessionError(f"Session {by.record.id} is already running; use send instead.")
             repo_path = self._contained(record.repo_path)
-            spec = LaunchSpec(
-                repo_path, record.model, record.permission_mode, resume=record.claude_session_id
-            )
+            conversation = {"session_id" if is_new else "resume": record.claude_session_id}
+            spec = LaunchSpec(repo_path, record.model, record.permission_mode, **conversation)
             if record.role is AgentRole.ADOPTED:  # Taken over: the SDK resumes it from here on.
                 session = ManagedSession(record, self._session_deps)
             is_newly_marked = self.admit(session, mark)
             self.note_later(session, prompt)
             if record.first_prompts:
                 start_saved(self, session, prompt)
+            elif is_new:
+                launch_unsaved(self, session, prompt, spec)
             else:
                 session.launch(prompt, spec)
         except Exception:
@@ -214,6 +253,7 @@ class SessionManager(AdoptTable):
             SessionError: No session has this id.
         """
         session = self._get(session_id)
+        session.stop_presses += 1
         await session.stop()
         return session_status(session, 0)
 
@@ -228,6 +268,8 @@ class SessionManager(AdoptTable):
             raise SessionError("Main can't be removed; it stays up while the console runs.")
         await self.remove_helpers(agent_id)
         await session.stop()
+        if self._sessions.get(agent_id) is not session:  # Removed twice at once.
+            return {"id": agent_id, "removed": True}
         discard_data(self._deps.store.private_root, session.record)
         del self._sessions[agent_id]
         forget_local_data(self._deps.store.folder, session.record, can_undo=can_undo)
@@ -255,7 +297,3 @@ class SessionManager(AdoptTable):
         apply_update(session.record, changes, self._deps.clock())
         self._save()
         return session_status(session, 0)
-
-    async def refuse_if_open_elsewhere(self, record: SessionRecord) -> None:
-        """Refuse a conversation that VS Code or a terminal has open."""
-        await refuse_record_open_elsewhere(record, self._sessions)

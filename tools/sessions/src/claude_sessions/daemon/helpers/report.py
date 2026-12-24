@@ -14,6 +14,7 @@ from claude_sessions.daemon.session import (
     ManagedSession,
     SessionError,
     SessionState,
+    one_at_a_time,
 )
 
 if TYPE_CHECKING:
@@ -80,15 +81,35 @@ async def deliver(manager: "SessionManager", session: ManagedSession) -> None:
 
     Only between turns: a queued prompt lives in memory, so a stop or a restart would lose it.
     """
-    record = session.record
-    work = record.work
+    parent = manager.by_id().get(session.record.parent)
+    if parent is None or not _can_deliver(manager, session, parent):
+        return
+    async with one_at_a_time(parent):
+        # Again: while a named manager's lock was waited for, it may have been stopped, or its
+        # chat started anew, which removes its helpers.
+        if _can_deliver(manager, session, parent):
+            await _send_outcome(manager, session, parent)
+
+
+def _can_deliver(
+    manager: "SessionManager", session: ManagedSession, parent: ManagedSession
+) -> bool:
+    """Whether the helper has an outcome to tell and its parent can take it now."""
+    record, work, sessions = session.record, session.record.work, manager.by_id()
     if record.role is not AgentRole.HELPER or not work.is_open or work.outcome is None:
-        return
-    parent = manager.by_id().get(record.parent)
-    if parent is None or not parent.is_live or parent.record.state not in _BETWEEN_TURNS:
-        return
-    if parent.hold is not None:  # It would only queue; the switch's end tells us again.
-        return
+        return False
+    if sessions.get(record.id) is not session or sessions.get(record.parent) is not parent:
+        return False
+    is_between_turns = parent.is_live and parent.record.state in _BETWEEN_TURNS
+    # During a switch it would only queue; the switch's end tells us again.
+    return is_between_turns and parent.hold is None
+
+
+async def _send_outcome(
+    manager: "SessionManager", session: ManagedSession, parent: ManagedSession
+) -> None:
+    """Send it, once."""
+    record, work = session.record, session.record.work
     # A helper's words are marked like any agent's, before they are delivered.
     origin = TextOrigin(None, record.id)
     manager.set_room_mark(parent.record.id, manager.incoming_mark(origin))

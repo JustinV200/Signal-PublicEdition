@@ -1,5 +1,6 @@
 """Tests for the sessions MCP server through an in-process mcp.Client, with a fake daemon."""
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -273,3 +274,24 @@ async def test_create_manager_passes_the_size_and_preference_on(
     plain, sized = (args for _, args in fake_daemon.calls)
     assert not {"size", "prefer", "why"} & set(plain)
     assert (sized["size"], sized["prefer"]) == ("small", "local")
+
+
+async def test_list_tree_marks_a_named_manager_as_the_owners_own(
+    server, fake_daemon: FakeDaemon
+) -> None:
+    fake_daemon.reply = {
+        "main": {"id": "m-0"},
+        "managers": [
+            {"id": "a-1", "name": "Mine", "named": "Mine"},
+            {"id": "a-2", "name": "Ordinary", "named": None},
+        ],
+    }
+    async with Client(server) as client:
+        tree = json.loads(_text(await client.call_tool("list_tree", {})))
+        fake_daemon.reply = {"id": "a-1", "named": "Mine", "state": "idle"}
+        status = json.loads(_text(await client.call_tool("session_status", {"id": "a-1"})))
+
+    named, ordinary = tree["managers"]
+    assert named["owners_own"] is True
+    assert "owners_own" not in ordinary
+    assert status["owners_own"] is True

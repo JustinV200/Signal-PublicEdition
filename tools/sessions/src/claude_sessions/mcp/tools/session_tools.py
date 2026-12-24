@@ -14,6 +14,7 @@ from claude_sessions.mcp.tools.common import (
     PermissionMode,
     call_json,
     guarded,
+    mark_owners_own,
     to_json,
 )
 from claude_sessions.mcp.tools.repo_lookup import RepoLookup
@@ -87,7 +88,8 @@ class SessionTools:
         args: dict[str, Any] = {"id": id, "last_n": last_n}
         if read_room_text:
             args["read_room_text"] = True
-        return await self._daemon("status", args)
+        status = await guarded(self._call_daemon("status", args))
+        return to_json(mark_owners_own(status))
 
     async def resume_session(self, claude_session_id: str, prompt: str) -> str:
         """See descriptions.session_tools.RESUME_SESSION."""
@@ -102,7 +104,7 @@ class SessionTools:
         sessions = await guarded(self._call_daemon("list", {}))
         # The daemon lists newest first; old stopped sessions are rarely wanted.
         shown = [s for i, s in enumerate(sessions) if s["is_live"] or i < MAX_LISTED_SESSIONS]
-        return to_json(shown)
+        return to_json([mark_owners_own(session) for session in shown])
 
     async def _daemon(self, op: str, args: dict[str, Any]) -> str:
         """Run one daemon op and return its result as JSON text."""

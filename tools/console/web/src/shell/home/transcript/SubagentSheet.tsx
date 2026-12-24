@@ -4,7 +4,8 @@
 // A subagent can't be messaged: the foot says so and offers its manager instead.
 import { useEffect, useRef } from "react";
 import type { AgentNode, SubagentNode } from "../../../api";
-import { StateLabel, subagentStateLook } from "../../../agents";
+import { StateLabel, subagentContext, subagentStateLook } from "../../../agents";
+import { useCopyContext } from "../../../context";
 import { agentLabel } from "../../../state";
 import { Button } from "../../../ui";
 import { TranscriptList } from "./TranscriptList";
@@ -31,8 +32,10 @@ export function SubagentHead({ manager, sub, onBack }: OpenProps & { onBack: () 
   // Opening moves focus here, so a screen reader starts at the title and Tab reaches Back.
   useEffect(() => titleRef.current?.focus(), []);
   const name = agentLabel(manager);
+  const context = useCopyContext(() => subagentContext(manager, sub));
   return (
-    <header className={styles.head}>
+    <header className={styles.head} onContextMenu={context.onContextMenu}>
+      {context.menu}
       <div className={styles.headTitle}>
         <h1 ref={titleRef} tabIndex={-1}>
           {sub.description || sub.kind}

@@ -12,16 +12,13 @@ from aiohttp import web
 from signal_console.agents import DaemonError
 from signal_console.agents.bridge import without_model_path
 from signal_console.server.routes.agents.ids import checked_agent_id
-from signal_console.server.routes.json_body import bad_gateway, bad_request, read_json_object
+from signal_console.server.routes.json_body import bad_request, daemon_gateway, read_json_object
 from signal_console.server.routes.registry import LOCAL, RouteSpec
 from signal_console.server.services import SERVICES_KEY
 
 # The daemon's cap on a model string: "local/" and a 512-character file path.
 MAX_MODEL_CHARS = 518
 WHEN = ("now", "next")
-# How a daemon from before these ops answers them.
-UNKNOWN_OP = "unknown op"
-NEWER_DAEMON = "This needs a newer sessions daemon. Restart it, then try again."
 
 
 async def _call(request: web.Request, op: str, args: dict[str, Any]) -> Any:
@@ -29,12 +26,10 @@ async def _call(request: web.Request, op: str, args: dict[str, Any]) -> Any:
     try:
         return await request.app[SERVICES_KEY].daemon.call(op, args)
     except DaemonError as error:
-        if str(error).startswith(UNKNOWN_OP):
-            raise bad_gateway(DaemonError(NEWER_DAEMON)) from error
-        raise bad_gateway(error) from error
+        raise daemon_gateway(error) from error
 
 
-def _checked_model(value: Any) -> str:
+def checked_model(value: Any) -> str:
     """The value when it can be a model string.
 
     Raises:
@@ -60,7 +55,7 @@ async def switch(request: web.Request) -> web.Response:
     body = await read_json_object(request)
     args = {
         "agent": checked_agent_id(body.get("agent")),
-        "model": _checked_model(body.get("model")),
+        "model": checked_model(body.get("model")),
     }
     result = await _call(request, "switch_model", args)
     request.app[SERVICES_KEY].bridge.refresh_tree()
@@ -73,7 +68,7 @@ async def subagent(request: web.Request) -> web.Response:
     args = {
         "agent": checked_agent_id(body.get("agent")),
         "subagent": checked_agent_id(body.get("subagent"), "subagent"),
-        "model": _checked_model(body.get("model")),
+        "model": checked_model(body.get("model")),
         "when": body.get("when"),
     }
     if args["when"] not in WHEN:

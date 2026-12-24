@@ -1,0 +1,72 @@
+/* The right-click menu (a popover, so the browser's own placing is undone; ContextMenu.tsx sets
+   left and top). Its entry shows focus and hover with an outline too, never by fill alone. */
+.menu {
+  inset: auto;
+  box-sizing: border-box;
+  max-width: min(60ch, 100vw);
+  margin: 0;
+  padding: var(--sp-2);
+  color: var(--fg);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sheet);
+  font-size: var(--font-small);
+}
+
+.item {
+  display: block;
+  width: 100%;
+  min-width: 18ch;
+  min-height: var(--control-height);
+  padding: 0 var(--sp-4);
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: var(--radius-control);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--bg-3);
+  outline: var(--border-width) solid var(--accent);
+  outline-offset: -1px;
+}
+
+.failed {
+  margin: var(--sp-3) var(--sp-4);
+}
+
+/* The button beside an error; after a failed copy the text sits under it. */
+.button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  max-width: 100%;
+  font-size: var(--font-small);
+}
+
+/* Both labels take the same cell, so the button is as wide as the longer one. */
+.labels {
+  display: inline-grid;
+}
+
+.labels > span {
+  grid-area: 1 / 1;
+}
+
+.unseen {
+  visibility: hidden;
+}
+
+/* Thumb size on a phone-wide page, where the rest of the page may still be denser. */
+@media (max-width: 720px) {
+  .menu,
+  .button {
+    --control-height: 48px;
+  }
+}

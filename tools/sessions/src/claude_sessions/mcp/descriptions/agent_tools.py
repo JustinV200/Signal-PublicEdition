@@ -11,9 +11,10 @@ id, or to see who is busy, waiting on an approval or near a full context.
 
 Returns JSON: {"main", "managers": [{"id", "name", "repo", "state", "worktree", "branch",
 "current_task", "pending_approval", "queued_count", "ctx_pct", "subagents", ...}]}.
-"withheld" on a row means its text is hidden because of room text. "waits_turn": true means
-throttled mode is on and enough agents work: it starts by itself when another finishes, so don't
-restart it or create another in its place."""
+"owners_own": true marks a named manager: the owner's own, set up and talked to by them, never
+yours to use unless they ask for it by name. "withheld" on a row means its text is hidden because
+of room text. "waits_turn": true means throttled mode is on and enough agents work: it starts by
+itself when another finishes, so don't restart it or create another in its place."""
 
 CREATE_MANAGER = """Create a manager agent for one job in a repo. It starts work on prompt at once,
 or when another agent finishes if the reply says "waits_turn": true.
@@ -49,6 +50,8 @@ tell the owner to start the manager themselves from the console on the PC."""
 
 MESSAGE_AGENT = """Send a message to an agent in the tree. If it is busy, the message queues and
 is answered when its current turn ends; nothing is interrupted.
+A manager marked "owners_own" in list_tree is the owner's own: leave it alone unless the owner
+asks for it by name.
 
 Args:
     id: The agent's id from list_tree.
@@ -61,6 +64,8 @@ Returns JSON status, plus "turn_id" (the message's turn) and "queued" (true when
 
 STOP_AND_SEND = """Interrupt an agent's running turn and deliver this message next, ahead of its
 queue. Use it to redirect an agent going the wrong way; otherwise prefer message_agent.
+A manager marked "owners_own" in list_tree is the owner's own: leave it alone unless the owner
+asks for it by name.
 
 Args:
     id: The agent's id from list_tree.
@@ -71,6 +76,8 @@ Returns JSON status, plus "turn_id" and "queued"."""
 COMPACT_AGENT = """Compact an agent's context now, or right after its running turn.
 
 Use it when an agent's ctx_pct (list_tree) is high but it should keep its history in summary.
+A manager marked "owners_own" in list_tree is the owner's own: leave it alone unless the owner
+asks for it by name.
 
 Args:
     id: The agent's id from list_tree.

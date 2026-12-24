@@ -39,11 +39,12 @@ sealed interface ConnectionState {
             }
     }
 
-    /** The hub answered 403: the token is old or the host isn't allowed. Retrying can't help. */
+    /** The hub answered 403: an old token, or a host or login not allowed. Retrying can't help. */
     data object Refused : ConnectionState {
         override val description get() =
             "The PC refused the pairing link. If the hub restarted, paste the new link " +
-                "from `audiohub phone-link`. Otherwise check [phone] allowed_hosts."
+                "from `audiohub phone-link`. Otherwise check [phone] allowed_hosts and " +
+                "[phone] owner_login."
         override val isTerminal get() = true
     }
 

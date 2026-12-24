@@ -20,6 +20,7 @@ from claude_sessions.agents.adapter import (
     ToolCallDecider,
 )
 from claude_sessions.agents.capabilities import REQUIRED_CAPABILITIES
+from claude_sessions.agents.claude import command_line
 from claude_sessions.agents.claude.client import (
     CLEAR_COMMAND,
     COMPACT_COMMAND,
@@ -33,7 +34,7 @@ from claude_sessions.agents.claude.translate import AGENT_NAME, ClaudeTranslator
 from claude_sessions.agents.commands import CommandInfo
 from claude_sessions.agents.events import AgentEvent
 from claude_sessions.approvals import validate_permission_mode
-from claude_sessions.models import cap_model_command
+from claude_sessions.models import ModelRefused, cap_model_command
 
 
 class ClaudeSession:
@@ -138,6 +139,18 @@ class ClaudeAdapter:
         Raises:
             PermissionModeError: spec's permission mode isn't allowed.
             ValueError: spec sets both or neither of session_id and resume.
+            ModelRefused: Its prompt is too long for Windows' command line. Not about the
+                model, but what every launch already turns into words.
         """
         options = build_options(spec, make_can_use_tool(decide, ask), log_call)
+        words = command_line.length_refusal(options, bool(spec.instructions))
+        if words is not None:
+            raise ModelRefused(words)
         return ClaudeSession(self._client_factory(options))
+
+    def length_refusal(self, spec: LaunchSpec) -> str | None:
+        """Why open() would refuse spec as too long, or None. Asked before a live agent is
+        stopped to be started again."""
+        if not command_line.IS_WINDOWS:
+            return None
+        return command_line.length_refusal(build_options(spec, None), bool(spec.instructions))

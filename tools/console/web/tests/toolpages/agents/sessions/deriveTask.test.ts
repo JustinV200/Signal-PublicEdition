@@ -23,6 +23,7 @@ function node(id: string, extra: Partial<AgentNode> = {}): AgentNode {
     source: null,
     modelLabel: null,
     modelWhy: null,
+    named: null,
     modelSwitch: null,
     costUsd: 0,
     ctxPct: null,

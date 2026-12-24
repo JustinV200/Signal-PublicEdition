@@ -11,6 +11,7 @@ from claude_sessions.agents.adapter import LaunchSpec
 from claude_sessions.agents.agent_process import marker_env
 from claude_sessions.agents.claude.secret_rules import SECRET_DIRS, SECRET_NAME_PATTERNS
 from claude_sessions.daemon.session.errors import SessionError
+from claude_sessions.read_only import listed_text
 from claude_sessions.roles import role_env, role_prompt
 
 FLAGS = (
@@ -126,8 +127,11 @@ def check_reply(reply: object, params: Mapping, version: str) -> str:
 
 
 def _instructions(spec: LaunchSpec) -> str:
-    """The role prompt, then the repo's AGENTS.md (an untrusted folder's isn't read)."""
-    parts = (role_prompt(spec.role, spec.agent_id), _agents_md(spec.cwd.resolve()))
+    """The role prompt and the owner's read-only commands, then the repo's AGENTS.md (an
+    untrusted folder's isn't read)."""
+    listed = listed_text(spec.listed_commands)
+    role = role_prompt(spec.role, spec.agent_id, spec.instructions)
+    parts = (role, listed, _agents_md(spec.cwd.resolve()))
     return "\n\n".join(filter(None, parts))
 
 

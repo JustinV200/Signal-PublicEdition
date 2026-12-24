@@ -38,6 +38,10 @@ const KEYS: TermRows = [
   ["Delete", "on a manager in Home's tree: ask to close it"],
   ["Left / Right", "on a tab: move along the tab row (Enter opens one)"],
   ["Home / End", "on a tab: the first or last tab"],
+  [
+    "Right-click",
+    "on an agent, a schedule or a health check: Copy context, to paste to another agent (the Menu key or Shift+F10 works too)",
+  ],
   ["Esc", "close this help"],
 ];
 

@@ -32,11 +32,12 @@ from claude_sessions.agents.adapter import CallLogger, LaunchSpec, ToolCallDecid
 from claude_sessions.agents.local import EndpointDown, check_endpoint, list_local
 from claude_sessions.agents.mcp_servers import room_mcp_servers, signal_mcp_servers
 from claude_sessions.agents.tool_gate import ToolGate
-from claude_sessions.config import local_agent_dir
+from claude_sessions.config import local_agent_dir, read_only_file
 from claude_sessions.daemon.session.errors import SessionError
 from claude_sessions.models import ModelRefused, load_choices, parse_ref
 from claude_sessions.models.abliterated.limits import limits_now
 from claude_sessions.models.pins import checks
+from claude_sessions.read_only import ListedCommands, listed_text
 from claude_sessions.roles import (
     CARD_FREE_TOOLS,
     HELPER_ROLES,
@@ -163,6 +164,7 @@ class OpenCodeProfile:
         # link later matches nothing.
         self._state_dir = state_dir.resolve()
         self._command = command
+        self._listed = ListedCommands(read_only_file(self._state_dir))
 
     async def prepare(self, spec: LaunchSpec) -> Launched:
         """Check the model server, write the agent's folder and say how to start.
@@ -190,8 +192,9 @@ class OpenCodeProfile:
         is_cut = limits is not base
         servers = {} if is_cut else servers_for(spec)
         is_private = spec.private is not None
+        told = "" if is_cut else listed_text(spec.listed_commands)
         try:
-            agent_dir = self._write_folder(spec)
+            agent_dir = self._write_folder(spec, told)
         except (OSError, ValueError) as error:
             raise SessionError(f"The agent's folder couldn't be written: {error}") from error
         config = config_for(
@@ -204,6 +207,7 @@ class OpenCodeProfile:
             offered_tools(spec.role),
             least,
             limits if is_cut else None,
+            spec,
         )
         return Launched(
             (self._command, "acp"),
@@ -221,7 +225,7 @@ class OpenCodeProfile:
         output = None
         if spec.agent_id:
             output = self._folder_of(spec) / _SHELL_OUTPUT
-        gate = ToolGate(spec, _limits(spec), decide, log_call, output)
+        gate = ToolGate(spec, _limits(spec), decide, log_call, output, self._listed)
         return OpenCodeAnswerer(gate, tuple(servers_for(spec)), spec.cwd, spec.private is not None)
 
     def overrun_pid(self, update: Mapping) -> int | None:
@@ -254,7 +258,7 @@ class OpenCodeProfile:
             return spec.private.folder.resolve()
         return local_agent_dir(self._state_dir, spec.agent_id)
 
-    def _write_folder(self, spec: LaunchSpec) -> Path:
+    def _write_folder(self, spec: LaunchSpec, listed: str) -> Path:
         agent_dir = self._folder_of(spec)
         is_private = spec.private is not None
         (agent_dir / "config").mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -262,7 +266,7 @@ class OpenCodeProfile:
         if is_private:
             for name in PRIVATE_FOLDERS:
                 (agent_dir / name).mkdir(mode=0o700, exist_ok=True)
-        text = role_text(spec.role, spec.agent_id, is_private)
+        text = role_text(spec.role, spec.agent_id, is_private, listed, spec.instructions)
         (agent_dir / "role.md").write_text(text, encoding="utf-8")
         write_shell(agent_dir, is_private=is_private)
         return agent_dir

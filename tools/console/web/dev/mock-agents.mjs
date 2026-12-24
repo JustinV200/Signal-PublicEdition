@@ -11,6 +11,7 @@ import { handleHomeTree, homeTreeEvent, seedHomeTree } from "./agents/mock-home-
 import { handleModelMenu, withModel } from "./agents/mock-model-menu.mjs";
 import { handleOwnerStart } from "./agents/mock-owner-start.mjs";
 import { handleThrottled, seedThrottled, withWaits } from "./agents/mock-throttled.mjs";
+import { handleNamed, namedNodes } from "./settings/mock-named.mjs";
 
 export const MAIN_ID = "main-0001";
 export const MANAGER_ID = "mgr-jobs";
@@ -37,6 +38,7 @@ function node(id, role, name, extra) {
     subagents: [],
     room_mark: null,
     needs_owner_at: null,
+    named: null,
     ...extra,
   };
 }
@@ -113,14 +115,18 @@ function tree(args, mainState) {
     ],
   });
   const kind = args.managers;
-  if (kind === "none") return withModels({ tree: { main, managers: [] } });
+  const named = namedNodes(args.named, node);
+  if (kind === "none") return withModels({ tree: { main, managers: named } });
   const extras = kind === "many" || kind === "crowded" ? extraManagers(kind) : [];
-  return withModels({ tree: { main, managers: [manager, ...extras] } });
+  return withModels({ tree: { main, managers: [manager, ...extras, ...named] } });
 }
+
+// A named manager's node already carries its own model.
+const withOwnModel = (agent) => (agent.named ? agent : withModel(agent));
 
 /** The tree with each agent's model in words and why (mock-model-menu.mjs). */
 function withModels({ tree: { main, managers } }) {
-  return { tree: { main: withModel(main), managers: managers.map(withModel) } };
+  return { tree: { main: withModel(main), managers: managers.map(withOwnModel) } };
 }
 
 /** Main working (true) or idle (false), as the daemon's tree says while a turn runs. */
@@ -136,6 +142,7 @@ let approvalAnswered = false;
 /** Replays the agent events a page gets on connect, then grows the live reply. */
 export function seedAgents(emit, args) {
   seedFlags.managers = args.managers;
+  seedFlags.named = args.named;
   seedFlags["home-tree"] = args["home-tree"];
   seedHomeTree(args, () => emit("tree", tree(seedFlags)));
   seedThrottled(emit, args);
@@ -202,6 +209,7 @@ let look = null;
 /** The agent routes, the saved look and full auto; false when the route isn't one of them. */
 export async function handleAgents(req, res, url, { json, readJson, emit, args }) {
   const emitTree = () => emit("tree", tree(seedFlags));
+  if (await handleNamed(req, res, url, { json, readJson, emitTree, args })) return true;
   if (await handleModelMenu(req, res, url, { json, readJson, emitTree, args })) return true;
   if (await handleHomeTree(req, res, url, { json, readJson, emitTree, args })) return true;
   if (await handleThrottled(req, res, url, { json, readJson, emit, emitTree })) return true;

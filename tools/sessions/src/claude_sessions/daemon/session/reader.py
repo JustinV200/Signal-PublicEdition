@@ -36,6 +36,7 @@ from claude_sessions.daemon.session.cost import CostMeter
 from claude_sessions.daemon.session.deps import SessionDeps
 from claude_sessions.daemon.session.errors import SessionError, agent_exited_words
 from claude_sessions.daemon.session.hold import Hold, SwitchNote, failed_note, is_answer, move
+from claude_sessions.daemon.session.named_launch import OneAtATime
 from claude_sessions.daemon.session.private.launch import note_started
 from claude_sessions.daemon.session.private.notes import failed_note as failed_voice_note
 from claude_sessions.daemon.session.private.notes import finished_note
@@ -60,6 +61,8 @@ class SessionReader(TurnStarter, SessionRecording):
     """A session's record, its agent while live, and the runner task reading it."""
 
     stop_count = 0  # Times stop() was asked for (daemon.fallback: a Stop wins over a move).
+    stop_presses = 0  # Times someone pressed Stop, on it or its turn (refuse_stopped).
+    chat_count = 0  # Times a named manager's chat was started anew (daemon.named.old_chat).
     was_interrupted = False  # The last turn that ended was cut off.
     task_before_start: str | None = None  # See checking.py.
 
@@ -75,8 +78,15 @@ class SessionReader(TurnStarter, SessionRecording):
         self._events = AgentPublisher(deps.bus, record.id)
         if record.is_private:
             deps.bus.private_ids.add(record.id)
+        if record.named:
+            deps.bus.named_ids.add(record.id)
         self._gate = ApprovalGate(
-            record, deps.approver, deps.notifier, self.set_state, deps.questions
+            record,
+            deps.approver,
+            deps.notifier,
+            self.set_state,
+            deps.questions,
+            deps.listed_commands,
         )
         self._agent: AgentSession | None = None
         self._runner: asyncio.Task[None] | None = None
@@ -95,6 +105,11 @@ class SessionReader(TurnStarter, SessionRecording):
         self._running: QueuedPrompt | None = None
         self._queue = PromptQueue(record.id, self._events)
         self._cost = CostMeter()
+        # A named manager's (named_launch.py): the instructions its process was started with,
+        # those last read from the owner's settings, and its lock.
+        self.launched_instructions: str | None = None
+        self.known_instructions: str | None = None
+        self.turn_lock = OneAtATime()
 
     def ask_through(self, room_ask: QuestionAsker) -> None:
         """Send this room session's questions to room_ask (see ApprovalGate.ask)."""
@@ -203,6 +218,8 @@ class SessionReader(TurnStarter, SessionRecording):
         if isinstance(event, AssistantText) or is_answer(event):
             self._first_was_delivered()
         if isinstance(event, SessionIdentified):
+            if not has_let_go and self.record.cli_total_usd is None:  # See first_total.
+                self.record.cli_total_usd = self._cost.total_usd
             self._set_claude_session_id(event.session_id, agent)
         elif isinstance(event, TurnEnded):
             self._end_turn(agent, event)

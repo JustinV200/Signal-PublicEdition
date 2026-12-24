@@ -30,6 +30,15 @@ def stored_room_policy(record: SessionRecord) -> RoomPolicy | None:
         return None
 
 
+def name_is_room_text(record: SessionRecord) -> bool:
+    """Whether the agent's name, repo, folder, branch and model may be a room member's words:
+    it has a spreading mark from no later than its creation."""
+    mark = record.room_mark
+    if mark is None or not mark.does_spread:
+        return False
+    return mark.at is None or mark.at <= record.created_at
+
+
 def is_outside_room(record: SessionRecord, tool_name: str) -> bool:
     """Whether the session serves a room whose limits don't allow tool_name."""
     if record.room_policy is None and record.role.value not in ROOM_ROLES:

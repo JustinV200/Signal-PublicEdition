@@ -106,10 +106,10 @@ def _change(field: object, value: object, clock: Callable[[], datetime]) -> Call
         is_percent = type(value) is int and MIN_CAP <= value <= MAX_CAP
         return _set(("usage_cap",), _checked(value is None or value == NO_CAP or is_percent, value))
     if field in [f"role.{job}" for job in ROLES]:
-        is_model = value is None or _is_model(value)
-        return _set(("roles", str(field).removeprefix("role.")), _checked(is_model, value))
+        is_allowed = value is None or is_model(value)
+        return _set(("roles", str(field).removeprefix("role.")), _checked(is_allowed, value))
     if field == "trial.building":
-        is_local = value is None or (_is_model(value) and str(value).startswith(LOCAL_PREFIX))
+        is_local = value is None or (is_model(value) and str(value).startswith(LOCAL_PREFIX))
         return _set_trial(_checked(is_local, value), clock)
     if field == "local_url":
         return _set(("local", "base_url"), _checked(_is_local_url(value), value))
@@ -129,7 +129,8 @@ def _checked(is_allowed: bool, value: Any) -> Any:
     return value
 
 
-def _is_model(value: object) -> bool:
+def is_model(value: object) -> bool:
+    """Whether value is a model string a settings file may hold: Claude's or "local/<id>"."""
     if not isinstance(value, str) or len(value) > MAX_MODEL_CHARS:
         return False
     return (
@@ -141,7 +142,7 @@ def _is_model(value: object) -> bool:
 
 def is_local_model(value: object) -> bool:
     """Whether value is a "local/<id>" the settings file may hold."""
-    return _is_model(value) and str(value).startswith(LOCAL_PREFIX)
+    return is_model(value) and str(value).startswith(LOCAL_PREFIX)
 
 
 def _is_variant(value: object) -> bool:

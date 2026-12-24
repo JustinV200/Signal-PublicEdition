@@ -1,9 +1,12 @@
 // One agent's row in the tree: the row button (name and kind, state in words, task, model and
 // cost, ctx %), an `N new` badge, that it is a private job, why it was moved off a local model, then its subagents behind the shared fold, then whatever the
 // page draws under it (Home's model button, a manager's Pin and Close, its waits). Actions are
-// siblings of the row button, never inside it, so they don't pick the agent.
+// siblings of the row button, never inside it, so they don't pick the agent. Right-click copies its
+// context for another agent.
 import type { ReactNode } from "react";
 import type { AgentNode, SubagentNode } from "../../api";
+import { useCopyContext } from "../../context";
+import { agentContext } from "../agentContext";
 import { modelText, SwitchLine } from "../model";
 import styles from "../agents.module.css";
 import { SubagentFold } from "../fold";
@@ -64,8 +67,13 @@ export function AgentRow({
   openSubagentId = null,
 }: AgentRowProps) {
   const ctx = node.ctxPct === null ? null : Math.round(node.ctxPct);
+  const context = useCopyContext(() => agentContext(node));
   return (
-    <li data-agent-id={node.role === "main" ? undefined : node.id}>
+    <li
+      data-agent-id={node.role === "main" ? undefined : node.id}
+      onContextMenu={context.onContextMenu}
+    >
+      {context.menu}
       <button
         type="button"
         data-row="agent"
@@ -119,6 +127,7 @@ export function AgentRow({
           <SubagentRow
             key={sub.id}
             sub={sub}
+            agent={node}
             isOpen={sub.id === openSubagentId}
             onOpen={onOpenSubagent && (() => onOpenSubagent(node.id, sub))}
             // A finished one can't be moved; one whose model isn't known shows nothing.

@@ -2,6 +2,7 @@
 
 import dataclasses
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -15,7 +16,7 @@ from claude_sessions.agents.acp.opencode.config import config_for
 from claude_sessions.agents.acp.opencode.launch_env import process_env, write_shell
 from claude_sessions.agents.acp.opencode.profile import offered_tools
 from claude_sessions.agents.acp.opencode.role_text import TOOLS_TEXT
-from claude_sessions.agents.adapter import LaunchSpec, ToolCall
+from claude_sessions.agents.adapter import LaunchSpec, PrivateSpec, ToolCall
 from claude_sessions.agents.local import LocalModel
 from claude_sessions.agents.tool_gate import SECRET_REFUSED
 from claude_sessions.daemon.session.errors import SessionError
@@ -52,6 +53,25 @@ def test_small_context_settings(tmp_path: Path) -> None:
     }
     assert config["agents"] == {"title": {"disabled": True}}
     assert list(config["providers"]["signal-local"]["models"]) == ["big"]
+
+
+@pytest.mark.parametrize(
+    ("asker", "sent"),
+    [
+        ({"name": "Müll\nX: 1\ud800"}, {"X-Signal-Agent": "M%C3%BCll%0AX%3A%201%3F"}),
+        # OpenCode would put the variable's value here.
+        ({"name": "{env:HOME}"}, {"X-Signal-Agent": "%7Benv%3AHOME%7D"}),
+        ({"role": "main"}, {"X-Signal-Agent": "main"}),
+        (
+            {"name": "Tax", "private": PrivateSpec((), Path("/p"))},
+            {"X-Signal-Agent": "private", "X-Signal-Private": "1"},
+        ),
+    ],
+)
+def test_requests_name_the_agent_but_not_a_private_one(tmp_path: Path, asker, sent) -> None:
+    spec = LaunchSpec(tmp_path, "big", "default", **asker)
+    config = config_for("big", (BIG,), "http://127.0.0.1:9", tmp_path, tmp_path, (), asker=spec)
+    assert config["providers"]["signal-local"]["settings"]["headers"] == sent
 
 
 def test_agents_md_link_out_of_the_repo_is_not_read(tmp_path: Path) -> None:
@@ -104,8 +124,11 @@ async def test_identity_reaches_mcp_servers(tmp_path: Path, monkeypatch) -> None
     with StandIn(["big"], kind=_lm_studio(32768)) as stand_in:
         _use(monkeypatch, stand_in.url)
         spec = LaunchSpec(tmp_path, "big", "default", "s", role="manager", agent_id="s-9")
+        spec = dataclasses.replace(spec, listed_commands=("/opt/tool look",))
         launched = await profile.OpenCodeProfile(tmp_path / "state", "opencode").prepare(spec)
     assert launched.env["SIGNAL_AGENT_ID"] == "s-9"  # MCP servers inherit OpenCode's.
+    [role] = (tmp_path / "state").rglob("role.md")
+    assert "`/opt/tool look`" in role.read_text()
     (entry,) = launched.mcp_servers
     assert entry["command"] == "/usr/bin/env" and entry["args"][-3:] == ["uv", "run", "x"]
     assert entry["args"][:2] == ["-u", "SIGNAL_ROOM_RUN"]
@@ -137,7 +160,7 @@ async def test_an_abliterated_model_is_checked_then_only_reads(
     servers = {"sessions": {"command": "uv", "args": []}}
     monkeypatch.setattr(profile, "servers_for", lambda spec: servers)
     spec = LaunchSpec(tmp_path, "big", "default", "s", role="manager", agent_id="a1")
-    spec = dataclasses.replace(spec, is_abliterated=True)
+    spec = dataclasses.replace(spec, is_abliterated=True, listed_commands=("/opt/tool look",))
     local = profile.OpenCodeProfile(tmp_path / "state", "opencode")
     with StandIn(["big"], kind=_lm_studio(32768)) as stand_in:
         content = {"version": 1, "sources": {"local": True}, "local": {"base_url": stand_in.url}}
@@ -159,6 +182,8 @@ async def test_an_abliterated_model_is_checked_then_only_reads(
     answerer = local.answerer(spec, decide, None)
     edit = {"path": "a.py", "oldString": "a", "newString": "b"}
     assert not await answerer.allows({"toolCallId": "1", "name": "edit", "rawInput": edit})
+    [role] = (tmp_path / "state").rglob("role.md")
+    assert "/opt/tool" not in role.read_text()  # It can't run them.
     assert AcpAdapter(local).guards_abliterated is True
 
 
@@ -256,8 +281,11 @@ def test_a_path_that_cant_be_expanded_gives_no_reason(tmp_path: Path, monkeypatc
     assert answerer.why_refused(call) == ""
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32" or not shutil.which("rg"), reason="local agents are Linux only"
+)
 @pytest.mark.asyncio
-async def test_the_recommended_search_reaches_a_card(tmp_path: Path) -> None:
+async def test_the_recommended_search_runs_unasked(tmp_path: Path) -> None:
     asked: list[str] = []
 
     async def decide(call: ToolCall) -> bool:
@@ -281,4 +309,6 @@ async def test_the_recommended_search_reaches_a_card(tmp_path: Path) -> None:
     assert "plain `rg`" in TOOLS_TEXT and "leaving out" not in TOOLS_TEXT
     assert await run(1, "rg 'words'") == (True, "")
     assert await run(2, "rg -g '!.env' words") == (False, f"{SECRET_REFUSED} Matched: .env")
-    assert asked == ["rg 'words'"]
+    assert asked == []
+    assert await run(3, "rg 'words' | sort") == (True, "")
+    assert asked == ["rg 'words' | sort"]

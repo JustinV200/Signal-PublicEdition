@@ -6,7 +6,8 @@ message, the later ones, what was changed and the last reply, and is labelled
 "Moved from <model>, local: <reason>".
 
 Entry point: `__init__.py`. Everything goes through `fall_back()` in `move.py`, which refuses
-a private job before anything else.
+a private job before anything else, then a manager the owner set up by name: it stays on the model
+they picked.
 
 A fallback and a switch of source (`daemon.lifecycle.switch`) never act on one agent: a
 switching agent is left alone (`fall_back` refuses it, `Watch` ignores it), and while

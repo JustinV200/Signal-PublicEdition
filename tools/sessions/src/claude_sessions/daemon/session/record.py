@@ -35,6 +35,7 @@ NOT_SAVED = (
     "private",
     "first_prompts",
     "is_sending_first",
+    "named",
 )
 
 
@@ -107,6 +108,7 @@ class SessionRecord:
         work: The job it was started for (work.py).
         private: Set for a private job (daemon.private), never cleared; else None.
         first_prompts, is_sending_first: See daemon.session.saved.first_prompts.
+        named: The id of the owner's setup it was made from (claude_sessions.named), or None.
     """
 
     id: str
@@ -149,6 +151,7 @@ class SessionRecord:
     private: PrivateJob | None = None  # Saved only in private-agents.json.
     first_prompts: list[str] = field(default_factory=list)  # Not saved in the record.
     is_sending_first: bool = False  # Not saved in the record.
+    named: str | None = None  # Not saved in the record.
 
     @property
     def is_private(self) -> bool:

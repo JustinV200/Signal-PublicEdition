@@ -21,6 +21,7 @@ export { connectEvents, isStreamStale, STALL_MS } from "./events";
 export type { EventHandlers, EventStream } from "./events";
 export { createMjpegParser } from "./camera/mjpeg";
 export type { MjpegParser } from "./camera/mjpeg";
+export * from "./namedManagers";
 export * from "./needsyou";
 export * from "./questions";
 export * from "./setup";

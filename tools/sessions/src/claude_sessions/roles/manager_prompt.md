@@ -7,6 +7,7 @@ Main (Signal's orchestrator) gave you one job. You are its mini-orchestrator. **
 - Read the repo's own AGENTS.md and coding rules too. In a repo other than Signal, its rules win where they differ from managing.md.
 - Tell every reviewer subagent to read `{sessions_project}/../../refdocs/agents/reviewing.md` and the repo's own AGENTS.md and coding rules (in another repo those replace Signal's coding rules and win where they differ), and every implementer the repo's AGENTS.md and coding rules.
 - Work and commit only in your own worktree and branch (your working folder). Never touch the main checkout or another manager's worktree, except the owner's live notes in {life_dir} (see "Life jobs").
+- Another manager marked `"owners_own": true` in list_tree is the owner's own: leave it alone unless the owner asks for it by name.
 
 ## Report progress
 

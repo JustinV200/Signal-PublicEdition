@@ -1,0 +1,204 @@
+/* Settings > Named managers: one column, the look of Settings > Models. A state is always a
+   mark and words. */
+.root {
+  display: grid;
+  gap: var(--sp-5);
+  justify-items: start;
+  max-width: var(--col);
+}
+
+.facts {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.problem {
+  color: var(--error);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.damaged {
+  display: grid;
+  gap: var(--sp-4);
+  justify-items: start;
+  min-width: 0;
+}
+
+.list {
+  width: 100%;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-2) 2ch;
+  padding-block: var(--sp-5);
+  border-top: var(--border-width) solid var(--rule);
+}
+
+.about {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.row > p,
+.row > fieldset,
+.asking {
+  grid-column: 1 / -1;
+}
+
+/* The question holds the name: any length of it has to wrap. */
+.asking {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.asking > * {
+  min-width: 0;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--sp-2) 1ch;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) 1.5ch;
+}
+
+.name {
+  font: 700 var(--font-body) / var(--row) var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.nowOn {
+  font-size: var(--font-small);
+}
+
+.first {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-small);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) 1ch;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: 14ch minmax(0, 1fr);
+  gap: var(--sp-4) 2ch;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: var(--border-width) solid var(--border);
+}
+
+.form > h3,
+.full {
+  grid-column: 1 / -1;
+}
+
+.form > label {
+  padding-top: calc((var(--control-height) - var(--row)) / 2);
+}
+
+.field {
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+  min-width: 0;
+}
+
+/* One width for both pickers: the shared Select and its typeahead measure theirs in
+   different type sizes. */
+.pick {
+  width: min(33ch, 100%);
+}
+
+.pick select,
+.pick > span {
+  width: 100%;
+}
+
+.input,
+.area {
+  box-sizing: border-box;
+  min-width: 0;
+  color: var(--fg);
+  background: var(--bg-2);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.input {
+  width: min(33ch, 100%);
+  height: var(--control-height);
+  padding: 0 1ch;
+}
+
+.area {
+  width: 100%;
+  /* A tall box: the pill radius would put the text on its curve. */
+  border-radius: var(--radius);
+  padding: var(--sp-3) 1.5ch;
+  resize: vertical;
+}
+
+/* 720px and under: one column, and every control at least 48px high. */
+@media (max-width: 720px) {
+  .root button,
+  .root select,
+  .root input {
+    min-height: 48px;
+  }
+
+  .root button:not([role="option"]) {
+    height: auto;
+    white-space: normal;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .acts {
+    margin-top: var(--sp-3);
+  }
+
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form > * {
+    grid-column: 1;
+  }
+
+  .form > label {
+    padding-top: var(--sp-3);
+  }
+
+  .root .pick,
+  .root .input {
+    width: 100%;
+  }
+
+  .field > * {
+    max-width: 100%;
+  }
+}

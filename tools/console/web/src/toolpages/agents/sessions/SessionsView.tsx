@@ -3,9 +3,10 @@
 // a percent or an approval moves a row at once) and merges the provider's details
 // (worktree, next step) by agent id. Loading and empty states are words with a mark.
 import { useMemo } from "react";
-import { MarkLine } from "../../../agents";
+import { agentContext, MarkLine, missingMainContext } from "../../../agents";
 import { modelText } from "../../../agents/model";
 import { agentStateLook, costWords } from "../../../agents/stateWords";
+import { useCopyContext } from "../../../context";
 import { useStore } from "../../../state";
 import { Button, Mark } from "../../../ui";
 import type { EventsData, ListState } from "../../frame";
@@ -21,12 +22,14 @@ function MainRow() {
   const { state, dispatch } = useStore();
   const main = state.agents.tree?.main ?? null;
   const look = agentStateLook(main?.state ?? null);
+  const context = useCopyContext(() => (main ? agentContext(main) : missingMainContext()));
   const openInHome = () => {
     dispatch({ type: "target", agent: null });
     dispatch({ type: "view", view: "home" });
   };
   return (
-    <div className={styles.mainRow}>
+    <div className={styles.mainRow} onContextMenu={context.onContextMenu}>
+      {context.menu}
       <span className={styles.name}>Main</span>
       <span className={styles.tag}>
         <Mark shape={look.shape} /> {look.word}

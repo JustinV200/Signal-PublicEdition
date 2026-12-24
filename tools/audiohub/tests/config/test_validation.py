@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from audiohub.config import ConfigError
+from audiohub.config import ConfigError, PhoneSettings
 from audiohub.config.settings import AudioSettings
 from audiohub.config.validation import bounded, build_section, coerce_value, one_of
 
@@ -81,3 +81,20 @@ def test_non_finite_floats_are_rejected(value):
 def test_blank_or_negative_audio_device_is_rejected(value):
     with pytest.raises(ConfigError, match="audio.input_device"):
         build_section(AudioSettings, {"input_device": value}, "audio")
+
+
+@pytest.mark.parametrize(
+    "login",
+    [
+        "you@",
+        "you@exa...",
+        "you @example.com",
+        "you@example.com\n",
+        "y\u00f6u@example.com",
+        "a" * 255,
+    ],
+    ids=["cut-at-at", "cut-with-dots", "space", "newline", "non-ascii", "too-long"],
+)
+def test_a_login_that_could_never_match_is_rejected(login):
+    with pytest.raises(ConfigError, match="phone.owner_login"):
+        PhoneSettings(owner_login=login)

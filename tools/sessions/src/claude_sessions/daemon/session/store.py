@@ -8,12 +8,10 @@ The daemon saves right after loading, so a file holding anything load leaves out
 loads with is_read_only, which writes nothing.
 Only the newest MAX_STORED_SESSIONS records (plus any older live ones) are
 written, as compact JSON, so the file stays small however long the daemon runs.
-Main is never dropped. Beside the records are four maps (saved/): what is
-remembered about each conversation (room marks), which agents need the owner,
-why each runs on its model, and the prompts of managers waiting for their first turn.
-The old `sessions.json` format (version 1, a
-"sessions" list) still loads, its records as managers; migrate.py moves such a
-file to `agents.json` once.
+Main and the owner's named managers are never dropped. Beside the records are the maps
+of saved/, such as what is remembered about each conversation (room marks).
+The old `sessions.json` format (version 1, a "sessions" list) still loads, its records
+as managers; migrate.py moves such a file to `agents.json` once.
 """
 
 import json
@@ -34,6 +32,7 @@ from claude_sessions.daemon.session.record import (
 from claude_sessions.daemon.session.saved import (
     FIRST_PROMPTS_KEY,
     MODEL_WHY_KEY,
+    NAMED_KEY,
     NEEDS_OWNER_KEY,
     WORK_KEY,
     Conversations,
@@ -41,9 +40,11 @@ from claude_sessions.daemon.session.saved import (
     first_prompts_map,
     load_first_prompts,
     load_model_why,
+    load_named,
     load_needs_owner,
     load_work,
     model_why_map,
+    named_map,
     needs_owner_key,
     needs_owner_map,
     newest_copy,
@@ -70,6 +71,7 @@ KNOWN_KEYS = frozenset(
         MODEL_WHY_KEY,
         WORK_KEY,
         FIRST_PROMPTS_KEY,
+        NAMED_KEY,
     }
 )
 ENCODING = "utf-8"
@@ -156,6 +158,7 @@ class SessionStore:
         load_model_why(records, data)
         load_work(records, data)
         load_first_prompts(records, data)
+        load_named(records, data)
         is_partial = len(records) < len(entries) or _has_unknown_keys(data, entries)
         if is_partial and not is_read_only:
             self._copy_aside(content)
@@ -208,6 +211,7 @@ class SessionStore:
                 ranks.get(id(record), 0) < MAX_STORED_SESSIONS
                 or id(record) in flagged
                 or record.first_prompts  # A job nobody has started yet.
+                or record.named
                 or record.state not in _FINISHED_STATES
                 or record.role in _ALWAYS_KEPT_ROLES
             )
@@ -221,11 +225,13 @@ class SessionStore:
             NEEDS_OWNER_KEY: needs_owner_map(kept),
             MODEL_WHY_KEY: model_why_map(kept),
         }
-        # These two only when there is one, so an older daemon sees no unknown key until then.
-        if work := work_map(kept):
-            payload[WORK_KEY] = work
-        if first_prompts := first_prompts_map(kept):
-            payload[FIRST_PROMPTS_KEY] = first_prompts
+        # These only when there is one, so an older daemon sees no unknown key until then.
+        optional = {
+            WORK_KEY: work_map(kept),
+            FIRST_PROMPTS_KEY: first_prompts_map(kept),
+            NAMED_KEY: named_map(kept),
+        }
+        payload |= {key: saved for key, saved in optional.items() if saved}
         self._path.parent.mkdir(parents=True, exist_ok=True)
         temp_path = self._path.with_name(self._path.name + TEMP_SUFFIX)
         # ASCII only: a lone surrogate in any agent's text can't be encoded as UTF-8,

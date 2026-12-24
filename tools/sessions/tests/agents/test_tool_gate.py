@@ -7,9 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from claude_sessions.agents.adapter import LaunchSpec, ToolCall
+from claude_sessions.agents.adapter import LaunchSpec, PrivateSpec, ToolCall
 from claude_sessions.agents.tool_gate import ToolGate
-from claude_sessions.roles import RoomPolicy, limits_for, limits_of_room
+from claude_sessions.read_only import ListedCommands
+from claude_sessions.roles import RoomPolicy, limits_for, limits_of_room, private_limits
 
 pytestmark = pytest.mark.asyncio
 
@@ -198,3 +199,32 @@ async def test_only_the_private_job_itself_reaches_its_worktree(tmp_path: Path) 
     assert not await ordinary.allows("Bash", command=f"cat {private}/notes.txt")
     assert not await ordinary.allows("Glob", pattern="../*/private-s-*/**")
     assert ordinary.asked == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="local agents are Linux only")
+@pytest.mark.parametrize("mode", ["default", "plan"])
+async def test_a_private_job_without_the_shell_may_still_read(tmp_path: Path, mode: str) -> None:
+    asked: list[ToolCall] = []
+
+    async def decide(call: ToolCall) -> bool:
+        asked.append(call)
+        return True
+
+    (tmp_path / "a.txt").write_text("a")
+    private = PrivateSpec((), tmp_path)
+    spec = LaunchSpec(tmp_path, "m", mode, "s", role="manager", private=private)
+    gate = ToolGate(spec, private_limits(()), decide, None, None, ListedCommands())
+
+    async def runs(command: str, title: str | None = None) -> bool:
+        return await gate.allows(ToolCall("Bash", {"command": command}, title), ())
+
+    assert await runs("cat a.txt")
+    assert not await runs("cat a.txt", "Run a command in sub")  # Its paths start elsewhere.
+    for command in ("curl https://example.invalid", "cat a.txt; id", "cat .env"):
+        assert not await runs(command), command
+    main = ToolGate(
+        LaunchSpec(tmp_path, "m", mode, "s", role="main"),
+        *(limits_for("main"), decide, None, None, ListedCommands()),
+    )
+    assert not await main.allows(ToolCall("Bash", {"command": "ls"}, None), ())
+    assert asked == []

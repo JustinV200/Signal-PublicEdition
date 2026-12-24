@@ -29,6 +29,7 @@ from claude_sessions.daemon.session import (
     ManagedSession,
     SessionError,
     refuse_room_relaunch,
+    refuse_stopped,
     session_status,
 )
 from claude_sessions.models import Source, source_of
@@ -82,7 +83,9 @@ async def restart_agent(manager: "SessionManager", agent_id: str) -> dict[str, A
     if session.hold is not None:  # Before any wait: the switch starts its own processes.
         raise SessionError(SWITCHING_WORDS)
     refuse_room_relaunch(session.record)
+    presses = session.stop_presses
     await session.wait_closed()
+    refuse_stopped(session, presses)
     _refuse_running(session)
     if session.record.first_prompts:  # It never began, so there is nothing to carry on with.
         return await manager.resume(agent_id, RESTART_PROMPT)
@@ -90,7 +93,9 @@ async def restart_agent(manager: "SessionManager", agent_id: str) -> dict[str, A
     if handoff is None or _keeps_own_conversation(session):
         return await manager.resume(agent_id, RESTART_PROMPT)
     claude_id = session.record.claude_session_id
-    if await asyncio.to_thread(_has_moved_past, claude_id, handoff):
+    has_moved_past = await asyncio.to_thread(_has_moved_past, claude_id, handoff)
+    refuse_stopped(session, presses)
+    if has_moved_past:
         try:
             return await manager.resume(agent_id, RESTART_PROMPT)
         except SessionError as error:
@@ -101,6 +106,7 @@ async def restart_agent(manager: "SessionManager", agent_id: str) -> dict[str, A
                 claude_id,
                 "(private)" if session.record.is_private else error,
             )
+    refuse_stopped(session, presses)
     # Looked up again: a refused resume of an adopted record replaces the session.
     return _start_from_handoff(manager, manager.session(agent_id), handoff)
 

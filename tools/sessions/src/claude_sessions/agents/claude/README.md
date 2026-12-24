@@ -30,6 +30,7 @@ The Claude Code adapter over `claude-agent-sdk` 0.2.201. The only package that i
     - A `PreToolUse` hook that denies any tool outside main's allow-list. That includes MCP tools a settings file allows, such as the browser.
     - In main's subagents the hook denies only `MAIN_SUBAGENT_REFUSED`. Main has no deny rules and no `tools` cut: both are session-wide and would bind its subagents too.
     - Known gap: the flag settings' `disableAllHooks: false` should outrank a settings file's `true`, but that is untested, and the hook is main's only limit.
+- `command_line.py`: Windows takes a command line of at most 32,767 UTF-16 units, and the SDK passes the role prompt as an argument. `open()` refuses, in words, a session that would pass it; `ClaudeAdapter.length_refusal(spec)` says so before a live named manager is stopped to be started again.
 - `read_owner_settings()` (`rooms/`): the owner's own guards for room sessions; the daemon's room services call it before they start one.
 - `pdeathsig_cli_path()` (`cli_wrapper.py`) and `pdeathsig_exec.py`: the Linux parent-death launcher and its stdlib-only helper, run with `python -I`.
 - `make_can_use_tool(decide, ask)`: the SDK callback over an `agents.ToolCallDecider` and an `agents.QuestionAsker`. A decider that raises denies the call.

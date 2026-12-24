@@ -75,8 +75,12 @@ def ended_note(wait: Wait, reason: str) -> str:
     )
 
 
-async def tell_undelivered(tell: TellAgent, wait: Wait, reason: str) -> None:
-    """Log the undelivered end and tell the agent; an agent that can't take it is logged."""
+async def tell_ended(tell: TellAgent, wait: Wait, run: dict[str, Any] | None) -> None:
+    """Log and tell the agent when its wait ended undelivered; an agent that can't take it is
+    logged. `run`: the one that ended it (None: its item is gone)."""
+    if run is not None and run.get("result") == DELIVERED:
+        return
+    reason = ITEM_GONE if run is None else str(run.get("reason") or NO_REASON)
     logger.warning("Wait %s of %s ended undelivered: %s", wait.id, wait.agent_id, reason)
     try:
         await tell(wait.agent_id, ended_note(wait, reason))

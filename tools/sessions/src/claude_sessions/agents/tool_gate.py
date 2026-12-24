@@ -6,9 +6,12 @@ call is given in Claude's terms (Bash, Read, Edit with file_path, mcp__server__t
 The order of the checks is the point: role limits, then room rules, then secrets, then
 the permission mode, then what runs unasked (a file read or accepted edit inside the
 folder, an auto-approved MCP tool), and only then the owner. Any error refuses. One
-read comes before the secrets check: the agent's own saved command output.
+read comes before the secrets check: the agent's own saved command output. A command that
+only reads (read_only, local/readers.py) runs unasked in every mode, and is the one kind
+of command a private job without the shell may still run.
 """
 
+import asyncio
 import dataclasses
 import logging
 import os
@@ -16,6 +19,7 @@ from pathlib import Path
 
 from claude_sessions.agents.adapter import CallLogger, LaunchSpec, ToolCall, ToolCallDecider
 from claude_sessions.agents.claude.rooms.room_calls import room_input_refusal
+from claude_sessions.agents.local import is_reader
 from claude_sessions.agents.secret_paths import (
     is_private_path,
     is_private_spelled,
@@ -23,6 +27,7 @@ from claude_sessions.agents.secret_paths import (
     secret_word,
 )
 from claude_sessions.models.abliterated.limits import limits_now
+from claude_sessions.read_only import ListedCommands
 from claude_sessions.roles import READ_ONLY_AGENT, ROOM_ROLES, RoleLimits
 
 logger = logging.getLogger(__name__)
@@ -67,11 +72,16 @@ class ToolGate:
         decide: ToolCallDecider,
         log_call: CallLogger | None,
         own_output: Path | None = None,
+        listed: ListedCommands | None = None,
     ) -> None:
         """Hold the session's launch, its role's limits, and how to ask and record.
 
         own_output is this agent's folder of saved command output, with no links in it.
+        listed is the owner's list of read-only commands. Given only by a CLI that has no
+        sandbox or read-only commands of its own, and that says so in the call's title when
+        a command doesn't run in the agent's folder itself.
         """
+        self._listed = listed
         self._own_output = own_output
         self._spec = spec
         self._limits = limits
@@ -102,11 +112,14 @@ class ToolGate:
         name = call.tool_name
         # Asked per call: turning an abliterated model's opt-in off reaches a running agent.
         limits = limits_now(self._spec, self._limits)
-        if not limits.is_allowed(name):
+        folder = self._spec.cwd.resolve()
+        # Not for a room's agent, nor for a model whose tools are cut to reading (limits_now).
+        may_read = name == "Bash" and limits is self._limits and self._spec.role not in ROOM_ROLES
+        is_reading = may_read and await self._only_reads(call, folder)
+        if not limits.is_allowed(name) and not (is_reading and self._spec.private is not None):
             return False
         if self._spec.role in ROOM_ROLES and not self._passes_room(call):
             return False
-        folder = self._spec.cwd.resolve()
         named = [folder / path for path in paths]
         if name == "Read" and named and all(map(self._is_own_output, named)):
             return True
@@ -115,6 +128,8 @@ class ToolGate:
         # A private job's worktree holds text no other agent may read, a cloud one above all.
         if self._spec.private is None and _reaches_private(call, named):
             return False
+        if is_reading:
+            return True
         mode = self._spec.permission_mode
         if mode == "plan" and name in _WRITING_TOOLS:
             return False
@@ -130,6 +145,17 @@ class ToolGate:
         if name.startswith("mcp__") and limits.is_auto_approved(name):
             return True
         return await self._decide(_shown(call, resolved)) is True
+
+    async def _only_reads(self, call: ToolCall, folder: Path) -> bool:
+        """Whether a shell command is on the owner's list or only reads files of the folder."""
+        if self._listed is None:
+            return False
+        is_private = self._spec.private is not None
+        if self._listed.allows(call.tool_name, call.tool_input, folder, is_private):
+            return True
+        if call.title is not None:
+            return False
+        return await asyncio.to_thread(is_reader, str(call.tool_input.get("command", "")), folder)
 
     def why_refused(self, call: ToolCall, paths: tuple[Path, ...]) -> str:
         """Words for the model about a refused call, or "" when there is nothing to add."""

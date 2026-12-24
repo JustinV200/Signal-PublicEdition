@@ -136,6 +136,7 @@ async def serve(port: int, state_dir: Path, web_dir: Path) -> None:
                 session, rooms_state_dir(), state_dir, events.publish, confirm=confirm_async
             ),
             DesktopKey(state_dir),
+            state_dir,
         )
         # Shut until remote.json says otherwise (opened below, once the local port is ours).
         phone_door = PhoneDoor(

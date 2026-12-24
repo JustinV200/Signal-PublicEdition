@@ -9,7 +9,12 @@ from pathlib import Path
 import pytest
 from support.transcripts import write_transcript
 
-from claude_sessions.repos import find_transcript_cwd, list_transcripts
+from claude_sessions.repos import (
+    claude_projects,
+    find_transcript_cwd,
+    has_transcript,
+    list_transcripts,
+)
 
 OLD_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 NEW_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -52,3 +57,24 @@ def test_finds_the_folder_a_session_ran_in(short_tmp: Path, config_dir: Path) ->
 
     assert find_transcript_cwd(OLD_ID) == repo
     assert find_transcript_cwd(NEW_ID) is None
+
+
+def test_only_a_missing_transcript_minds_an_unreadable_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("a", "gone", "locked", "z"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "z" / f"{OLD_ID}.jsonl").touch()
+    holds, errors = claude_projects._holds, {"gone": FileNotFoundError, "locked": PermissionError}
+
+    def fake_holds(folder: str, name: str) -> bool:
+        if error := errors.get(Path(folder).name):
+            raise error(folder)
+        return holds(folder, name)
+
+    monkeypatch.setattr(claude_projects, "_holds", fake_holds)
+    assert has_transcript(OLD_ID, tmp_path)
+    with pytest.raises(PermissionError):  # It may be in there.
+        has_transcript(NEW_ID, tmp_path)
+    del errors["locked"]
+    assert not has_transcript(NEW_ID, tmp_path)

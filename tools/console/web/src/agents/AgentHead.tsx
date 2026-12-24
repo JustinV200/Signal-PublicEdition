@@ -5,10 +5,13 @@
 // manager in `error`, with the error in words and, for a manager, that Restart makes a new
 // worktree. Before the first tree arrives
 // its state reads `unknown` with no controls, so Start never flashes on load. A marked agent gets
-// the room mark's full block. `showModelReason` (the phone page) adds why it runs on its model.
+// the room mark's full block. Right-click copies its context for another agent; beside the error a
+// button does. `showModelReason` (the phone page) adds why it runs on its model.
 import { clearAgent, restartAgent, startMain } from "../api";
+import { CopyContextButton, useCopyContext } from "../context";
 import { agentFix, agentLabel, targetAgent, useStore } from "../state";
 import { Button } from "../ui";
+import { agentContext, missingMainContext } from "./agentContext";
 import styles from "./agents.module.css";
 import { StateLabel } from "./StateLabel";
 import {
@@ -39,10 +42,13 @@ export function AgentHead({ showModelReason = false }: { showModelReason?: boole
   const offReason = isSwitching(node) ? SWITCHING_WORDS : undefined;
   // Seeing this head means the chat is shown: its new messages count as read.
   useMarkShownRead(node);
+  const hasError = node?.state === "error" && !node.waitsTurn && Boolean(node.error);
+  const context = useCopyContext(() => (node ? agentContext(node) : missingMainContext()));
   const runFix = () => call.run(fix === "start" || !node ? startMain : () => restartAgent(node.id));
 
   return (
-    <header className={styles.head}>
+    <header className={styles.head} onContextMenu={context.onContextMenu}>
+      {context.menu}
       <div className={styles.headTitle}>
         <h1>{agentLabel(node)}</h1>
         <p>{isMain ? MAIN_SUB : MANAGER_SUB}</p>
@@ -75,6 +81,7 @@ export function AgentHead({ showModelReason = false }: { showModelReason?: boole
             {fix === "start" ? "Start" : "Restart"}
           </Button>
         )}
+        {node && hasError && <CopyContextButton info={() => agentContext(node)} />}
       </div>
       {showModelReason && node && <SwitchLine node={node} />}
       {showModelReason && node?.modelWhy && (
@@ -83,9 +90,7 @@ export function AgentHead({ showModelReason = false }: { showModelReason?: boole
         </p>
       )}
       {node && <MarkBlock node={node} />}
-      {node?.state === "error" && !node.waitsTurn && node.error && (
-        <p className={styles.error}>{errorWords(node)}</p>
-      )}
+      {node && hasError && <p className={styles.error}>{errorWords(node)}</p>}
       {call.error && (
         <p role="alert" className={styles.error}>
           That didn't work: {call.error}

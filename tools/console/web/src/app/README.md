@@ -7,4 +7,4 @@ The top of the tree. `App` mounts the store and gates on the session: `signin`'s
 - `useUpdates.ts`: reads the update status into the store (on load, every 5 minutes, and after each check, update or undo).
 - `app.module.css`: the server-down notice.
 
-Public API: `index.ts` (`App`). Depends on `api`, `state`, `status`, `signin`, `ui` (`OpenCommand`), `time` (the notice's ticker), `shell`, `look`, `views/setup` and `uiprefs`.
+Public API: `index.ts` (`App`). Depends on `api`, `context` (it gives Copy context Signal's folder), `state`, `status`, `signin`, `ui` (`OpenCommand`), `time` (the notice's ticker), `shell`, `look`, `views/setup` and `uiprefs`.

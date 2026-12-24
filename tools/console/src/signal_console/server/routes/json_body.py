@@ -7,6 +7,10 @@ from aiohttp import web
 
 from signal_console.agents import DaemonError
 
+# How a daemon from before an op answers it.
+UNKNOWN_OP = "unknown op"
+NEWER_DAEMON = "This needs a newer sessions daemon. Restart it, then try again."
+
 
 async def read_json_object(request: web.Request) -> dict[str, Any]:
     """The body as a JSON object.
@@ -40,6 +44,16 @@ def bad_gateway(error: DaemonError) -> web.HTTPBadGateway:
     return web.HTTPBadGateway(
         text=json.dumps({"error": error.public_text()}), content_type="application/json"
     )
+
+
+def is_unknown_op(error: DaemonError) -> bool:
+    """Whether a daemon from before the op answered."""
+    return str(error).startswith(UNKNOWN_OP)
+
+
+def daemon_gateway(error: DaemonError) -> web.HTTPBadGateway:
+    """A 502 for a failed daemon call, saying to restart a daemon too old to know the op."""
+    return bad_gateway(DaemonError(NEWER_DAEMON) if is_unknown_op(error) else error)
 
 
 # A helper: it serves no route. (registry.py)

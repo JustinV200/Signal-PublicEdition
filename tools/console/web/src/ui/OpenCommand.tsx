@@ -2,7 +2,7 @@
 // the server-down notice and Help. The server sends the full line with its
 // own absolute project path (it runs from any folder); before the page has
 // heard it once, the repo-relative form shows, with where to run it.
-import { CopyButton } from "./CopyButton";
+import { CopyButton } from "./copy/CopyButton";
 import styles from "./openCommand.module.css";
 
 /** Runs only from the repo root; shown until the server's own line is known. */

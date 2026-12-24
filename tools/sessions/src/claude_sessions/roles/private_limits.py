@@ -3,7 +3,8 @@
 It is one agent: no helpers and no Signal MCP servers, so nothing it reads can travel to
 another agent. It reads and edits its own worktree and may ask questions. Shell, web and
 mail are there only when the owner ticked them, and each such call is asked: web and mail
-send text off this PC, and so can the shell.
+send text off this PC, and so can the shell. A command that only reads needs neither tick
+nor asking (agents/tool_gate.py lets it through).
 """
 
 from claude_sessions.roles.limits import ASK_TOOL, RoleLimits

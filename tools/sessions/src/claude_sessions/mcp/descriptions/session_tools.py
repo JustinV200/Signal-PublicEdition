@@ -73,6 +73,8 @@ States: "working" (running a turn), "awaiting_permission" (a tool call waits for
 owner's dialog; pending_approval says which), "asking" (an AskUserQuestion waits for
 the owner's answer), "idle" (turn done; send more), "error"
 (see error), "stopped" (no process; resume_session continues it).
+"owners_own": true marks a named manager, the owner's own: never yours to use unless they
+ask for it by name.
 
 Args:
     id: The managed session id.
@@ -101,6 +103,8 @@ STOP_SESSION = """Stop a managed session's Claude Code process.
 
 Use it when the session's work is done or should be abandoned. Its transcript stays, and
 resume_session can continue it later.
+A manager marked "owners_own" in list_tree is the owner's own: leave it alone unless the owner
+asks for it by name.
 
 Args:
     id: The managed session id.

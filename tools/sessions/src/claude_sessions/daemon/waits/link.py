@@ -9,14 +9,18 @@ An agent's own Bash has no token, so its `scheduler add` is refused.
 
 import asyncio
 import json
+import logging
 import os
 import subprocess
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from claude_sessions.config import REPO_ROOT
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_SCHEDULER_DIR = REPO_ROOT / "tools" / "scheduler"
 # Setup's Active switches (tools/setup active/state.py): {"inactive": [tool id, ...]}.
@@ -24,6 +28,8 @@ DEFAULT_ACTIVE_FILE = REPO_ROOT / ".setup" / "active.json"
 SCHEDULER_TOOL_ID = "scheduler"
 TOKEN_ENV = "SIGNAL_SCHEDULER_TOKEN"
 COMMAND_TIMEOUT_S = 30.0
+# How many recent runs are read to see which waits have fired.
+HISTORY_LIMIT = 500
 # The CLIs aren't on PATH; every Signal tool runs its CLI through uv in its own project.
 UV_RUN = ("uv", "run", "--frozen", "--no-sync", "--project")
 # The daemon runs windowless; without this every CLI call would flash a console on Windows.
@@ -95,6 +101,39 @@ class SchedulerLink:
         if not answer.get("ok"):
             raise SchedulerError(_refusal_words(answer))
         return answer
+
+    async def items_and_runs(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """Every item, and the newest runs.
+
+        Raises:
+            SchedulerError: See call.
+        """
+        items = (await self.call(["list"]))["items"]
+        runs = (await self.call(["history", "--limit", str(HISTORY_LIMIT)]))["runs"]
+        return items, runs
+
+    async def next_check(self, item_id: str) -> float | None:
+        """When the item next fires (epoch seconds); None for an event trigger or on error."""
+        try:
+            next_runs = (await self.call(["show", item_id, "--count", "1"]))["next_runs"]
+            return datetime.fromisoformat(next_runs[0]).timestamp() if next_runs else None
+        except (SchedulerError, KeyError, ValueError, TypeError) as error:
+            logger.warning("Couldn't read when wait item %s fires: %s", item_id, error)
+            return None
+
+    async def delete_item(self, item_id: str, agent_id: str) -> None:
+        """Delete an agent's item; one already gone counts as deleted.
+
+        Raises:
+            SchedulerError: It's still there after the delete failed.
+        """
+        try:
+            await self.call(["delete", item_id], creator=f"agent:{agent_id}")
+        except SchedulerError:
+            # Matching the scheduler's words for "unknown id" would be brittle; look instead.
+            items = (await self.call(["list"]))["items"]
+            if any(item.get("id") == item_id for item in items):
+                raise
 
     def _token(self) -> str | None:
         """The scheduler's current write token, read fresh (its daemon rewrites it each start)."""

@@ -1,14 +1,16 @@
-"""Tests for PhoneServer's security boundary: the token link, the session cookie, Host and Origin.
+"""Tests for PhoneServer's security boundary: token link, session cookie, Host, login and Origin.
 
 A real server on a free loopback port and a real aiohttp client, so the
 cookie attributes, handshake refusals and close codes are the ones a phone
 browser would see.
 """
 
+import asyncio
 import contextlib
 
 import aiohttp
 import pytest
+from multidict import CIMultiDict
 
 from audiohub.config import PhoneSettings
 from audiohub.phone import (
@@ -20,12 +22,16 @@ from audiohub.phone import (
 )
 
 TAILNET_HOST = "pc.tail1234.ts.net"
+OWNER = "you@example.com"
+OTHER = "other@example.com"
+LOGIN = "Tailscale-User-Login"
+FORWARDED = ("X-Forwarded-Host", TAILNET_HOST)  # Serve always adds it
 USE_TOKEN = object()  # stands for "the running server's raw token" in parametrize
 
 
 @contextlib.asynccontextmanager
-async def running_phone(tmp_path):
-    settings = PhoneSettings(port=0, allowed_hosts=(TAILNET_HOST,))
+async def running_phone(tmp_path, owner_login=""):
+    settings = PhoneSettings(port=0, allowed_hosts=(TAILNET_HOST,), owner_login=owner_login)
     server = PhoneServer(PhoneLink(), settings, token_path=tmp_path / "phone-token")
     async with server, aiohttp.ClientSession() as http:
         yield server, http
@@ -107,11 +113,102 @@ async def test_socket_is_refused_without_the_cookie_or_from_elsewhere(tmp_path, 
 @pytest.mark.parametrize("host", [None, TAILNET_HOST])
 @pytest.mark.asyncio
 async def test_socket_opens_locally_and_through_tailscale(tmp_path, host):
-    async with running_phone(tmp_path) as (server, http):
+    # The local link needs no owner_login.
+    async with running_phone(tmp_path, OWNER if host else "") as (server, http):
         origin = f"https://{host}" if host else None
         headers = _headers(server, origin=origin, host=host)
+        if host:
+            headers |= {LOGIN: OWNER, FORWARDED[0]: FORWARDED[1]}
         async with http.ws_connect(f"{_base(server)}/ws", headers=headers) as socket:
             assert await socket.receive_json(timeout=1) == {"type": "mic", "on": True}
+
+
+def _served(server, host, extra) -> CIMultiDict:
+    """A request with a valid cookie and matching Origin, plus `extra` (name, value) pairs."""
+    is_tailnet = host == TAILNET_HOST
+    authority = host if is_tailnet else f"{host}:{server.port}"
+    origin = f"{'https' if is_tailnet else 'http'}://{authority}"
+    headers = CIMultiDict(_headers(server, origin=origin, host=authority))
+    headers.extend(extra)
+    return headers
+
+
+@pytest.mark.parametrize(
+    ("owner_login", "host", "extra"),
+    [
+        (OWNER, TAILNET_HOST, [(LOGIN, OTHER), FORWARDED]),
+        (OWNER, TAILNET_HOST, [FORWARDED]),
+        (OWNER, TAILNET_HOST, []),
+        (OWNER, TAILNET_HOST, [(LOGIN, OWNER.upper()), FORWARDED]),
+        ("", TAILNET_HOST, [FORWARDED]),
+        ("", TAILNET_HOST, [(LOGIN, ""), FORWARDED]),
+        (OWNER, "127.0.0.1", [(LOGIN, OTHER), FORWARDED]),
+        (OWNER, "127.0.0.1", [FORWARDED]),
+        (OWNER, "localhost", [("x-forwarded-proto", "https")]),
+        (OWNER, "127.0.0.1", [(LOGIN, OTHER)]),
+        (OWNER, TAILNET_HOST, [(LOGIN, OWNER), (LOGIN, OTHER), FORWARDED]),
+    ],
+    ids=[
+        "other-login",
+        "no-login",
+        "no-headers",
+        "login-case",
+        "unset-no-header",
+        "unset-empty-header",
+        "local-host-forwarded-other",
+        "local-host-forwarded-no-login",
+        "localhost-forwarded",
+        "local-host-other-login",
+        "two-logins",
+    ],
+)
+@pytest.mark.asyncio
+async def test_only_the_owners_login_gets_in_through_tailscale(tmp_path, owner_login, host, extra):
+    async with running_phone(tmp_path, owner_login) as (server, http):
+        headers = _served(server, host, extra)
+        link = await http.get(f"{_base(server)}/?token={server.token}", headers=headers)
+        assert link.status == 403
+        assert COOKIE_NAME not in link.cookies
+        assert "[phone] owner_login" in await link.text()
+        with pytest.raises(aiohttp.WSServerHandshakeError) as refusal:
+            await http.ws_connect(f"{_base(server)}/ws", headers=headers)
+        assert refusal.value.status == 403
+
+
+@pytest.mark.asyncio
+async def test_the_owner_opens_the_link_and_the_socket_through_tailscale(tmp_path):
+    async with running_phone(tmp_path, OWNER) as (server, http):
+        headers = _served(server, TAILNET_HOST, [(LOGIN, OWNER), FORWARDED])
+        link = await http.get(f"{_base(server)}/?token={server.token}", headers=headers)
+        assert link.status == 200
+        assert COOKIE_NAME in link.cookies
+        async with http.ws_connect(f"{_base(server)}/ws", headers=headers) as socket:
+            assert await socket.receive_json(timeout=1) == {"type": "mic", "on": True}
+
+
+@pytest.mark.parametrize("path", ["/", "/no-such-page"])
+@pytest.mark.asyncio
+async def test_a_refused_requests_trailer_cannot_log_in_the_next_one(tmp_path, path):
+    # aiohttp answers an unknown Expect with a 417 before the guard runs, and its parser
+    # adds a chunked request's trailers to the next request's headers on the connection.
+    async with running_phone(tmp_path, OWNER) as (server, _):
+        through_serve = f"Host: {TAILNET_HOST}\r\n{FORWARDED[0]}: {FORWARDED[1]}\r\n"
+        smuggle = (
+            f"GET {path} HTTP/1.1\r\n{through_serve}Expect: zzz\r\n"
+            f"Transfer-Encoding: chunked\r\n\r\n0\r\n{LOGIN}: {OWNER}\r\n\r\n"
+        )
+        link = f"GET /?token={server.token} HTTP/1.1\r\n{through_serve}\r\n"
+        reader, writer = await asyncio.open_connection("127.0.0.1", server.port)
+        writer.write(smuggle.encode())
+        first = await asyncio.wait_for(reader.readuntil(b"Unknown Expect: zzz"), timeout=1)
+        writer.write(link.encode())
+        second = b""
+        with contextlib.suppress(ConnectionError):  # writing to a closed connection can reset it
+            second = await asyncio.wait_for(reader.read(4096), timeout=1)
+        writer.close()
+        assert first.startswith(b"HTTP/1.1 417")
+        assert second == b""  # closed, so no 200 and no cookie
+        assert b"Connection: close" in first
 
 
 @pytest.mark.parametrize(

@@ -94,6 +94,7 @@ function parseNode(value: unknown): AgentNode | null {
     source: stringOr(value.source, null),
     modelLabel: stringOr(value.model_label, null),
     modelWhy: stringOr(value.model_why, null),
+    named: stringOr(value.named, null),
     movedWhy: stringOr(value.moved_why, null),
     modelSwitch: parseModelSwitch(value.model_switch),
     ...(value.is_private === true && {

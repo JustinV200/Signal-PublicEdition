@@ -110,6 +110,7 @@ class AutoCloser:
             open_waits=len(node.get("waits", [])),
             brief_waits=None if brief_waits is None else brief_waits.get(node["id"], 0),
             is_private=node.get("is_private", False),
+            is_named=node.get("named") is not None,
         )
 
     async def _close(self, node: dict[str, Any], threshold_s: float) -> bool:
@@ -122,7 +123,7 @@ class AutoCloser:
         await self._manager.remove(agent_id, can_undo=True)
         self._inactive_since.pop(agent_id, None)
         with contextlib.suppress(SessionError):  # A daemon built without waits has none to end.
-            await self._manager.waits.cancel_for_agent(agent_id)
+            self._manager.waits.cancel_for_agent(agent_id)
         logger.info("Auto-closed manager %s (%s)", agent_id, node["name"])
         argv = close_entry_argv(node["name"], agent_id, session_id, threshold_s / SECONDS_PER_HOUR)
         try:

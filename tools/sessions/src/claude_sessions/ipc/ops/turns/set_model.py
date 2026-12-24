@@ -32,9 +32,14 @@ async def handle(ctx: OpContext, args: dict[str, Any]) -> Any:
     A model above the ceiling switches to the ceiling model instead, and the status says so
     in `model_capped`.
     """
+    # Imported here: clients load op specs without the daemon's code.
+    from claude_sessions.daemon.session import one_at_a_time
+
     asked = args["model"].strip()
     capped = cap_for_launch(asked)
-    await ctx.manager.session(args["agent"]).set_model(capped.model if capped.words else asked)
+    session = ctx.manager.session(args["agent"])
+    async with one_at_a_time(session):
+        await session.set_model(capped.model if capped.words else asked)
     status = ctx.manager.status(args["agent"], 0)
     if capped.words:
         status["model_capped"] = capped.words

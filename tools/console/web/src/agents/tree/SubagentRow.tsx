@@ -3,7 +3,9 @@
 // read-only transcript. Either way a subagent can't be messaged. Its model is text in the row,
 // unless the page draws a model button under it.
 import type { ReactNode } from "react";
-import type { SubagentNode } from "../../api";
+import type { AgentNode, SubagentNode } from "../../api";
+import { useCopyContext } from "../../context";
+import { subagentContext } from "../agentContext";
 import styles from "../agents.module.css";
 import { StateLabel } from "../StateLabel";
 import { subagentStateLook } from "../stateWords";
@@ -11,6 +13,8 @@ import treeStyles from "./tree.module.css";
 
 interface SubagentRowProps {
   sub: SubagentNode;
+  /** The agent it works for. */
+  agent: AgentNode;
   /** Opens its transcript; absent means the row isn't a button. */
   onOpen?: () => void;
   /** Whether its transcript is the one open now. */
@@ -20,8 +24,9 @@ interface SubagentRowProps {
 }
 
 /** A subagent's row. */
-export function SubagentRow({ sub, onOpen, isOpen = false, actions }: SubagentRowProps) {
+export function SubagentRow({ sub, agent, onOpen, isOpen = false, actions }: SubagentRowProps) {
   const name = sub.description || sub.kind;
+  const context = useCopyContext(() => subagentContext(agent, sub));
   const body = (
     <>
       <span className={styles.agentTitle}>
@@ -35,14 +40,16 @@ export function SubagentRow({ sub, onOpen, isOpen = false, actions }: SubagentRo
   );
   if (!onOpen) {
     return (
-      <li className={styles.sub}>
+      <li className={styles.sub} onContextMenu={context.onContextMenu}>
+        {context.menu}
         {body}
         {actions}
       </li>
     );
   }
   return (
-    <li>
+    <li onContextMenu={context.onContextMenu}>
+      {context.menu}
       <button
         type="button"
         className={`${styles.sub} ${treeStyles.subButton} ${isOpen ? styles.selected : ""}`}

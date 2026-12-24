@@ -11,4 +11,4 @@ The agents group's pages. Each `<tool>/page.tsx` default-exports a `ToolPage` an
 
 TODO: usage draws no limit tick and no `Over the agents' limit` line, because no sessions daemon op reports `usage_five_hour_pct` and `usage_weekly_pct`. Add both when it does (the line then reads `agents pause at N%`).
 
-Depends on `../frame` (types), `../../api`, `../../time`, `../../ui`.
+Depends on `../frame` (types), `../../agents`, `../../api`, `../../context`, `../../time`, `../../ui`.

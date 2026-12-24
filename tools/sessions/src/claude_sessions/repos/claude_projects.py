@@ -30,6 +30,39 @@ def default_projects_dir() -> Path:
     return (Path(config_dir) if config_dir else Path.home() / ".claude") / "projects"
 
 
+def has_transcript(session_id: str, projects_dir: Path | None = None) -> bool:
+    """Whether a transcript file of this session exists, readable or not.
+
+    glob() can't tell: it leaves out a folder it may not list, as if it were empty.
+
+    Raises:
+        OSError: It wasn't found, but a folder couldn't be looked into, so it may be there.
+    """
+    try:
+        with os.scandir(projects_dir or default_projects_dir()) as entries:
+            folders = [entry.path for entry in entries if entry.is_dir()]
+    except FileNotFoundError:
+        return False
+    unread: OSError | None = None
+    for folder in folders:
+        try:
+            if _holds(folder, f"{session_id}.jsonl"):
+                return True
+        except FileNotFoundError:
+            continue  # Deleted meanwhile, and its transcripts with it.
+        except OSError as error:
+            unread = error
+    if unread is not None:
+        raise unread
+    return False
+
+
+def _holds(folder: str, name: str) -> bool:
+    """By listing the folder: a path too long for Windows reads as missing when asked for."""
+    with os.scandir(folder) as entries:
+        return any(entry.name == name for entry in entries)
+
+
 def find_claude_project_folders(projects_dir: Path | None = None) -> list[Path]:
     """The existing folders that Claude Code sessions have run in.
 

@@ -17,7 +17,7 @@ def _spec(tmp_path: Path, *allow: str) -> LaunchSpec:
 
 def test_everything_it_writes_is_in_its_own_folder(tmp_path: Path) -> None:
     spec = _spec(tmp_path)
-    folder = OpenCodeProfile(tmp_path / "state", "opencode")._write_folder(spec)
+    folder = OpenCodeProfile(tmp_path / "state", "opencode")._write_folder(spec, "")
 
     assert folder == spec.private.folder.resolve()
     assert all((folder / name).is_dir() for name in PRIVATE_FOLDERS)

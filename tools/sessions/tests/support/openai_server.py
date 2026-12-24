@@ -46,6 +46,7 @@ class StandIn:
         self.script = dict(script or {})
         self.kind = kind
         self.requests: list[tuple[str, dict | None]] = []
+        self.askers: list[str | None] = []  # what each request says of the agent behind it
         self.replies: dict[str, tuple[int, Mapping[str, str], bytes]] = {}
         self.delays: dict[str, float] = {}
 
@@ -101,6 +102,7 @@ def _handler(stand_in: StandIn) -> type[BaseHTTPRequestHandler]:
 
         def _serve(self, body: dict | None) -> None:
             stand_in.requests.append((self.path, body))
+            stand_in.askers.append(self.headers.get("X-Signal-Agent"))
             time.sleep(stand_in.delays.get(self.path, 0))
             if self.path in stand_in.replies:
                 return self._send(*stand_in.replies[self.path])

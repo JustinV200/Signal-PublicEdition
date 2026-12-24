@@ -2,16 +2,14 @@
 // count, its entries (plain rows, tool groups, a source's error line) and its own `Show N more`
 // (thirty entries at a time; a group counts as one).
 import { useState } from "react";
-import { Button, Mark } from "../../../../../ui";
+import { Button } from "../../../../../ui";
 import { groupOpenState } from "../../data/groups";
 import { PAGE_ROWS } from "../../data/listModel";
-import { SOURCE_SHAPE } from "../../data/rowWords";
-import type { ErrorRow } from "../../data/types";
 import type { RowSection } from "../../data/groups";
 import type { OpenGroups } from "../hooks/useOpenGroups";
 import styles from "../list.module.css";
 import { ScheduleRow } from "../ScheduleRow";
-import { SourceTag } from "../SourceTag";
+import { ErrorLine } from "./ErrorLine";
 import g from "./groups.module.css";
 import { ToolGroupRow } from "./ToolGroupRow";
 import type { SharedRowProps } from "./ToolGroupRow";
@@ -20,21 +18,6 @@ interface RowSectionProps extends SharedRowProps {
   section: RowSection;
   pinnedKey: string | null;
   openGroups: OpenGroups;
-}
-
-/** A source that couldn't be read: one line where its rows would be. */
-function ErrorLine({ row }: { row: ErrorRow }) {
-  return (
-    <li className={styles.item}>
-      <div className={styles.row}>
-        <SourceTag shape={SOURCE_SHAPE[row.source]} word={row.sourceLabel} />
-        <span className={styles.errorRow}>
-          <Mark shape="cross" />
-          {row.error}
-        </span>
-      </div>
-    </li>
-  );
 }
 
 /** A title click: on a save-forced group it dismisses the force (and closes a stored-open one); else it toggles. */

@@ -6,7 +6,9 @@ call comes to Signal's gate. The one provider is the local server Signal checked
 
 from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
+from urllib.parse import quote
 
+from claude_sessions.agents.adapter import LaunchSpec
 from claude_sessions.agents.local import LocalModel
 from claude_sessions.agents.secret_paths import is_secret_path
 from claude_sessions.roles import RoleLimits
@@ -32,6 +34,10 @@ TOOL_NAMES = {
     "external_directory": "Read",
 }
 PROJECT_RULES = "AGENTS.md"
+# On every request to the local server, so that a program in front of it can show which agent
+# asks, and keep no words of a private one. A server that knows neither ignores them.
+AGENT_HEADER, PRIVATE_HEADER = "X-Signal-Agent", "X-Signal-Private"
+MAX_NAME = 60
 
 
 def is_big_enough(model: LocalModel, least: int = MIN_CONTEXT) -> bool:
@@ -56,6 +62,7 @@ def config_for(
     only: Mapping[str, Sequence[str]] | None = None,
     least: int = MIN_CONTEXT,
     limits: RoleLimits | None = None,
+    asker: LaunchSpec | None = None,
 ) -> dict:
     """The config of one agent.
 
@@ -71,6 +78,7 @@ def config_for(
         least: The smallest context this agent works in (is_big_enough).
         limits: An abliterated model's cut limits: only their tools are asked for, so the
             others stay denied. None asks for them all.
+        asker: The agent, which every request to the server names (_headers).
     """
     listed = {m.id: _limit(m) for m in models if is_big_enough(m, least)}
     limit = listed[model]
@@ -95,7 +103,7 @@ def config_for(
             PROVIDER: {
                 "name": "Local",
                 "package": "@opencode/ai/providers/openai-compatible",
-                "settings": {"baseURL": f"{endpoint}/v1"},
+                "settings": {"baseURL": f"{endpoint}/v1", "headers": _headers(asker)},
                 "models": {
                     name: {"name": name, "limit": size, "capabilities": {"tools": True}}
                     for name, size in listed.items()
@@ -118,6 +126,18 @@ def config_for(
             *(_rule(action, "ask") for action in asked),
         ],
     }
+
+
+def _headers(asker: LaunchSpec | None) -> dict[str, str]:
+    """Which agent asks, for the local server. A private agent's name stays out of it."""
+    if asker is None:
+        return {}
+    if asker.private is not None:
+        return {AGENT_HEADER: "private", PRIVATE_HEADER: "1"}
+    name = (asker.name or asker.role or "agent")[:MAX_NAME]
+    # Percent-encoded: a header holds plain letters only, and OpenCode would expand {env:X} or
+    # {file:X} in it, so never leave braces as they are. A lone surrogate becomes "?".
+    return {AGENT_HEADER: quote(name, errors="replace")}
 
 
 def _limit(model: LocalModel) -> dict[str, int]:

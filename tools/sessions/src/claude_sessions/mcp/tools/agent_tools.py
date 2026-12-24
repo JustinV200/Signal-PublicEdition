@@ -9,7 +9,14 @@ defaults apply.
 
 from typing import Any, Literal
 
-from claude_sessions.mcp.tools.common import DaemonCall, PermissionMode, call_json
+from claude_sessions.mcp.tools.common import (
+    DaemonCall,
+    PermissionMode,
+    call_json,
+    guarded,
+    mark_owners_own,
+    to_json,
+)
 from claude_sessions.mcp.tools.repo_lookup import RepoLookup
 
 # What each create_manager kind sends the daemon: code gets a worktree, life works in life/.
@@ -35,7 +42,10 @@ class AgentTools:
 
     async def list_tree(self) -> str:
         """See descriptions.agent_tools.LIST_TREE."""
-        return await self._daemon("tree", {})
+        tree = await guarded(self._call_daemon("tree", {}))
+        if isinstance(tree, dict) and isinstance(tree.get("managers"), list):
+            tree = {**tree, "managers": [mark_owners_own(node) for node in tree["managers"]]}
+        return to_json(tree)
 
     async def create_manager(
         self,

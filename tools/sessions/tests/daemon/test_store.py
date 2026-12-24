@@ -26,13 +26,18 @@ def test_save_keeps_the_newest_records_and_every_live_one_and_main(tmp_path: Pat
     old_main = make_record(1, SessionState.STOPPED, AgentRole.MAIN)
     old_job = make_record(1, SessionState.ERROR)  # Its first message was never delivered.
     old_job.id, old_job.first_prompts = "s-unsent", ["the job"]
+    old_named = make_record(1)
+    old_named.id, old_named.named = "s-named", "0a1b2c3d"
     finished = [make_record(i) for i in range(2, MAX_STORED_SESSIONS + 7)]
 
-    store.save([old_live, old_main, old_job, *finished])
+    store.save([old_live, old_main, old_job, old_named, *finished])
 
-    kept_ids = {record.id for record in store.load()}
+    loaded = {record.id: record for record in store.load()}
+    kept_ids = set(loaded)
     newest = {record.id for record in finished[-MAX_STORED_SESSIONS:]}
-    assert kept_ids == newest | {old_live.id, old_main.id, old_job.id}
+    assert kept_ids == newest | {old_live.id, old_main.id, old_job.id, old_named.id}
+    assert loaded[old_named.id].named == "0a1b2c3d"
+    assert loaded[old_main.id].named is None
 
 
 def test_an_old_sessions_file_migrates_once_and_loads_as_managers(tmp_path: Path) -> None:

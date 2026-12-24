@@ -53,6 +53,8 @@ export interface AgentNode {
   modelLabel: string | null;
   /** Why it runs on this model, in a sentence; null when none was kept. */
   modelWhy: string | null;
+  /** The id of the named manager's setup it came from; null for any other agent. */
+  named: string | null;
   /** Why it was moved off a local model, or null. */
   movedWhy?: string | null;
   /** Null when no switch of source runs or failed since the owner's last message. */

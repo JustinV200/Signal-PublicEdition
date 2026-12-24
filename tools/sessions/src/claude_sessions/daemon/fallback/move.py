@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from claude_sessions.daemon.manager import SessionManager
 
 PRIVATE_WORDS = "A private job never moves off this PC: it waits."
+NAMED_WORDS = "It stays on the model its owner picked."
 NOT_A_JOB_WORDS = "Only a manager or a helper can be moved off a local model."
 NOT_LOCAL_WORDS = "It doesn't run on a local model."
 ONCE_WORDS = "It was already moved off a local model once."
@@ -87,6 +88,8 @@ def _refuse(session: ManagedSession) -> None:
     record = session.record
     if record.is_private:
         raise SessionError(PRIVATE_WORDS)
+    if record.named:
+        raise SessionError(NAMED_WORDS)
     if record.role not in (AgentRole.MANAGER, AgentRole.HELPER) or record.room_policy:
         raise SessionError(NOT_A_JOB_WORDS)
     refuse_switching(session)  # The switch under way decides what it runs on.

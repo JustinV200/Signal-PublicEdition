@@ -10,7 +10,14 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
-from support.switching import TARGET, TARGET_LABEL, silent, turn_local_on, two_sources
+from support.switching import (
+    TARGET,
+    TARGET_LABEL,
+    silent,
+    turn_local_on,
+    two_sources,
+    use_up_claude,
+)
 
 from claude_sessions.agents import (
     AssistantText,
@@ -24,7 +31,7 @@ from claude_sessions.agents import (
 )
 from claude_sessions.daemon import SessionError
 from claude_sessions.daemon.context import forget_band
-from claude_sessions.daemon.lifecycle import switch, switch_checks
+from claude_sessions.daemon.lifecycle import switch
 from claude_sessions.daemon.main_relay.relay import tell_main_needs_owner
 from claude_sessions.daemon.tree import REGISTRY
 from claude_sessions.ipc import DaemonRequestError
@@ -32,16 +39,6 @@ from claude_sessions.ipc import DaemonRequestError
 pytestmark = pytest.mark.asyncio
 
 KEPT = "It keeps Claude's default and its conversation."
-USED_UP = json.dumps(
-    {
-        "verdict": "pause",
-        "code": "over_limit",
-        "reason": "",
-        "windows": {
-            "seven_day": {"used_pct": 100, "resets_at": "2099-01-01T09:00:00Z", "is_fresh": True}
-        },
-    }
-).encode()
 
 
 class Rig:
@@ -477,11 +474,7 @@ async def test_used_up_target_and_source_refused(rig: Rig, monkeypatch, current,
         await rig.switch()
         await rig.settled()
 
-    async def used_up(args, stdin, timeout_s) -> bytes:
-        return USED_UP
-
-    monkeypatch.setattr("claude_sessions.daemon.usage_guard.check.run_usage_command", used_up)
-    switch_checks.read_usage.__globals__["forget"]()
+    use_up_claude(monkeypatch)
     target = "sonnet" if current else TARGET
 
     with pytest.raises(DaemonRequestError) as error:

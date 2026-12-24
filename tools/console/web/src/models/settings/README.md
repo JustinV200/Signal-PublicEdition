@@ -10,6 +10,6 @@ Settings > Models' own parts. `settings/sections/models` puts them in order: `St
 
 Abliterated models: `models/PinPart` (pin, check, approve, unpin) and `models/VariantChoice` sit on a model's row, `advanced/AblitGroup` holds what they may do, and `GrantQuestion` asks anything that gives one more (focus on the safe answer).
 
-A model's name is the daemon's label; `modelNames.ts` shows one the list lacks as stored, or by its file name when it is a path.
+A model's name is the daemon's label; `modelNames.ts` shows one the list lacks as stored, or by its file name when it is a path. `roleOptions` and `nameOf` are also used by Settings > Named managers.
 
 Depends on `api`, `state`, `ui`, `settingskit` and `models`' `modelTier` and `modelWords`.

@@ -352,6 +352,13 @@ async def test_home_config_cannot_loosen(tmp_path: Path, monkeypatch, plant: str
         assert "MARK-PLANTED" not in json.dumps(world.chats())
 
 
+async def test_its_requests_name_the_agent(tmp_path: Path, monkeypatch) -> None:
+    with World(tmp_path, monkeypatch) as world:
+        async with world.run() as run:
+            await world.say(run, "hello")
+        assert world.server.askers[-1] == "manager"
+
+
 async def test_no_files_outside_the_agent_folder(tmp_path: Path, monkeypatch) -> None:
     for name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
         monkeypatch.delenv(name, raising=False)

@@ -138,6 +138,10 @@ port = 8781
 # Host names the phone page may be loaded from besides localhost: this PC's
 # Tailscale MagicDNS name, e.g. ["pc.tail1234.ts.net"]. Empty = local only.
 allowed_hosts = []
+# Your own Tailscale login, e.g. "you@example.com": the only one let in through
+# Tailscale. Copy it whole from the Tailscale admin console's Users page.
+# Empty = nobody gets in through Tailscale (the on-this-PC link still works).
+owner_login = ""
 # [audio] echo_tail_s for phone mode (0-10), which replaces it there: network
 # and phone Bluetooth lag more. [audio] reply_after_s moves by the difference.
 # [audio] barge_in applies to phone mode too.

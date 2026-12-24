@@ -9,9 +9,11 @@ Tailscale Serve gives the phone HTTPS to this loopback port. Routes:
 - `GET /` and the page's scripts, cookie required.
 - `GET /ws`, the phone socket (socket_handler.py); cookie and Origin required.
 
-Every request must carry an allowed Host (auth.py). A refused request gets a
-403 and its connection is closed. On start a fresh token is written to an
-owner-only file (the kernel's token helpers) and removed again on close.
+Every request must carry an allowed Host, and one that isn't local to this PC
+must also carry the owner's Tailscale login (auth.py). A refused request gets a
+403. Every error response (status 400 and up) closes its connection. On start a
+fresh token is written to an owner-only file (the kernel's token helpers) and
+removed again on close.
 """
 
 import logging
@@ -27,9 +29,12 @@ from audiohub.kernel import create_token_file, remove_token_file, tokens_match
 
 from .auth import (
     COOKIE_NAME,
+    IDENTITY_HEADER,
     allowed_hostnames,
     is_host_allowed,
+    is_local_request,
     is_origin_allowed,
+    is_owner_login,
     is_same_origin,
     is_session_cookie_valid,
     session_cookie_value,
@@ -68,6 +73,12 @@ LOGIN_REDIRECT_HTML = (
     "<title>audiohub</title>"
 )
 REFUSED_TEXT = "Forbidden. Open the link that `audiohub phone-link` prints on the PC."
+LOGIN_REFUSED_TEXT = (
+    "Forbidden. On the PC, set [phone] owner_login in audiohub.toml to your own Tailscale "
+    "login (like you@example.com), restart `audiohub run --phone` and open the new link."
+)
+# How much of a refused login header the log shows (it holds no secret).
+MAX_LOGGED_CHARS = 80
 
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 
@@ -82,7 +93,8 @@ class PhoneServer:
 
         Args:
             link: Where the phone socket is attached.
-            settings: The port (0 picks a free one) and the allowed Tailscale hosts.
+            settings: The port (0 picks a free one), the allowed Tailscale hosts and
+                the owner's Tailscale login.
             token_path: Where to write the token. Tests use a temp file.
         """
         self._link = link
@@ -154,6 +166,8 @@ class PhoneServer:
 
     def _build_app(self) -> web.Application:
         app = web.Application(middlewares=[self._guard], client_max_size=MAX_REQUEST_BYTES)
+        # A signal, not the guard: aiohttp answers a bad Expect header before middleware runs.
+        app.on_response_prepare.append(_close_after_error)
         app.router.add_get("/ws", self._open_socket)
         for path in PAGE_FILES:
             app.router.add_get(path, self._serve_page)
@@ -161,17 +175,26 @@ class PhoneServer:
 
     @web.middleware
     async def _guard(self, request: web.Request, handler: Handler) -> web.StreamResponse:
-        """Refuse a bad Host on every request, and a missing cookie on all but the token link."""
+        """Refuse a bad Host or login on every request, and a missing cookie past the token link."""
         if not self._token:
             # Stopping (or not started): an empty token would match an empty one.
             return _refuse("the phone page server is not running")
         if not is_host_allowed(request.host, self._allowed_hosts):
             return _refuse("Host is not an allowed name")
+        if not self._is_local_or_owner(request):
+            return _refuse_login(request.headers.getall(IDENTITY_HEADER, []))
         if _is_token_link(request):
             return self._log_in(request)
         if not is_session_cookie_valid(request.cookies.get(COOKIE_NAME), self._token):
             return _refuse(f"no valid session cookie for {request.path}")
         return await handler(request)
+
+    def _is_local_or_owner(self, request: web.Request) -> bool:
+        # The raw header, not request.host, which makes up a name when none was sent.
+        if is_local_request(request.headers.get("Host"), request.headers.keys()):
+            return True
+        logins = request.headers.getall(IDENTITY_HEADER, [])
+        return is_owner_login(logins, self._settings.owner_login)
 
     def _log_in(self, request: web.Request) -> web.Response:
         if not tokens_match(request.query.get(TOKEN_PARAM), self._token):
@@ -203,13 +226,27 @@ class PhoneServer:
         return await serve_phone_socket(request, self._link)
 
 
+async def _close_after_error(_: web.Request, response: web.StreamResponse) -> None:
+    # aiohttp's parser adds a chunked request's trailers to the next request's headers,
+    # which could forge the login, so a refused client gets no next request.
+    if response.status >= 400:
+        response.force_close()
+        # aiohttp has already chosen its Connection header by now, so say it here.
+        response.headers["Connection"] = "close"
+
+
 def _is_token_link(request: web.Request) -> bool:
     return request.path == "/" and TOKEN_PARAM in request.query
 
 
-def _refuse(reason: str) -> web.Response:
-    """A 403 that also closes the connection, so a probing client must reconnect."""
+def _refuse_login(logins: list[str]) -> web.Response:
+    # What arrived, so the log tells a typo in owner_login from no header at all.
+    shown = repr(", ".join(logins)[:MAX_LOGGED_CHARS]) if logins else "none sent"
+    reason = f"{IDENTITY_HEADER} is not [phone] owner_login, header: {shown}"
+    return _refuse(reason, LOGIN_REFUSED_TEXT)
+
+
+def _refuse(reason: str, text: str = REFUSED_TEXT) -> web.Response:
+    """A logged 403. Like every error, it closes the connection (_close_after_error)."""
     logger.warning("refused a phone page request: %s", reason)
-    response = web.Response(status=403, text=REFUSED_TEXT)
-    response.force_close()
-    return response
+    return web.Response(status=403, text=text)

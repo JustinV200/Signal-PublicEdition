@@ -13,6 +13,22 @@ export const localChoices = (catalog: Catalog | null) =>
   modelsOf(catalog, "local").filter((model) => !model.isAbliterated);
 
 /**
+ * What a pick the select lacks needs said after its name: ` (above the ceiling)`, ` (local
+ * server not running)` when the local server answered nothing, ` (not found)`; else "".
+ */
+export function missingPickWords(
+  pick: string,
+  catalog: Catalog | null,
+  ceiling: string | null,
+): string {
+  const isLocal = pick.startsWith("local/");
+  if (!isLocal && isAboveCeiling(pick, ceiling)) return " (above the ceiling)";
+  if (!catalog || findModel(catalog, pick)) return "";
+  const local = catalog.sources.find((row) => row.source === "local");
+  return isLocal && local && local.server === null ? " (local server not running)" : " (not found)";
+}
+
+/**
  * The select's options. Claude's above the ceiling are left out; local models aren't capped.
  * A pick the list lacks stays, saying why.
  */
@@ -29,10 +45,10 @@ export function roleOptions(
     ...[...claude, ...localChoices(catalog)].map((m) => ({ value: m.ref, label: m.label })),
   ];
   if (pick && !options.some((option) => option.value === pick)) {
-    const found = findModel(catalog, pick);
-    const isCapped = !pick.startsWith("local/") && isAboveCeiling(pick, ceiling);
-    const why = isCapped ? " (above the ceiling)" : catalog && !found ? " (not found)" : "";
-    options.push({ value: pick, label: nameOf(pick, catalog) + why });
+    options.push({
+      value: pick,
+      label: nameOf(pick, catalog) + missingPickWords(pick, catalog, ceiling),
+    });
   }
   return options;
 }

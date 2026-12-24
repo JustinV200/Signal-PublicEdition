@@ -10,6 +10,7 @@ from claude_sessions.config.paths import (
     local_agent_dir,
     local_agents_dir,
     private_file,
+    read_only_file,
     sessions_file,
     throttled_mode_file,
 )
@@ -40,6 +41,7 @@ __all__ = [
     "full_auto_file",
     "load_auto_close_hours",
     "load_settings",
+    "read_only_file",
     "sessions_file",
     "throttled_mode_file",
 ]

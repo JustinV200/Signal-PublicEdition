@@ -16,6 +16,9 @@ _EXITED_WORDS = {
 }
 
 
+CLOSING_WORDS = "Signal's agent service is stopping, so nothing new can start."
+
+
 class SessionError(ValueError):
     """The requested session operation isn't possible in the session's current state."""
 

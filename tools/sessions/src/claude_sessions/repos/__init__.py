@@ -1,6 +1,6 @@
 """Public API of claude_sessions.repos: find local git repos and their Claude Code transcripts."""
 
-from claude_sessions.repos.claude_projects import default_projects_dir
+from claude_sessions.repos.claude_projects import default_projects_dir, has_transcript
 from claude_sessions.repos.containment import (
     RepoNotFoundError,
     RepoOutsideRootsError,
@@ -49,6 +49,7 @@ __all__ = [
     "find_repos",
     "find_subagent_log",
     "find_transcript_cwd",
+    "has_transcript",
     "is_git_repo",
     "is_within",
     "list_transcripts",

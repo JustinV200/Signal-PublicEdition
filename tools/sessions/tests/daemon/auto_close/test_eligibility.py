@@ -30,6 +30,7 @@ CASES = {
     "no_worktree": ({"has_worktree": False, "is_dirty": None, "unlanded_commits": None}, None),
     "main": ({"role": "main"}, "not a manager"),
     "adopted": ({"role": "adopted"}, "not a manager"),
+    "named": ({"is_named": True}, "named"),
     "scratch": ({"is_scratch": True}, "scratch"),
     "pinned": ({"is_pinned": True}, "pinned"),
     "active": ({"activity": "active"}, "active"),

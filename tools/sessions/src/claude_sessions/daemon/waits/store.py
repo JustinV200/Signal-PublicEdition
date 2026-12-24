@@ -1,8 +1,9 @@
 """Wait and WaitStore: one agent wait and the registry file, `.state/waits.json` (spec 9).
 
-The file is {"waits": [wait, ...]}, written atomically (temp file + replace) after every
-change, so a daemon restart or a reload keeps every open wait under the same id. A file
-that can't be read is moved aside for inspection, as the agents file is.
+The file is {"waits": [wait, ...], "forgotten": [wait, ...]}: the open ones, and those that are
+over but whose scheduler item may still be there (deleting.py). It is written atomically (temp
+file + replace) after every change, so a daemon restart or a reload keeps every open wait under
+the same id. A file that can't be read is moved aside for inspection, as the agents file is.
 """
 
 import json
@@ -19,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 WAITS_FILE_NAME = "waits.json"
 WAITS_KEY = "waits"
+FORGOTTEN_KEY = "forgotten"
 ENCODING = "utf-8"
 TEMP_SUFFIX = ".tmp"
 CORRUPT_SUFFIX = ".corrupt"
@@ -61,28 +63,33 @@ class Wait:
 
 
 class WaitStore:
-    """Loads and saves every open wait as one JSON file."""
+    """Loads and saves every open and forgotten wait as one JSON file."""
 
     def __init__(self, path: Path) -> None:
         """Args: path: the waits file (normally `<state dir>/waits.json`)."""
         self._path = path
 
-    def load(self) -> list[Wait]:
-        """Every saved wait; [] when there is no file or it can't be read (then moved aside)."""
+    def load(self) -> tuple[list[Wait], list[Wait]]:
+        """The saved (open, forgotten) waits; none when there is no file or it can't be read
+        (then moved aside)."""
         try:
             raw = self._path.read_text(encoding=ENCODING)
         except FileNotFoundError:
-            return []
+            return [], []
         try:
-            return [Wait(**entry) for entry in json.loads(raw)[WAITS_KEY]]
+            data = json.loads(raw)
+            # A file from before forgotten waits were kept has none.
+            entries = data[WAITS_KEY], data.get(FORGOTTEN_KEY, [])
+            open_waits, forgotten = ([Wait(**entry) for entry in part] for part in entries)
+            return open_waits, forgotten
         except (ValueError, TypeError, KeyError) as error:
             aside = self._path.with_name(f"{self._path.name}{CORRUPT_SUFFIX}-{int(time.time())}")
             logger.error("Can't read %s (%s); moved it to %s", self._path, error, aside)
             os.replace(self._path, aside)
-            return []
+            return [], []
 
-    def save(self, waits: list[Wait]) -> None:
-        """Replace the file with these waits.
+    def save(self, waits: list[Wait], forgotten: list[Wait]) -> None:
+        """Replace the file with these open and forgotten waits.
 
         Raises:
             OSError: The file couldn't be written.
@@ -90,6 +97,10 @@ class WaitStore:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         temp_path = self._path.with_name(self._path.name + TEMP_SUFFIX)
         # ASCII only: a lone surrogate in a wait's words would stop every later save.
-        text = json.dumps({WAITS_KEY: [asdict(wait) for wait in waits]}, ensure_ascii=True)
+        parts = {WAITS_KEY: waits, FORGOTTEN_KEY: forgotten}
+        text = json.dumps(
+            {key: [asdict(wait) for wait in part] for key, part in parts.items()},
+            ensure_ascii=True,
+        )
         temp_path.write_text(text, encoding=ENCODING)
         os.replace(temp_path, self._path)

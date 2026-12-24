@@ -14,6 +14,7 @@ from claude_sessions.daemon.adopt import (
     ClaudeDirs,
     LiveAdapter,
     find_live_session,
+    refuse_record_open_elsewhere,
 )
 from claude_sessions.daemon.agent_table import AgentTable
 from claude_sessions.daemon.lookup import find_main, find_readoptable
@@ -21,6 +22,7 @@ from claude_sessions.daemon.records import adopted_record
 from claude_sessions.daemon.room_mark import RoomMark
 from claude_sessions.daemon.session import (
     ManagedSession,
+    SessionRecord,
     refuse_live_room_run,
     refuse_room_transcript,
     refuse_switching,
@@ -82,3 +84,7 @@ class AdoptTable(AgentTable):
             self.publish_mark(record)
         logger.info("Adopted live session pid %d as %s", live.pid, record.id)
         return session_status(session, 0)
+
+    async def refuse_if_open_elsewhere(self, record: SessionRecord) -> None:
+        """Refuse a conversation that VS Code or a terminal has open."""
+        await refuse_record_open_elsewhere(record, self._sessions)

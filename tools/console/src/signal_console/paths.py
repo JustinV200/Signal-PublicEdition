@@ -34,6 +34,9 @@ MODEL_SETTINGS_FILE = "model-settings.json"  # Settings > Models; the sessions d
 CEILING_FILE_NAME = "model-ceiling.json"  # highest model agents may use; every tool's copy reads it
 REMOTE_CONFIG_FILE = "remote.json"  # the phone door's config; absent means the door is off
 PHONE_DEVICES_FILE = "remote-devices.json"  # paired phones: label, token digest, times
+# Settings > Named managers. The console is its only writer; the sessions daemon reads it.
+NAMED_MANAGERS_FILE = "named-managers.json"
+NAMED_MANAGERS_LOCK_FILE = "named-managers.lock"  # one change to them at a time
 
 # The phone door listens here (127.0.0.1 only); `tailscale serve` publishes it on HTTPS 8443.
 PHONE_LISTEN_PORT = 8791

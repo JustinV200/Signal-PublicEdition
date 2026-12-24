@@ -89,7 +89,7 @@ async def test_a_first_prompt_that_may_have_gone_out_is_shown_and_only_the_owner
     assert status["error"].endswith("the whole job")
     # The console matches this phrase (web/src/agents/stateWords.ts).
     assert "It may already have got its first message" in status["error"]
-    for prompt in (None, "[Signal wait] it fired"):
+    for prompt in (None, "[Signal wait] it fired", "[Signal schedule] it fired"):
         with pytest.raises(DaemonRequestError, match="the whole job"):
             if prompt is None:
                 await fleet.daemon.call("restart", id=second)
@@ -98,10 +98,11 @@ async def test_a_first_prompt_that_may_have_gone_out_is_shown_and_only_the_owner
     assert len(fleet.daemon.adapter.sessions) == opened
     assert _saved(fleet)[second]["prompts"] == ["the whole job"]
 
-    # The owner's own message is what is sent, in a new conversation.
-    sent = await fleet.daemon.call("send", id=second, prompt="do it again")
+    # The owner's own message, as the console sends it, is what is sent, in a new conversation.
+    again = "[Signal console, phone] Alex: do it again"
+    sent = await fleet.daemon.call("send", id=second, prompt=again)
     assert sent["queued"] and sent["turn_id"]
-    await fleet.working_on(second, "do it again")
+    await fleet.working_on(second, again)
     assert fleet.agent(second).spec.resume is None
     fleet.end_turn(second)
     await fleet.daemon.wait_for_state(second, "idle")

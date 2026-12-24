@@ -2,8 +2,8 @@
 
 At start, then every REFRESH_S, the wait registry drops waits whose scheduler item is gone
 (an orphan) or has run (daemon.waits.WaitRegistry.refresh), so the tree shows only open
-waits, and tells an agent whose wait ended undelivered. With no open waits a refresh costs
-nothing.
+waits, and tells an agent whose wait ended undelivered. With no open or
+forgotten waits a refresh costs nothing.
 """
 
 import asyncio

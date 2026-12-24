@@ -2,6 +2,7 @@
 // re-reads the saved look (look's useSavedLook) and the UI choices (the
 // header's usage windows), then opens the shell (shell/). The server-down
 // notice is passed in because shell can't import app.
+import { folderOf, SignalFolder } from "../context";
 import { useSavedLook } from "../look";
 import { Shell } from "../shell";
 import { StoreProvider, useStore } from "../state";
@@ -14,7 +15,12 @@ import { useShellReads } from "./useShellReads";
 /** The shell, with the reads it shows. */
 function SignedIn() {
   useShellReads();
-  return <Shell notice={<OfflineNotice />} />;
+  const { state } = useStore();
+  return (
+    <SignalFolder value={folderOf(state.openCommand)}>
+      <Shell notice={<OfflineNotice />} />
+    </SignalFolder>
+  );
 }
 
 function Gate() {

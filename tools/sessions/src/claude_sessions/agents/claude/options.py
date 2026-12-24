@@ -34,6 +34,7 @@ from claude_sessions.agents.mcp_servers import room_mcp_servers, worktree_mcp_se
 from claude_sessions.approvals import validate_permission_mode
 from claude_sessions.models import cap_for_launch
 from claude_sessions.processes import RUN_MARKER_ENV
+from claude_sessions.read_only import listed_text
 from claude_sessions.roles import ROOM_ROLES, limits_for, role_env
 
 logger = logging.getLogger(__name__)
@@ -108,13 +109,14 @@ FOLDER_PATTERN_WORDS = (
 
 
 def build_options(
-    spec: LaunchSpec, can_use_tool: CanUseTool, log_call: CallLogger | None = None
+    spec: LaunchSpec, can_use_tool: CanUseTool | None, log_call: CallLogger | None = None
 ) -> ClaudeAgentOptions:
     """Assemble the options for one session's ClaudeSDKClient.
 
     Args:
         spec: Where and how to launch.
-        can_use_tool: Decides tool calls the CLI would prompt for.
+        can_use_tool: Decides tool calls the CLI would prompt for; None only to look at the
+            options.
         log_call: Records the calls a room's full auto allows.
 
     Returns:
@@ -166,7 +168,14 @@ def build_options(
         # A room agent's own setting_sources replaces the default (no settings files at all).
         **{
             "setting_sources": list(SETTING_SOURCES),
-            **role_option_fields(spec.role, spec.agent_id, spec.room, log_call),
+            **role_option_fields(
+                spec.role,
+                spec.agent_id,
+                spec.room,
+                log_call,
+                listed_text(spec.listed_commands),
+                instructions=spec.instructions,
+            ),
         },
     )
 

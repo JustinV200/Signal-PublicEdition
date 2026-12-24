@@ -20,6 +20,7 @@ from claude_sessions.daemon.session import (
     SessionError,
     adapter_of,
     refuse_room_relaunch,
+    settings_refusal,
 )
 from claude_sessions.daemon.usage_guard import (
     UNAVAILABLE,
@@ -138,9 +139,19 @@ def why_not_switchable(
         is_under_way: The check again after the notes: the hold and waiting messages are
             the switch's own.
     """
-    return source_refusal(
-        manager, session, target.source, usage, inputs, is_under_way
-    ) or model_refusal(target, session.record.role.value, inputs, session.record.is_private)
+    record = session.record
+    return (
+        source_refusal(manager, session, target.source, usage, inputs, is_under_way)
+        or model_refusal(target, record.role.value, inputs, record.is_private)
+        or settings_refusal(session, target.stored)
+    )
+
+
+def unusable_source(manager: "SessionManager", source: Source, inputs: RuleInputs) -> str | None:
+    """Why no agent can run on `source` here, or None."""
+    # Off before it can't start: of several reasons, the one that stays true longest.
+    words = OFF_WORDS[source] if not inputs.choices.sources[source] else None
+    return words or why_not_startable(manager.adapter, source)
 
 
 def source_refusal(
@@ -178,15 +189,13 @@ def source_refusal(
     )
     if is_busy:
         return NOT_IDLE_WORDS
-    # Off before it can't start: of several reasons, the one that stays true longest.
-    words = OFF_WORDS[source] if not inputs.choices.sources[source] else None
-    words = words or why_not_startable(manager.adapter, source)
+    words = unusable_source(manager, source, inputs)
     if words is not None:
         return words
-    return _used_up(session, source, usage, inputs)
+    return used_up_refusal(session, source, usage, inputs)
 
 
-def _used_up(
+def used_up_refusal(
     session: ManagedSession, source: Source, usage: UsageVerdict, inputs: RuleInputs
 ) -> str | None:
     """Claude used up, as the target or as the model that has to write the notes."""

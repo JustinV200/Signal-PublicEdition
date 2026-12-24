@@ -50,6 +50,7 @@ WAITING_TASK = "Waiting for the local model"
 MANAGERS_ONLY_WORDS = "Only a manager can start helpers."
 PRIVATE_WORDS = "A private job works alone: it can't start helpers."
 MANAGER_GONE_WORDS = "Its manager was removed, so the helper wasn't started."
+CHAT_GONE_WORDS = "The chat that asked for it has ended, so the helper wasn't started."
 TOO_MANY_WORDS = f"{MAX_HELPERS} helpers are already running. Wait for one to report."
 _FRAME = (
     "[Signal helper] You are a helper for a manager: do this one job, in this folder. Don't "
@@ -77,6 +78,7 @@ async def start_helper(
         SessionError: The caller isn't a manager, it has MAX_HELPERS running, or no model
             can take the job.
     """
+    chat = _manager_session(manager, parent_id).chat_count
     async with manager.helper_lock:
         parent = _manager_session(manager, parent_id)
         _refuse_full(manager, parent_id)
@@ -87,6 +89,9 @@ async def start_helper(
         # Removing takes no lock, so look again after the awaits above.
         if parent_id in manager.removing or manager.by_id().get(parent_id) is not parent:
             raise SessionError(MANAGER_GONE_WORDS)
+        # The chat that asked is over: its helper's report mustn't reach the new one.
+        if parent.record.named and (parent.chat_count != chat or parent.agent is None):
+            raise SessionError(CHAT_GONE_WORDS)
         session = _reserve(manager, parent, ask, mark)
         agent_id = session.record.id
         if choice.waits_for is None:

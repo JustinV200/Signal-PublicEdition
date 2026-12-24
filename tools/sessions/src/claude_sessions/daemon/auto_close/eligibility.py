@@ -29,6 +29,7 @@ class CloseFacts:
         open_waits: Waits it still has on the scheduler.
         brief_waits: Open brief waits it logged; None when the brief couldn't be read.
         is_private: A private job: closing it would log its name to the brief.
+        is_named: The owner set it up by name, so it stays until they remove it.
     """
 
     role: str
@@ -44,6 +45,7 @@ class CloseFacts:
     open_waits: int
     brief_waits: int | None
     is_private: bool = False
+    is_named: bool = False
 
 
 def close_blocker(facts: CloseFacts, threshold_s: float) -> str | None:
@@ -54,7 +56,7 @@ def close_blocker(facts: CloseFacts, threshold_s: float) -> str | None:
         threshold_s: How long it must have been inactive.
 
     Returns:
-        One of "not a manager", "private", "scratch", "pinned", "active",
+        One of "not a manager", "private", "named", "scratch", "pinned", "active",
         "inactive for less than the threshold", "needs the owner", "open waits", "unlanded work",
         checked in that order.
     """
@@ -62,6 +64,8 @@ def close_blocker(facts: CloseFacts, threshold_s: float) -> str | None:
         return "not a manager"
     if facts.is_private:
         return "private"
+    if facts.is_named:
+        return "named"
     if facts.is_scratch:
         return "scratch"
     if facts.is_pinned:

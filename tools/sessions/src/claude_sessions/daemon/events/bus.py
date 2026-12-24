@@ -37,6 +37,9 @@ class EventBus:
         # Private agents (daemon.private): their events are marked, and kept from
         # subscribers that don't see them.
         self.private_ids: set[str] = set()
+        # The owner's named managers: their events are marked, so the console knows whose tool
+        # calls it may show.
+        self.named_ids: set[str] = set()
         self._last_seqs: dict[str, int] = {}
         self._subscriptions: set[Subscription] = set()
         self._observers: list[Callable[[dict[str, Any]], None]] = []
@@ -61,7 +64,8 @@ class EventBus:
             payload: The type's own fields; must not use the envelope's keys.
 
         Returns:
-            The event: {"type", "agent", "seq", "turn_id", **payload}.
+            The event: {"type", "agent", "seq", "turn_id", **payload}, and "private" or
+            "named" (True) for such an agent's.
         """
         seq = self._last_seqs.get(agent_id, 0) + 1
         self._last_seqs[agent_id] = seq
@@ -69,6 +73,8 @@ class EventBus:
         is_private = agent_id in self.private_ids
         if is_private:
             event["private"] = True
+        if agent_id in self.named_ids:
+            event["named"] = True
         self.history.add(event)
         self.waiting.add(event)
         for observer in self._observers:
@@ -114,6 +120,7 @@ class EventBus:
         """Drop a removed agent's sequence number and history (its id is never reused)."""
         self._last_seqs.pop(agent_id, None)
         self.private_ids.discard(agent_id)
+        self.named_ids.discard(agent_id)
         self.history.forget(agent_id)
         self.waiting.forget(agent_id)
 

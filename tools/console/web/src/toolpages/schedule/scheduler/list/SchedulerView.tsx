@@ -3,6 +3,7 @@
 // (times, actions, agent names), since only it has the clock and the agent tree. New and Edit
 // swap the whole content for the form (the sheet's frame stays); closing brings the list back.
 import { useEffect, useMemo } from "react";
+import { CopyContextButton } from "../../../../context";
 import { Button, Mark } from "../../../../ui";
 import { useStore } from "../../../../state";
 import { useTicker } from "../../../../time";
@@ -24,6 +25,7 @@ import { profileFor, ScheduleForm } from "../form";
 import { eventChoices } from "../form/events/model";
 import styles from "./list.module.css";
 import { RowList } from "./RowList";
+import { sourceErrorContext } from "./scheduleContext";
 import { Toolbar } from "./Toolbar";
 import { formTitle, useFormFlow } from "./hooks/useFormFlow";
 import { useNav } from "./hooks/useNav";
@@ -38,7 +40,7 @@ function writesOffNotice({ words, fix }: SchedulerCheck): string {
   return `${words}.${fix ? ` Fix: ${fix}` : ""} Setup and tool rows are unaffected.`;
 }
 
-/** The scheduler's own error row: its words and `Check again`. */
+/** The scheduler's own error row: its words, `Check again` and Copy context. */
 function SchedulerError({ error, onCheckAgain }: { error: ErrorRow; onCheckAgain: () => void }) {
   return (
     <div className={`${styles.notice} ${styles.errorBlock}`}>
@@ -46,7 +48,10 @@ function SchedulerError({ error, onCheckAgain }: { error: ErrorRow; onCheckAgain
         <Mark shape="cross" />
         {error.error}
       </p>
-      <Button onClick={onCheckAgain}>Check again</Button>
+      <div className={styles.errorActs}>
+        <Button onClick={onCheckAgain}>Check again</Button>
+        <CopyContextButton info={() => sourceErrorContext(error)} />
+      </div>
     </div>
   );
 }

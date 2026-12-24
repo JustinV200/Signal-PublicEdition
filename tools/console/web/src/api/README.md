@@ -19,6 +19,8 @@ Everything that talks to the console backend (`tools/console/src`) lives here, s
 
 `phone/`: the phone door's device routes, `pairDevice` and `requestLoginKey`, for a plain phone browser that pairs once; see its README.
 
+`namedManagers/`: Settings > Named managers' routes; see its README.
+
 `needsyou/`: Home's Needs you list and its answer, Done, Snooze and Undo routes; see its README.
 
 `questions/`: the question events (`question`, `question_resolved`) and `answerQuestion` (`POST /api/question/answer`); see its README.

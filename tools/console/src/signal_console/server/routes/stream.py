@@ -49,18 +49,21 @@ async def events(request: web.Request) -> web.StreamResponse:
     return await stream_events(request, _whole)
 
 
-async def stream_events(request: web.Request, shape_event: ShapeEvent) -> web.StreamResponse:
+async def stream_events(
+    request: web.Request, shape_event: ShapeEvent, *, is_viewer: bool = True
+) -> web.StreamResponse:
     """Stream the events, passing every event's data through `shape_event` first.
 
     Args:
         request: The GET /api/events request (already admitted by the app's guard).
         shape_event: Returns the data this stream sends for (name, data), or None to skip the
             event; the local page sends all.
+        is_viewer: Whether the open stream counts as a viewer (EventHub.subscribe).
     """
     services = request.app[SERVICES_KEY]
     response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
     await response.prepare(request)
-    queue = services.events.subscribe()
+    queue = services.events.subscribe(is_viewer=is_viewer)
     try:
         await _send(response, "state", shape_event("state", await services.status.snapshot()))
         await _send(response, "tasks", shape_event("tasks", services.tasks.current()))

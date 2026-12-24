@@ -16,6 +16,7 @@ Finds the owner's local repos and their existing Claude Code sessions, and manag
 - `list_transcripts(repo_path=None, limit=20)`: returns `TranscriptSummary` (session id, last modified, truncated first prompt, title, cwd), newest first. It wraps the SDK's `list_sessions`.
 - `read_subagent_transcripts(session_id)`: returns each saved subagent of a session (`SubagentTranscript`: tool call id, kind, description, finished, newest steps, `modified_at`), read from `<project>/<session id>/subagents/`.
 - `read_conversation_turns(session_id)`: whether a session's transcript has a reply from the model, and its newest prompt and time (`ConversationTurns`, None without a readable transcript). A restart uses it (`daemon.lifecycle`).
+- `has_transcript(session_id)`: whether a transcript file exists; raises when a folder can't be looked into, so "can't tell" is never "no".
 - `find_transcript_cwd(session_id)`: the folder a session ran in, used to resume it.
 - `subagent_log/`: one subagent's full log, paged and read only (`find_subagent_log`, `read_page`); see its README.
 - `worktrees/`: one git worktree and branch per manager that writes code (spec 7.2, plan D4). Public API in `worktrees/__init__.py`:

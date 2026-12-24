@@ -1,7 +1,8 @@
 // Logs in to the hub with the pairing link's token and returns the session cookie.
 // This is the route the browser takes when the owner opens the link: server.py _log_in
 // answers `GET /?token=T` with 200 and Set-Cookie audiohub_phone=<HMAC> (auth.py
-// COOKIE_NAME), or 403 for a wrong token or a Host outside [phone] allowed_hosts.
+// COOKIE_NAME), or 403 for a wrong token, a Host outside [phone] allowed_hosts or a login that
+// isn't owner_login.
 package io.github.justinv200.glasses.connection
 
 import io.github.justinv200.glasses.pairing.PairingLink

@@ -36,6 +36,7 @@ export function mainTree(fields: Partial<AgentNode> = {}): AgentTree {
     source: null,
     modelLabel: null,
     modelWhy: null,
+    named: null,
     modelSwitch: null,
     costUsd: 0,
     ctxPct: null,

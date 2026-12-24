@@ -8,6 +8,8 @@ What `SessionStore` writes beside the records in `agents.json`, and its file han
 - `marks.py` (`Conversations`): the `conversations` map (`daemon/room_mark/README.md`), giving
   loaded and saved records their marks.
 - `model_why.py`: the `model_why` map (`{agent id: sentence}`), why each agent runs on its model.
+- `named.py`: the `named` map (`{agent id: setup id}`), the owner's named managers
+  (`daemon/named/README.md`).
 - `needs_owner.py`: the `needs_owner` map (`{agent id: epoch s}`), also read under the key's earlier name, and the cap that keeps the
   newest 100 flagged finished records past the ordinary cap.
 

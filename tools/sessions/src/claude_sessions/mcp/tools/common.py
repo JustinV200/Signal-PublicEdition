@@ -57,6 +57,17 @@ async def call_json(call_daemon: DaemonCall, op: str, args: dict[str, Any]) -> s
     return to_json(await guarded(call_daemon(op, args)))
 
 
+def mark_owners_own(node: Any) -> Any:
+    """node with "owners_own": true when it is one of the owner's named managers.
+
+    The daemon's node says which one in `named`; this says what that means to main, plainly.
+    Anything that is not such a node comes back as it was.
+    """
+    if isinstance(node, dict) and node.get("named") is not None:
+        return {**node, "owners_own": True}
+    return node
+
+
 def to_json(data: Any) -> str:
     """Tool results are compact JSON with null fields dropped, to spare the model's context."""
     return json.dumps(_without_nulls(data), separators=(",", ":"), ensure_ascii=False)

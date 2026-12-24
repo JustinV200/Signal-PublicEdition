@@ -8,6 +8,7 @@ it accepts, `bounded()` field metadata adds numeric range checks, and
 
 import dataclasses
 import math
+import re
 import types
 import typing
 from typing import Any
@@ -19,6 +20,10 @@ MAX_KEY = "max"
 CHOICES_KEY = "choices"
 
 _NONE_TYPE = type(None)
+# A Tailscale login (`you@example.com`, `name@github`): no spaces or control characters.
+_TAILSCALE_LOGIN = re.compile(r"[!-~]{1,254}")
+# How `tailscale status` cuts a long login short; such a value never matches.
+_CUT_SHORT_ENDINGS = ("@", "...")
 
 
 class ConfigError(ValueError):
@@ -67,6 +72,24 @@ def check_device_spec(value: Any, key_path: str) -> None:
         raise ConfigError(f'{key_path}: device name is blank; use "auto" for the default')
     if isinstance(value, int) and value < 0:
         raise ConfigError(f"{key_path}: device index {value} is negative")
+
+
+def check_tailscale_login(value: str, key_path: str) -> None:
+    """Check a Tailscale login setting: "" (not set) or a whole login.
+
+    Raises:
+        ConfigError: If the value has spaces or non-ASCII characters, is too long,
+            or looks cut short.
+    """
+    if not value:
+        return
+    if not _TAILSCALE_LOGIN.fullmatch(value):
+        raise ConfigError(f"{key_path}: {value!r} is not a Tailscale login, like you@example.com")
+    if value.endswith(_CUT_SHORT_ENDINGS):
+        raise ConfigError(
+            f"{key_path}: {value!r} looks cut short; copy the whole login from"
+            " the Tailscale admin console's Users page"
+        )
 
 
 def build_section[T](section_cls: type[T], table: dict[str, Any], section_name: str) -> T:

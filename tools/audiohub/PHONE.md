@@ -17,18 +17,24 @@ Use the full voice assistant from anywhere: your audio device (a headset, or sma
    - `--bg` keeps it on across reboots until you turn it off. `--https=443` serves it at `https://<pc-name>.<tailnet>.ts.net/` with a certificate Tailscale issues.
    - If Tailscale asks you to enable HTTPS certificates or MagicDNS for the tailnet, follow the link it prints and enable them.
    - `tailscale serve status` shows what is published and the exact URL. `tailscale serve --https=443 off` stops publishing it.
-   - Only your own tailnet devices can reach it. This isn't Tailscale *Funnel*, which would publish to the public internet, so don't use Funnel for this.
+   - Devices on your tailnet, and people you share the PC with, can reach it; audiohub lets in only your own Tailscale login (step 3). This isn't Tailscale *Funnel*, which would publish to the public internet, so don't use Funnel for this.
+   - Publish it with `--https` only. `--tcp`, `--tls-terminated-tcp` or another plain forwarder (such as `ssh -L`) pass raw bytes, so the login can be faked and only the secret link protects the page. `tailscale serve status` must show only the one HTTPS entry for port 8781.
 
    *Syntax source:* the Tailscale Serve CLI reference, https://tailscale.com/kb/1242/tailscale-serve, which gives `tailscale serve [flags] <target>`, `--bg`, `--https=<port>`, `status` and `off`. **Flag:** that page's examples use targets like `localhost:3000`. The exact line above, with the `http://127.0.0.1:8781` target, is put together from its rules rather than copied from an example. If your Tailscale version rejects it, use the documented form `tailscale serve --bg localhost:8781`, then check `tailscale serve status`.
 
-3. **Tell audiohub the PC's Tailscale name.** Take the host name from the URL that `tailscale serve status` shows, for example `pc-name.tail1234.ts.net`. Put it in `tools/audiohub/audiohub.toml`:
+3. **Tell audiohub the PC's Tailscale name and your login.** Take the host name from the URL that `tailscale serve status` shows, for example `pc-name.tail1234.ts.net`. Put it in `tools/audiohub/audiohub.toml`:
 
    ```toml
    [phone]
    allowed_hosts = ["pc-name.tail1234.ts.net"]
+   owner_login = "you@example.com"
    ```
 
-   The page refuses any other host name, so this step is required.
+   `owner_login` is the Tailscale login your phone is signed in with. Copy it whole from the Users page of the Tailscale admin console (https://login.tailscale.com/admin/users); `tailscale status` can cut a long one short. A tagged device sends no login, so it's refused.
+
+   The page refuses any other host name, and through Tailscale any other login, so both lines are required. After changing them, restart `audiohub run --phone` and open the new link.
+
+   **Upgrading?** A setup without `owner_login` is now refused through Tailscale until you add that line.
 
 4. **Pair your audio device with the phone.** Disconnect it from the PC first if they connect there automatically. They must be the phone's current audio output and input.
 
@@ -51,7 +57,7 @@ Use the full voice assistant from anywhere: your audio device (a headset, or sma
 
 6. **On the phone, open `https://<pc-name>.<tailnet>.ts.net/?token=...` and tap Start.** Allow the microphone when asked, then talk as usual ("Hey Claude, ...").
    - The link sets a login cookie and drops the token from the address bar, so later you can open `https://<pc-name>.<tailnet>.ts.net/` directly, until the hub restarts.
-   - To get the link onto the phone, send it to yourself, for example in a note-to-self. Treat it like a password: anyone on your tailnet who has it can talk to Claude with your tools.
+   - To get the link onto the phone, send it to yourself, for example in a note-to-self. Treat it like a password: through Tailscale only your own login gets in, but anyone using one of your devices who has it can talk to Claude with your tools.
 
 ## Known limits
 

@@ -15,13 +15,22 @@ const stays = (commits: number) => (commits === 1 ? "it stays" : "they stay");
 /** What a failed check adds: the owner is still asked, but told what wasn't looked at. */
 export const CHECK_FAILED = "I couldn't check its worktree for unlanded commits.";
 
+/** What closing a named manager costs: its lasting chat. */
+export const NAMED_ENDS = "This ends its chat. Opening it again from Settings starts a new one.";
+
 /**
  * The confirm for closing one manager.
  *
  * @param check What the server found; null when the check failed (it still asks).
  * @param name The manager's name.
+ * @param isNamed It is one of the owner's named managers.
  */
-export function closeQuestion(check: CloseCheck | null, name: string): string {
+export function closeQuestion(check: CloseCheck | null, name: string, isNamed = false): string {
+  const words = closeBody(check, name);
+  return isNamed ? `${words} ${NAMED_ENDS}` : words;
+}
+
+function closeBody(check: CloseCheck | null, name: string): string {
   if (check === null) return `Stop ${name}? ${CHECK_FAILED}`;
   const running = check.subagentsRunning;
   const parts = [
@@ -57,11 +66,13 @@ function unlandedWords(checks: readonly CloseCheck[]): string {
  *   passed as an empty one with `failedCount` raised, so the count here is still right).
  * @param pinnedSkipped The names of inactive managers that stay because they are pinned.
  * @param failedCount How many of `checks` are stand-ins for a check that failed.
+ * @param namedNames The names among `checks` that are named managers.
  */
 export function closeAllQuestion(
   checks: readonly CloseCheck[],
   pinnedSkipped: readonly string[],
   failedCount = 0,
+  namedNames: readonly string[] = [],
 ): string {
   const count = checks.length;
   const parts = [count === 1 ? `Close ${checks[0].name}?` : `Close ${count} inactive managers?`];
@@ -78,6 +89,12 @@ export function closeAllQuestion(
     );
   if (failedCount > 0)
     parts.push(`I couldn't check ${plural(failedCount, "worktree")} for unlanded commits.`);
+  if (namedNames.length > 0)
+    parts.push(
+      namedNames.length === 1
+        ? `Closing ${namedNames[0]} ends its chat. Opening it again from Settings starts a new one.`
+        : `Closing ${namedNames.join(", ")} ends their chats. Opening them again from Settings starts new ones.`,
+    );
   if (pinnedSkipped.length > 0) parts.push(`Pinned managers stay: ${pinnedSkipped.join(", ")}.`);
   return parts.join(" ");
 }

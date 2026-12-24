@@ -17,7 +17,8 @@ Public API: `OpenCodeProfile(state_dir, command)`.
 - A private job (`LaunchSpec.private`) keeps everything OpenCode writes, its temporary and
   config files too, in its own data folder; it has only the ticked tools and no Signal MCP
   server but mail. `tests/daemon/private/test_private_files.py` checks where its text lands.
-- Every call the model makes is asked about and judged by `agents/tool_gate.py`.
+- Every call the model makes is asked about and judged by `agents/tool_gate.py`. Commands that
+  only read run without a card (`read_only/README.md`, `agents/local/readers.py`).
 - A local manager is offered only `report_progress`, `wait_for` and `cancel_wait` of the
   sessions server (`LOCAL_MANAGER_TOOLS`), and those need no card. Main gets all of it.
 - OpenCode doesn't wait for MCP servers before its first request and reports nothing about
@@ -34,9 +35,13 @@ Public API: `OpenCodeProfile(state_dir, command)`.
   repo that ships it.
 - The repo's `.mcp.json` and OpenCode config are never read; MCP servers come from this
   Signal checkout.
+- Every request to the local server names the agent (`X-Signal-Agent`, percent-encoded), so a
+  program in front of the server can show who asks. A private job sends `private` and
+  `X-Signal-Private: 1` instead of its name, and an agent whose name may be a room
+  member's words sends its role.
 - A model needs 24,000 tokens of context. An unloaded LM Studio model starts with a warning.
 - The shell can still read a secret by a route that doesn't name it. The owner's card for
-  each command is what stands there.
+  each command is what stands there; the ones that run without a card refuse the names the Read tool does, no others.
 
 Depends on: `agents` (adapter types, `acp`, `local`, `tool_gate`, `mcp_servers`), `roles`,
 `processes`, `models`, `config`, `daemon.session.errors`.

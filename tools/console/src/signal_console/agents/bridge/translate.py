@@ -2,8 +2,9 @@
 
 Pure functions: one daemon line in, the console events it becomes out, as
 (name, data) pairs. What each event looks like is in this package's README.
-Lines the page doesn't show (tool calls, context use, `dropped`) become no
-events here; the bridge acts on those itself.
+Lines the page doesn't show (context use, `dropped`, and the tool calls of
+all but named managers, see named_events.py) become no events here; the bridge
+acts on those itself.
 
 Ids follow the feed's dedupe rule (server/routes/stream.py): a whole message's
 id is made from its agent, API message id and part (and whether it was
@@ -17,6 +18,8 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+
+from signal_console.agents.bridge.named_events import tool_events, turn_end_events
 
 Event = tuple[str, dict[str, Any]]
 # Tree node keys holding local paths: the phone must never see them, and the page doesn't need them.
@@ -153,6 +156,8 @@ def _history(line: dict[str, Any]) -> list[Event]:
 
 def _delta(line: dict[str, Any]) -> list[Event]:
     data = {"id": _new_id(), "agent": line["agent"], "turnId": line.get("turn_id"), **_part(line)}
+    if line.get("named") is True:
+        data["isNamed"] = True  # A desktop shell gets these deltas, and no other agent's.
     return [("delta", data)]
 
 
@@ -243,6 +248,8 @@ _TRANSLATORS: dict[str, Callable[[dict[str, Any]], list[Event]]] = {
     "history": _history,
     "delta": _delta,
     "message": _message,
+    "tool_use": tool_events,
+    "state": turn_end_events,
     "note": _note,
     "approval": _approval,
     "approval_resolved": _approval_resolved,

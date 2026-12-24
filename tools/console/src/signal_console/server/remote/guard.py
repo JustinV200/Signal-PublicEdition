@@ -2,13 +2,15 @@
 
 The door binds 127.0.0.1 like the local server, and `tailscale serve` forwards
 the phone to it, so any local process or web page could reach it too. Every
-request, in this order (a refusal is 403, 401 or 429 and closes the connection):
+request, in this order (a refusal is 403, 401 or 429 and closes the connection,
+as does every reply of 400 or above, see app.py):
 
 1. Host must be exactly the configured `<pc>.<tailnet>.ts.net`, with or without
    its public port. That blocks DNS rebinding and pages on other local ports.
-2. The `Tailscale-User-Login` header Serve adds must equal the configured
-   login. Funnel traffic and tagged devices carry none, so an accidental Funnel
-   is refused. A local process can fake it, which is why 4 still applies.
+2. Exactly one `Tailscale-User-Login` header, the one Serve adds, must equal the
+   configured login (a doubled header is refused). Funnel traffic and tagged
+   devices carry none, so an accidental Funnel is refused. A local process can
+   fake it, which is why 4 still applies.
 3. Origin, when sent, must be `https://<host>:<public port>`; every non-GET must send it.
 4. The credential, in a header and never a cookie (cookies ignore ports, so
    audiohub's server on the same name would receive it): /api/remote/login-key
@@ -77,7 +79,12 @@ def build_phone_guard(config: RemoteConfig, sessions: SessionAuth, lock: Failure
         refusal = _refusal(request, config, sessions, lock)
         if refusal is not None:
             status, reason = refusal
-            log.warning("phone door refused %s %s: %s", request.method, request.path, reason)
+            log.warning(
+                "phone door refused %s %s: %s",
+                request.method,
+                repr(request.path[:MAX_LOGGED_CHARS]),
+                reason,
+            )
             return refuse(status, reason)
         return await handler(request)
 
@@ -107,9 +114,11 @@ def _refusal(
     if request.host not in config.allowed_hosts:
         _log_observed("Host", request.host)
         return 403, "this door only answers to the PC's Tailscale name"
-    login = request.headers.get(IDENTITY_HEADER)
+    logins = request.headers.getall(IDENTITY_HEADER, [])
+    login = ", ".join(logins) if logins else None
     # Not a secret, but the constant-time compare also fails (never raises) on a non-UTF-8 header.
-    if not secrets_match(login or "", config.login):
+    # A doubled header is refused: only Serve's single one counts.
+    if len(logins) != 1 or not secrets_match(logins[0], config.login):
         _log_observed(IDENTITY_HEADER, login)
         return 403, "this door only answers to the owner's Tailscale login"
     origin = request.headers.get("Origin")

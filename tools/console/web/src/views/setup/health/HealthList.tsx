@@ -1,13 +1,12 @@
 // A health list: one row per check, each a mark, a name and words (the state's
-// label, then what the check found), and the row's button on the right. A row
-// with a fix shows it underneath in words, with the exact command and Copy
+// label, then what the check found), and the row's button on the right (HealthRow).
+// A row with a fix shows it underneath in words, with the exact command and Copy
 // (HealthFix). Settings' CONSOLE and TOOLS groups and the wizard's summary all
 // render through it; the caller adds the buttons, if any (ToolHealthList adds
 // a tool's). A caller can also put things after the name (renderAfterName).
 import type { ReactNode } from "react";
-import { Mark } from "../../../ui";
 import styles from "./health.module.css";
-import { HealthFix } from "./HealthFix";
+import { HealthRow } from "./HealthRow";
 import type { HealthItem } from "./healthWords";
 
 interface HealthListProps {
@@ -25,25 +24,13 @@ export function HealthList({ items, renderAfterName, renderAction, renderBelow }
   return (
     <ul className={styles.list}>
       {items.map((item) => (
-        <li key={item.key} className={styles.row}>
-          <span className={`${styles.mark} ${styles[`tone_${item.tone}`]}`} aria-hidden="true">
-            <Mark shape={item.look.mark} />
-          </span>
-          <span className={styles.name}>
-            {item.name}
-            {renderAfterName?.(item)}
-          </span>
-          <span className={styles.words}>
-            <strong>{item.look.label}</strong>
-            {item.words && ` · ${item.words}`}
-            {item.note && <span className={styles.note}> [{item.note}]</span>}
-          </span>
-          <span className={styles.controls}>{renderAction?.(item)}</span>
-          {(item.fix || item.command) && (
-            <HealthFix fix={item.fix} command={item.command} className={styles.fix} />
-          )}
-          {renderBelow && <div className={styles.below}>{renderBelow(item)}</div>}
-        </li>
+        <HealthRow
+          key={item.key}
+          item={item}
+          afterName={renderAfterName?.(item)}
+          controls={renderAction?.(item)}
+          below={renderBelow && (renderBelow(item) ?? null)}
+        />
       ))}
     </ul>
   );

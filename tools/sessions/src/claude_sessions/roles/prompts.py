@@ -45,13 +45,25 @@ IMPLEMENTER_MODEL_PLACEHOLDER = "{implementer_model}"
 MODEL_CEILING_PLACEHOLDER = "{model_ceiling}"
 HELPERS_PLACEHOLDER = "{helpers}"
 
+# Before the owner's own instructions for a manager they set up by name.
+OWNER_SET_UP_TEXT = (
+    "\n\n# Your owner set you up\n\n"
+    "You are a lasting manager the owner set up and talks to directly. You have no single job "
+    "from main: wait for the owner's messages and answer them. Only report progress on work "
+    "that takes several steps. Where the owner's instructions below differ from the text above, "
+    "they win.\n\n"
+)
 
-def role_prompt(role: str | None, agent_id: str | None) -> str | None:
+
+def role_prompt(
+    role: str | None, agent_id: str | None, instructions: str | None = None
+) -> str | None:
     """The text to append to a role's system prompt.
 
     Args:
         role: "main", "manager", "adopted", or None.
         agent_id: The agent's managed id, written into the text so it can name itself.
+        instructions: The owner's own text for a named manager; None for any other agent.
 
     Returns:
         The prompt, or None for a role without one.
@@ -63,7 +75,7 @@ def role_prompt(role: str | None, agent_id: str | None) -> str | None:
     if file_name is None:
         return None
     text = files(__package__).joinpath(file_name).read_text(encoding="utf-8")
-    return (
+    text = (
         text.replace(AGENT_ID_PLACEHOLDER, agent_id or "unknown")
         .replace(SESSIONS_PROJECT_PLACEHOLDER, str(TOOL_ROOT))
         .replace(LIFE_DIR_PLACEHOLDER, str(REPO_ROOT / "life"))
@@ -71,6 +83,10 @@ def role_prompt(role: str | None, agent_id: str | None) -> str | None:
         .replace(MODEL_CEILING_PLACEHOLDER, ceiling_words())
         .replace(HELPERS_PLACEHOLDER, _helpers())
     )
+    if role != MANAGER_ROLE or instructions is None:
+        return text
+    # After the placeholders, so braces in the owner's text stay as typed.
+    return f"{text}{OWNER_SET_UP_TEXT}{instructions}"
 
 
 def _helpers() -> str:

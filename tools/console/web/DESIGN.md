@@ -52,7 +52,7 @@ The token contract (every token, its role, what High contrast overrides, and the
 
 - **Home** (`shell/home`): the agent tree beside one sheet: the agent's head (Start / Restart / Clear), a scrolling body, and the composer. The body holds the pinned stack (every waiting approval, the open question, then the brief's Needs you list) above the log. The log shows only the shown agent's rows, day dividers, the thinking radar from a send until the reply starts, and the reply still streaming; a reply that arrives while you are scrolled up shows the `N new` pill. The composer sends to the shown agent (`Stop & send` while it is mid-turn); its Skills dropdown and the `/` menu pick a skill.
 - **Tool pages** (`toolpages`): each tool's own page in a shared frame (status head, the tool's view, a chat strip that asks Main about it, a side form for its settings). A tool tab's words come from the page.
-- **Settings** (`settings`): sections in order: Tools (switches and health; the setup wizard in the `setup` view), Skills, Appearance, Models, Full auto, Advanced (updates, Away, console health, devices, header usage).
+- **Settings** (`settings`): sections in order: Tools (switches and health; the setup wizard in the `setup` view), Skills, Appearance, Models, Named managers, Full auto, Advanced (updates, Away, console health, devices, header usage).
 - **Help and the tour** (`shell/help`, `shell/tour`): Help lists what each tab does and the keys; the tour walks Home, the first tool tab and Settings.
 - **Questions** (`questions`): a non-modal dialog, in Home's pinned stack or docked bottom right of `main` on other pages.
 

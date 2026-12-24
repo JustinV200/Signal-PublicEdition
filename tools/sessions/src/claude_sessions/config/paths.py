@@ -3,7 +3,8 @@
 The state folder (`tools/sessions/.state/`, gitignored) holds the daemon's
 agent records (`agents.json`; `sessions.json` is their old name, migrated on
 start), the local full-auto switch (`full-auto.json`), throttled mode
-(`throttled-mode.json`), its IPC token and the background daemon's log.
+(`throttled-mode.json`), the owner's list of read-only commands
+(`read-only-commands.json`), its IPC token and the background daemon's log.
 Settings may point it elsewhere (tests do), so everything else takes the
 folder as a parameter. The voice hub's token is written by tools/audiohub.
 """
@@ -103,6 +104,18 @@ def throttled_mode_file(state_dir: Path) -> Path:
         The path of `throttled-mode.json` inside it.
     """
     return state_dir / THROTTLED_MODE_FILE_NAME
+
+
+def read_only_file(state_dir: Path) -> Path:
+    """Where the owner's list of read-only commands is kept (read_only.ListedCommands).
+
+    Args:
+        state_dir: The tool's state folder.
+
+    Returns:
+        The path of `read-only-commands.json` inside it.
+    """
+    return state_dir / "read-only-commands.json"
 
 
 def daemon_log_file(state_dir: Path) -> Path:

@@ -45,6 +45,7 @@ from claude_sessions.config import (
     daemon_token_file,
     full_auto_file,
     private_file,
+    read_only_file,
     sessions_file,
     throttled_mode_file,
 )
@@ -61,6 +62,7 @@ from claude_sessions.daemon.session import SessionStore, migrate_sessions_file
 from claude_sessions.daemon.throttled_mode import ThrottledMode
 from claude_sessions.daemon.waits import SchedulerLink, WaitRegistry
 from claude_sessions.models import Source
+from claude_sessions.read_only import ListedCommands
 from claude_sessions.repos import find_transcript_cwd
 
 logger = logging.getLogger(__name__)
@@ -104,6 +106,7 @@ async def serve(
         waits=WaitRegistry(settings.state_dir, SchedulerLink()),
         owner_starts=OwnerStarts(),
         throttled_mode=ThrottledMode(throttled_mode_file(settings.state_dir)),
+        listed_commands=ListedCommands(read_only_file(settings.state_dir)),
     )
     manager = SessionManager(deps)
     shutdown_requested = asyncio.Event()

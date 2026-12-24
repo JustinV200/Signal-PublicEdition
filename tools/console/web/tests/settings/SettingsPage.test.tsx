@@ -29,6 +29,7 @@ describe("SettingsPage", () => {
         "Skills",
         "Appearance",
         "Models",
+        "Named managers",
         "Full auto",
         "Advanced",
         "Console health",

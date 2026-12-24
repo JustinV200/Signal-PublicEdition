@@ -214,3 +214,14 @@ async def test_list_live_hides_a_removed_marked_conversation(
 
     assert SECRET not in json.dumps(row) and "cwd" not in row
     assert SECRET in json.dumps(await daemon.call("list_live"))  # The console sees it.
+
+
+async def test_a_launch_gets_the_name_unless_it_may_be_a_rooms(
+    fake_adapter_daemon, repo: Path
+) -> None:
+    daemon = fake_adapter_daemon
+    await start_manager(daemon, repo, name="builder")
+    assert daemon.adapter.sessions[-1].spec.name == "builder"
+
+    await start_manager(daemon, repo, name=SECRET, room_text=ROOM)
+    assert daemon.adapter.sessions[-1].spec.name == ""

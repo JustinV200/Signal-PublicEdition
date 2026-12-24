@@ -85,6 +85,7 @@ async def _cancel_as_another_agent(daemon, manager: dict, made: dict) -> None:
 
 async def _remove_agent(daemon, manager: dict, made: dict) -> None:
     await daemon.call("remove_agent", id=manager["id"])
+    await daemon.until(lambda: not daemon.scheduler.items)  # Deleted in the background.
 
 
 async def _restart(daemon, manager: dict, made: dict) -> None:
@@ -269,3 +270,18 @@ async def test_edit_wait_args_are_checked(daemon, repo: Path) -> None:
     for args in ({"id": "not-an-id", "what": "x"}, {"id": made["id"], "what": "x" * 301}):
         with pytest.raises(ProtocolError):  # Checked by the op's spec before the call is sent.
             await daemon.call("edit_wait", **args)
+
+
+async def test_a_wait_cancelled_before_its_agent_was_told_says_nothing(daemon, repo: Path) -> None:
+    first, _ = await _manager_waiting(daemon, repo)
+    second = await daemon.call("create_manager", repo=str(repo), prompt="build it")
+    await daemon.call("add_wait", agent=second["id"], what=WHAT, in_minutes=AN_HOUR)
+    daemon.scheduler.items.clear()
+    waits, told = daemon.manager.waits, []
+
+    async def tell(agent_id: str, prompt: str) -> None:
+        told.append(agent_id)
+        waits.cancel_for_agent(second["id"])
+
+    await waits.refresh(tell)
+    assert told == [first["id"]]

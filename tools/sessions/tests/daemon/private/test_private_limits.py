@@ -9,8 +9,10 @@ from support.records import make_record
 from claude_sessions.agents import ToolCall
 from claude_sessions.agents.claude.secret_rules import SECRET_DENY_RULES
 from claude_sessions.approvals import AutoAllower
+from claude_sessions.daemon.session import AgentRole
 from claude_sessions.daemon.session.approval_gate import ApprovalGate
 from claude_sessions.daemon.session.private.job import PrivateJob
+from claude_sessions.read_only import ListedCommands
 from claude_sessions.roles import private_limits
 
 
@@ -42,6 +44,46 @@ async def test_shell_asks_under_full_auto() -> None:
     assert approver.allowed == []
     assert command in approver.asked[0].description  # The whole command, to judge it by.
     assert [note.text for note in notes] == ["A private job needs you."]
+
+
+@pytest.mark.asyncio
+async def test_a_listed_command_runs_unasked_but_never_for_a_room(tmp_path) -> None:
+    (tmp_path / "list.json").write_text('{"commands": ["/opt/tool look"]}')
+    listed = ListedCommands(tmp_path / "list.json")
+    call, other = (ToolCall("Bash", {"command": c}, None) for c in ("/opt/tool look", "/opt/tool"))
+
+    async def is_unasked(change: dict, asked_call: ToolCall = call) -> bool:
+        record = make_record(1)
+        for name, value in change.items():
+            setattr(record, name, value)
+        approver, notifier = _FullAuto(), SimpleNamespace(post=lambda note: None)
+        gate = ApprovalGate(record, approver, notifier, lambda state: None, None, listed)
+        is_allowed = await gate.decide(asked_call)
+        return is_allowed and not approver.asked and not approver.allowed
+
+    assert await is_unasked({})
+    assert await is_unasked({"private": PrivateJob(())})
+    assert not await is_unasked({"private": PrivateJob(("shell",))}, other)
+    assert not await is_unasked({"room_policy": {"mode": "full_trust"}})
+
+
+@pytest.mark.parametrize(
+    ("change", "told"),
+    [
+        ({}, ("/opt/tool look", "/opt/tool look *")),
+        ({"private": PrivateJob(())}, ("/opt/tool look",)),
+        ({"role": AgentRole.MAIN}, ()),
+        ({"role": AgentRole.ROOM_AGENT}, ()),
+        ({"room_policy": {"mode": "secure"}}, ()),
+    ],
+)
+def test_agents_are_told_only_of_commands_they_may_run(tmp_path, change, told) -> None:
+    (tmp_path / "list.json").write_text('{"commands": ["/opt/tool look", "/opt/tool look *"]}')
+    record = make_record(1)
+    for name, value in change.items():
+        setattr(record, name, value)
+    listed = ListedCommands(tmp_path / "list.json")
+    assert ApprovalGate(record, None, None, None, None, listed).told_commands == told
 
 
 def test_only_what_was_ticked_is_allowed() -> None:

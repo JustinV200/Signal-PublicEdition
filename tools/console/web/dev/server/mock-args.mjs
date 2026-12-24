@@ -76,6 +76,8 @@
 //                                               # lines; --skills-incomplete: a review with no Approve;
 //                                               # also --skills-many,
 //                                               # --skills-keys N, --skills-large (all in skills/mock-skills.mjs)
+//   node dev/mock-server.mjs --named some     # Settings > Named managers: none (default) | some | unreadable |
+//                                               # unreadable-nocopy | in-use (settings/mock-named)
 //   node dev/mock-server.mjs --port 8795     # screen checks: 8790 is the real console's port
 //   node dev/mock-server.mjs --theme quiet-desk --high-contrast --full-auto --main-stopped  # agents and look (mock-agents)
 //   node dev/mock-server.mjs --commands-unsupported  # /context greyed (mock-commands); also

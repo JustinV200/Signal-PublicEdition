@@ -6,6 +6,7 @@ The local model server: LM Studio, Ollama, llama.cpp or another OpenAI-compatibl
 - `list_local(url)`: the `LocalModel`s there (`id`, `context`, `has_tools`, `digest`, `format`, `is_loaded`). Raises `ModelRefused` for the address and `EndpointDown` (a sentence) for a down, slow or broken server. It only reads: nothing it asks makes a server load a model.
 - `read_server(url)`: `Listing(models, unnameable, unreadable, server)`, `server` being `lm_studio`, `ollama`, `llama_cpp` (it answers `/props`) or `unknown`. `unnameable` are the ids no model string can hold (`parse_ref` allows `@` and llama.cpp's absolute paths) and `unreadable` the Ollama models whose `/api/show` failed; `catalog` turns both into warnings. An entry with no id is skipped silently.
 - `is_open_to_network(url)`: whether the port also answers on one of this PC's own non-loopback addresses (a bare TCP connect; no other machine is touched).
+- `is_reader(command, folder)` (`readers.py`): whether a local agent's shell command only reads files in its folder, so `ToolGate` runs it unasked. One plain `pwd`, `ls`, `cat`, `head`, `tail`, `wc`, `grep` or `rg` with options it knows, on paths that stay in the folder and aren't secret. A search or `ls -R` passes only when nothing in the folder is secret or a private job's (`.env.example` and what is in `.git` aren't looked at), and the folder holds at most 50,000 files and folders. No git: it runs programs a repo's settings name.
 - Requests (`fetch.py`) follow no redirect, use no proxy, wait 3 s each (10 s for a whole listing) and read at most 2 MB.
 - Left out: cloud models (`:cloud`, `-cloud`, `remote_host`, `remote_model`), names `parse_ref` refuses, embedding models and models the server says have no tools.
 - Server kinds, asked in this order:
@@ -14,4 +15,4 @@ The local model server: LM Studio, Ollama, llama.cpp or another OpenAI-compatibl
   - Others: ids from `/v1/models`, context from llama.cpp's `n_ctx` (`/props`), `has_tools` False and `is_loaded` None (they don't say).
 - Context unknown: 8192. Never more than 131072.
 
-Depends on: `models` (`parse_ref`, `ModelRefused`), `psutil` (this PC's addresses), the standard library.
+Depends on: `agents.secret_paths`, `models` (`parse_ref`, `ModelRefused`), `psutil` (this PC's addresses), the standard library.

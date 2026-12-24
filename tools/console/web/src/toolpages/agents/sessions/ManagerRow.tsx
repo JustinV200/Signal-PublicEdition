@@ -1,19 +1,22 @@
 // One manager as a task row (ds3 agents spec 1): tag, name and percent; what the owner
 // has to do; the next step; worktree, branch, model, cost and context; its subagents
 // behind an `N subagents` toggle. The bottom hairline is the progress bar; a needs-you row has a `!` and a
-// 2px left rule besides its word and mark. Everything shown is a text node.
+// 2px left rule besides its word and mark. Everything shown is a text node. Right-click copies
+// its context for another agent; a failed one also has a button for that.
 import { useState } from "react";
 import type { CSSProperties } from "react";
 import { restartAgent } from "../../../api";
-import { MarkLine, SubagentFold } from "../../../agents";
+import { agentContext, MarkLine, SubagentFold } from "../../../agents";
 import { modelText } from "../../../agents/model";
-import { agentLook, costWords, subagentStateLook } from "../../../agents/stateWords";
+import { agentLook, costWords } from "../../../agents/stateWords";
+import { CopyContextButton, useCopyContext } from "../../../context";
 import { useStore } from "../../../state";
 import { Button, Mark } from "../../../ui";
 import { CtxMeter } from "./CtxMeter";
 import { TASK_LOOKS } from "./deriveTask";
 import type { DerivedTask } from "./deriveTask";
 import styles from "./sessions.module.css";
+import { SubagentLine } from "./SubagentLine";
 
 const MAX_PCT = 100;
 
@@ -26,6 +29,9 @@ export function ManagerRow({ task }: { task: DerivedTask }) {
   const look = TASK_LOOKS[status];
   const isNeeds = status === "needs_you";
   const hasFailed = node.state === "error" && !node.waitsTurn;
+
+  const info = () => agentContext(node, { next, worktree: details?.worktree });
+  const context = useCopyContext(info);
 
   const restart = async () => {
     setIsRestarting(true);
@@ -49,8 +55,10 @@ export function ManagerRow({ task }: { task: DerivedTask }) {
   return (
     <li
       className={`${styles.row} ${isNeeds ? styles.needs : ""}`}
+      onContextMenu={context.onContextMenu}
       style={{ "--pct": `${Math.min(MAX_PCT, pct)}%` } as CSSProperties}
     >
+      {context.menu}
       <div className={styles.line1}>
         <span className={styles.tag}>
           {isNeeds && <span aria-hidden="true">! </span>}
@@ -102,6 +110,11 @@ export function ManagerRow({ task }: { task: DerivedTask }) {
             </span>
           )}
         </span>
+        {hasFailed && (
+          <span className={styles.help}>
+            <CopyContextButton info={info} />
+          </span>
+        )}
         {restartError && <span className={styles.failed}>failed: {restartError}</span>}
         <SubagentFold
           agentId={node.id}
@@ -110,25 +123,9 @@ export function ManagerRow({ task }: { task: DerivedTask }) {
           buttonClassName={styles.subsToggle}
           listClassName={styles.subs}
         >
-          {node.subagents.map((sub) => {
-            const subLook = subagentStateLook(sub.state);
-            return (
-              <li key={sub.id}>
-                <span aria-hidden="true">└</span>
-                <span>{sub.kind}</span>
-                <span aria-hidden="true">·</span>
-                <span className={styles.subState}>
-                  <Mark shape={subLook.shape} /> {subLook.word}
-                </span>
-                {sub.progress && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{sub.progress}</span>
-                  </>
-                )}
-              </li>
-            );
-          })}
+          {node.subagents.map((sub) => (
+            <SubagentLine key={sub.id} agent={node} sub={sub} />
+          ))}
         </SubagentFold>
       </div>
     </li>

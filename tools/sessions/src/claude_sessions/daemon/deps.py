@@ -17,6 +17,7 @@ from claude_sessions.daemon.questions import QuestionRouter
 from claude_sessions.daemon.session import SessionStore
 from claude_sessions.daemon.throttled_mode import ThrottledMode
 from claude_sessions.daemon.waits import WaitRegistry
+from claude_sessions.read_only import ListedCommands
 
 # Finds the folder an existing Claude session ran in (repos.find_transcript_cwd).
 FindTranscriptCwd = Callable[[str], Path | None]
@@ -42,6 +43,7 @@ class ManagerDeps:
         owner_starts: The owner_start requests and their confirm window; None in a daemon
             built without it, where the owner ops refuse.
         throttled_mode: Lets fewer agents work at once (the throttled_mode op sets it).
+        listed_commands: The owner's read-only commands, which run without asking.
     """
 
     store: SessionStore
@@ -56,3 +58,4 @@ class ManagerDeps:
     waits: WaitRegistry | None = None
     owner_starts: OwnerStarts | None = None
     throttled_mode: ThrottledMode = field(default_factory=ThrottledMode)
+    listed_commands: ListedCommands = field(default_factory=ListedCommands)

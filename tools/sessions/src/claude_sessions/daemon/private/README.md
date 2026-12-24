@@ -8,6 +8,8 @@ reach another agent, a cloud model, the brief, a log or the backup.
   waits its turn: hold it there, or in memory only.
 - One agent: no helpers and no Signal MCP servers (`roles/private_limits.py` lists its tools).
   Shell, web and mail are off unless ticked, and every shell call asks, full auto or not.
+  The exception is a command that only reads (`read_only/README.md`, `agents/local/readers.py`): it needs no tick and
+  doesn't ask. A listed command with a `*` isn't one here, as its word could carry the job's text.
 - Local only: `models/rules.py` refuses any other source; `session/private/launch.py` checks
   the model against the server at every start and switch. No fallback.
 - Who sees it (`hide.py`): the console sees all. A named sender sees id, role, parent, state

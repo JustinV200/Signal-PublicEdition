@@ -112,13 +112,14 @@ def _is_watched(session: ManagedSession) -> bool:
     """A manager or helper still on its first, local model, with a process or a failure.
 
     One switching models is left alone: the switch decides what it runs on. A private job
-    is never moved or sent again by itself: its edits may already be made. Nor is one that may
-    not have got its first message: the owner decides.
+    is never moved or sent again by itself: its edits may already be made. Nor is a manager the
+    owner set up by name, or one that may not have got its first message: the owner decides.
     """
     record = session.record
     return (
         record.role in (AgentRole.MANAGER, AgentRole.HELPER)
         and not record.is_private
+        and not record.named
         and not record.room_policy
         and record.work.moved_from is None
         and not record.work.is_waiting

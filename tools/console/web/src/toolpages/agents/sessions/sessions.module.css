@@ -112,6 +112,7 @@
 .next,
 .meta,
 .failed,
+.help,
 .subs,
 .line1 .mark {
   grid-column: 2 / -1;
@@ -201,6 +202,7 @@
   .next,
   .meta,
   .failed,
+  .help,
   .subsToggle,
   .subs,
   .line1 .mark {

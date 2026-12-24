@@ -3,6 +3,7 @@
 // how many parts and the next run, then flags with a mark and words (never colour alone). The
 // parts are the ordinary rows; their list is always rendered (hidden while closed) so
 // `aria-controls` resolves. Every string from a tool is a text node, never HTML.
+import { CopyContextButton } from "../../../../../context";
 import { Mark } from "../../../../../ui";
 import { countWords, groupLineTwo, groupPlan } from "../../data/groups";
 import type { ToolGroup } from "../../data/groups";
@@ -11,6 +12,7 @@ import { queuedNote } from "../hooks/queuedNote";
 import styles from "../list.module.css";
 import { ScheduleRow } from "../ScheduleRow";
 import type { ScheduleRowProps } from "../ScheduleRow";
+import { scheduleContext } from "../scheduleContext";
 import { SourceTag } from "../SourceTag";
 import { GroupButtons } from "./GroupButtons";
 import g from "./groups.module.css";
@@ -88,6 +90,9 @@ export function ToolGroupRow({ group, isOpen, onToggle, pinnedKey, ...rest }: To
             <span key={part.key} className={styles.failLine}>
               <Mark shape="cross" />
               failed: {displayName(part)}: {actions.failed.get(part.key)}
+              <CopyContextButton
+                info={() => scheduleContext(part, rest.platform, actions.failed.get(part.key))}
+              />
             </span>
           ))}
       </div>

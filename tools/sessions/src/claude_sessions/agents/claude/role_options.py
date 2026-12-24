@@ -51,6 +51,9 @@ def role_option_fields(
     agent_id: str | None,
     room: RoomPolicy | None = None,
     log_call: CallLogger | None = None,
+    listed: str = "",
+    *,
+    instructions: str | None = None,
 ) -> dict[str, Any]:
     """The ClaudeAgentOptions fields that depend on the agent's role.
 
@@ -59,6 +62,8 @@ def role_option_fields(
         agent_id: The agent's managed id, for its prompt.
         room: A room agent's policy (mode, picks, folder); None for any other role.
         log_call: Records the calls room full auto allows; without it they are refused.
+        listed: What the agent is told of the owner's read-only commands; no room's agent is.
+        instructions: LaunchSpec.instructions, for a named manager's prompt.
 
     Returns:
         system_prompt, tools (None: the CLI's default set), allowed_tools,
@@ -68,8 +73,9 @@ def role_option_fields(
         return _room_fields(role, room, agent_id, log_call)
     limits = limits_for(role)
     builtin_tools = limits.builtin_tools
+    about = "\n\n".join(filter(None, (role_prompt(role, agent_id, instructions), listed)))
     return {
-        "system_prompt": _system_prompt(role_prompt(role, agent_id)),
+        "system_prompt": _system_prompt(about),
         "tools": None if builtin_tools is None else list(builtin_tools),
         "allowed_tools": list(limits.auto_approved),
         "disallowed_tools": list(limits.refused),

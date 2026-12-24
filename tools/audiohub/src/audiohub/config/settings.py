@@ -9,7 +9,7 @@ and fields declared with `one_of()` are checked against their allowed values.
 from dataclasses import dataclass, field
 
 from audiohub.config.paths import BRIEF_AWAY_PATH, SLEEPMODE_STATE_PATH
-from audiohub.config.validation import bounded, check_device_spec, one_of
+from audiohub.config.validation import bounded, check_device_spec, check_tailscale_login, one_of
 
 # Values accepted by [music] backend. "auto" = Spotify Web API, falling back to
 # the system's media controls (Windows media session, or MPRIS on Linux) for
@@ -140,7 +140,9 @@ class PhoneSettings:
 
     The server always binds 127.0.0.1; Tailscale Serve proxies the phone to it.
     `allowed_hosts` are the extra Host/Origin names accepted besides localhost,
-    normally this PC's MagicDNS name (e.g. "pc.tail1234.ts.net"). `echo_tail_s`
+    normally this PC's MagicDNS name (e.g. "pc.tail1234.ts.net"). `owner_login`
+    is the owner's Tailscale login (e.g. "you@example.com"), the only one let in
+    through Tailscale; "" lets none in. `echo_tail_s`
     replaces `audio.echo_tail_s` in phone mode, since the phone's network and
     Bluetooth output lag more than the PC's, and `audio.reply_after_s` moves
     by the difference.
@@ -148,7 +150,16 @@ class PhoneSettings:
 
     port: int = bounded(8781, minimum=1, maximum=65535)
     allowed_hosts: tuple[str, ...] = ()
+    owner_login: str = ""
     echo_tail_s: float = bounded(2.5, minimum=0.0, maximum=10.0)
+
+    def __post_init__(self) -> None:
+        """Reject an `owner_login` that could never match a Tailscale login.
+
+        Raises:
+            ConfigError: If `owner_login` is malformed or cut short.
+        """
+        check_tailscale_login(self.owner_login, "phone.owner_login")
 
 
 @dataclass(frozen=True)

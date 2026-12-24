@@ -6,6 +6,7 @@ from signal_console.models.choices_writer import (
     ChoiceError,
     ChoiceRefused,
     is_local_model,
+    is_model,
     write_choice,
 )
 from signal_console.models.files import ModelFiles
@@ -37,6 +38,7 @@ __all__ = [
     "apply_pick",
     "confirm_row",
     "is_local_model",
+    "is_model",
     "models_state",
     "pick_options",
     "read_rows",

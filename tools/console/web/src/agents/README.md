@@ -9,10 +9,11 @@ The agent components the desktop page's Chat and the phone page's Chat share (sp
 - `approval/`: the Allow/Deny cards (`ApprovalCard`, one card; `ApprovalList`, every waiting card, whichever agent asked); see its README.
 - `mark/`: the room mark on the head, the tree rows and the approval and question cards; see its README.
 - `fold/`: `SubagentFold`, the toggle and list of an agent's subagents, shared with the Agents page's manager rows; see its README.
+- `agentContext.ts`: what Copy context (`context`) says about an agent and a subagent: right-click on the head, a tree row or a task row, and a button beside an agent's error. A private job's, and that of an agent that may have read a room's text, has none of its words.
 - `LiveReplies.tsx`: the shown agent's parts mid-reply as growing markdown, marked `writing…`; the finished message replaces each (`LiveReply` renders one).
 - `ThinkingLine.tsx` (props `last`, `agentId`): the radar under a conversation from the owner's send until the first streamed word or reply, `Thinking…` or `Queued: <agent> is busy`; gone on stream, reply or failure. `state`'s `thinkingPhase` holds the rule.
 - `StateLabel.tsx` and `stateWords.ts`: a state as a word, a shape and a tone (colour only repeats the word and shape), the inactive look (`activityLook`), and cost in dollars; the error line and the ctx and Clear tooltips.
 - `useAgentCall.ts`: a control's request: in flight, and its failure in words; a 401 signs the page out.
 - `agents.module.css`: the layout, after the Quiet Desk direction.
 
-Public API: `index.ts` (`AgentTree`, `AgentHead`, `ApprovalCard`, `ApprovalList`, `MarkLine`, `MarkBlock`, `CardMarkNote`, `cardNote`, `SubagentFold`, `LiveReplies`, `ThinkingLine`, `useAgentCall` (the question dialog reuses it); `LiveReply` is imported from its file by the tests). Depends on `api`, `state`, `markdown`, `rooms`, `time` and `ui`.
+Public API: `index.ts` (`AgentTree`, `AgentHead`, `ApprovalCard`, `ApprovalList`, `MarkLine`, `MarkBlock`, `CardMarkNote`, `cardNote`, `SubagentFold`, `LiveReplies`, `ThinkingLine`, `agentContext`, `subagentContext`, `missingMainContext`, `useAgentCall` (the question dialog reuses it); `LiveReply` is imported from its file by the tests). Depends on `api`, `context`, `state`, `markdown`, `rooms`, `time` and `ui`.

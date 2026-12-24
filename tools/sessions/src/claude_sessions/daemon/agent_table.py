@@ -21,6 +21,8 @@ from claude_sessions.daemon.private.table import PrivateTable, note_restart
 from claude_sessions.daemon.records import demote_extra_mains
 from claude_sessions.daemon.room_text import RoomTable
 from claude_sessions.daemon.session import (
+    CLOSING_WORDS,
+    WAIT_MARKER,
     AgentRole,
     ManagedSession,
     SessionDeps,
@@ -70,7 +72,10 @@ class AgentTable(TableDeps, RoomTable, NeedsOwner, HelperTable, PrivateTable):
             usage_reporter=self._usage_reporter,
             throttled_mode=deps.throttled_mode,
             private_root=deps.store.private_root,
+            is_closing=lambda: self.is_closing,
+            listed_commands=deps.listed_commands,
         )
+        self.is_closing = False  # Set for good by stop_all.
         self._sessions: dict[str, ManagedSession] = {}
         # The owner's own starts (daemon.owner_start); None in a daemon built without them.
         self.owner_starts = deps.owner_starts
@@ -83,6 +88,22 @@ class AgentTable(TableDeps, RoomTable, NeedsOwner, HelperTable, PrivateTable):
     def _waits_of(self, agent_id: str) -> list[dict[str, Any]]:
         """The agent's open waits for its node; none in a daemon built without waits."""
         return self._deps.waits.views(agent_id) if self._deps.waits is not None else []
+
+    def cancel_waits(self, agent_id: str) -> int:
+        """End the agent's waits; returns how many (0 in a daemon built without waits)."""
+        waits = self._deps.waits
+        return waits.cancel_for_agent(agent_id) if waits is not None else 0
+
+    async def settle_wait(self, session: ManagedSession, message: str) -> None:
+        """For a named manager's fired wait: let one still being made get its id, so
+        expects_wait can tell. Call it outside the agent's lock: a Stop or new chat goes on."""
+        is_wait = session.record.named and message.startswith(WAIT_MARKER)
+        if is_wait and self._deps.waits is not None:
+            await self._deps.waits.settle(session.record.id, message)
+
+    def expects_wait(self, agent_id: str, message: str) -> bool:
+        """Whether a fired wait's message is one the agent still waits for (daemon.waits)."""
+        return self._deps.waits is None or self._deps.waits.expects(agent_id, message)
 
     def load(self) -> None:
         """Restore records from the store, marking formerly live sessions stopped."""
@@ -222,13 +243,28 @@ class AgentTable(TableDeps, RoomTable, NeedsOwner, HelperTable, PrivateTable):
         sessions = sorted(self._sessions.values(), key=lambda s: s.record.updated_at, reverse=True)
         return [session_summary(session) for session in sessions]
 
+    def refuse_closing(self) -> None:
+        """Refuse to start or make an agent while the daemon stops.
+
+        Raises:
+            SessionError: stop_all has begun.
+        """
+        if self.is_closing:
+            raise SessionError(CLOSING_WORDS)
+
     async def stop_all(self) -> None:
-        """Stop every live session, then send the last usage reports (daemon shutdown)."""
+        """Stop every live session, then send the last usage reports (daemon shutdown).
+
+        No process starts from here on (ManagedSession.launch refuses).
+        """
+        self.is_closing = True
         self.throttled_mode.close()  # First, so an agent that stops doesn't start a waiting one.
         self.cancel_helper_waits()
         # A held one too: between two processes it isn't live, and must not start one after.
         live = [s for s in self._sessions.values() if s.is_live or s.hold is not None]
         await asyncio.gather(*(session.stop(keeps_first=True) for session in live))
+        if self._deps.waits is not None:
+            await self._deps.waits.close()
         await self.close_usage_reports()
 
     async def close_usage_reports(self) -> None:

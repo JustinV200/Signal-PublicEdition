@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from claude_sessions.daemon.lifecycle.reload import RELOAD_PROMPT
 from claude_sessions.daemon.lifecycle.restart import RESTART_PROMPT, launch_fresh
 from claude_sessions.daemon.session import (
+    WAIT_MARKER,
     ManagedSession,
     SessionError,
     SessionState,
@@ -22,8 +23,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# How every message Signal itself sends an agent starts (waits, helpers' reports).
-_SIGNAL_START = "[Signal"
+# How every message the daemon or the scheduler sends an agent by itself starts: the daemon's
+# notes, helpers' reports, fired waits and schedules (scheduler actions/prompt_main.py). Never
+# just "[Signal": the owner's own messages start so too ("[Signal console, phone] <name>: ...").
+SIGNAL_STARTS = ("[Signal] ", "[Signal helper ", f"{WAIT_MARKER} ", "[Signal schedule] ")
 STOPPED_WHILE_SENDING = "Signal stopped while sending it its first message."
 
 
@@ -47,7 +50,7 @@ def start_saved(manager: "SessionManager", session: ManagedSession, prompt: str 
     extra = [] if prompt in ("", RESTART_PROMPT, RELOAD_PROMPT) else [prompt]
     if not record.is_sending_first:
         texts = [*record.first_prompts, *extra]
-    elif extra and not prompt.startswith(_SIGNAL_START):
+    elif extra and not prompt.startswith(SIGNAL_STARTS):
         texts = extra
     else:
         raise SessionError(maybe_sent_words(record))

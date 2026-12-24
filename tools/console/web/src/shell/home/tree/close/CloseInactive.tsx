@@ -73,6 +73,7 @@ export function CloseInactive({ managers }: { managers: readonly AgentNode[] }) 
       candidates.map(({ node, check }) => check ?? emptyCheck(node.name)),
       pinnedNames,
       candidates.filter(({ check }) => check === null).length,
+      candidates.filter(({ node }) => node.named !== null).map(({ node }) => node.name),
     );
 
   return (

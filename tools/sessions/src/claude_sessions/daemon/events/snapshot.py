@@ -32,9 +32,11 @@ def build_snapshot(
     for agent_id, texts in saved_texts.items():
         messages = bus.history.messages(agent_id) or _saved_messages(texts)
         private = {"private": True} if agent_id in bus.private_ids else {}
+        named = {"named": True} if agent_id in bus.named_ids else {}
         lines.append(
             {
                 **private,
+                **named,
                 "type": "history",
                 "agent": agent_id,
                 "seq": bus.last_seq(agent_id),

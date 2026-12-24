@@ -82,6 +82,17 @@ def model_settings(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest
 
 
 @pytest.fixture(autouse=True)
+def setups_file(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
+    """Point the owner's named managers at a missing tmp file, never the real one.
+
+    Returns its path; a test writes it to set some up (support.named).
+    """
+    path = tmp_path_factory.mktemp("named") / "named-managers.json"
+    monkeypatch.setattr("claude_sessions.named.setups.SETUPS_FILE", path)
+    return path
+
+
+@pytest.fixture(autouse=True)
 def _no_real_claude_settings(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:

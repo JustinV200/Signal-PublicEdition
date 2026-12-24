@@ -37,7 +37,8 @@ Don't resume a session that is still open live somewhere else. Two writers on on
 - **Waits** (spec 7.18): main and managers wait on something with `wait_for` instead of polling in a turn. Each wait is a `tools/scheduler` item owned by `agent:<id>` that messages the agent once when it fires; the daemon makes and deletes it through the `scheduler` CLI with the scheduler's token, keeps `.state/waits.json`, shows open waits in the tree, and ends them when the agent is removed. A wait is refused in words while the scheduler is off or not set up. Main also gets the scheduler's own `schedule_*` tools; every other role is denied them. See `src/claude_sessions/daemon/waits/README.md`.
 - **Home tree ops** (`ipc/ops/tree/`): `remove_check {id}` (what closing a manager cancels and leaves: running subagents, open waits, uncommitted and unlanded work; read only), `pin_agent {id, pinned}`, `note_interaction {id}` (the owner opened its view) and `subagent_transcript {id, sub, after?, before?}` (a page of a subagent's full log, read only).
   Also `mark_read {id?}` (zero the unread count of one agent or all); nodes carry `unread` and `last_message_at`. `remove_agent` takes `keep_worktree` (true: never touches the worktree or branch). Tree nodes carry `activity`, `idle_since`, `pinned`, `pinned_at` and `last_interaction_at`; see `src/claude_sessions/daemon/tree/README.md`.
-- **Local full auto** (`set_full_auto {on}`, kept in `.state/full-auto.json`, off by default): while on, every such call is allowed at once and logged to the brief as an untrusted entry (`brief log`). It is read on every call, so turning it off makes running sessions ask again. Sessions keep their permission mode, and `bypassPermissions` and the secret deny rules stay in force.
+- **Local full auto** (`set_full_auto {on}`, kept in `.state/full-auto.json`, off by default): while on, every such call is allowed at once and logged to the brief as an untrusted entry (`brief log`), except listed read-only commands, which run anyway. It is read on every call, so turning it off makes running sessions ask again. Sessions keep their permission mode, and `bypassPermissions` and the secret deny rules stay in force.
+- **Read-only commands** run without asking, for every agent except a room's, private jobs included, with full auto on or off (`src/claude_sessions/read_only/README.md`). Claude Code and Codex decide that themselves for common ones; for local agents Signal knows `ls`, `cat`, `head`, `tail`, `wc`, `grep` and `rg` on the folder's own files. The owner lists others with `sessions read-only add "/usr/bin/uptime -p"`. Everything else asks.
 - **Throttled mode** (`sessions throttled-mode on`, `off`, `--agents 2`, or the switch on the console's Home; off by default) is for when the owner needs the PC for something else: only that many managers work at once, and the others wait their turn and start by themselves when one finishes. Nothing that runs is stopped, and main always answers. Kept in `.state/throttled-mode.json`; see `src/claude_sessions/daemon/throttled_mode/README.md`.
 - `permission_mode` can be `default`, `acceptEdits` or `plan`.
   - `acceptEdits` runs file edits without a dialog, and also the Bash commands `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp` and `sed`, and the PowerShell cmdlets `Set-Content`, `Add-Content`, `Clear-Content` and `Remove-Item` (and their aliases) on paths inside the repo. That means it can delete or overwrite files unapproved; everything else still asks.
@@ -111,6 +112,7 @@ sessions stop ID
 sessions list                          managed sessions, newest first
 sessions serve [--port N]              run the daemon in the foreground
 sessions mcp                           the stdio MCP server
+sessions read-only [add|remove COMMAND ...]  the commands agents run without asking
 sessions shutdown                      stop all sessions and the daemon
 sessions check                         health check for setup: repos found, daemon running (never starts it)
 sessions land AGENT_ID                 rebase a manager's branch and fast-forward the default branch
@@ -136,5 +138,7 @@ uv run ruff format src tests
 ```
 
 Tests mirror `src/claude_sessions/` and use a fake SDK client (or a fake agent adapter with no SDK), a fake approver and a fake hub, with no network. The Windows dialog and the real Claude CLI are tested by hand through the CLI.
+
+**Named managers.** In Settings > Named managers the owner sets up managers to talk to directly: a name, a model, a folder and starting instructions. Each keeps one conversation, starts again with the next message after a stop or restart, and is never closed or moved to another model by itself. Agents can't open, switch, clear or remove one. See `src/claude_sessions/daemon/named/README.md`.
 
 **Private jobs.** From the console's New manager form the owner can start one manager on a local model whose text stays on this PC (op `private_start`). See `src/claude_sessions/daemon/private/README.md`.

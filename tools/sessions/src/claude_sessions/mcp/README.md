@@ -19,7 +19,7 @@ Main's agent-tree tools (`tools/agent_tools.py`, text in `descriptions/agent_too
 
 | Tool | Op |
 |---|---|
-| `list_tree()` | `tree` |
+| `list_tree()` | `tree` (a named manager gets `"owners_own": true`, added here; `session_status` does the same for one) |
 | `create_manager(repo, prompt, name="", model="", permission_mode="default", kind="code", force=false, scratch=false, size="normal", prefer="", why="")` | `create_manager` (`kind` code: a new worktree and `mgr/` branch; `life`: no worktree, works in the main checkout's `life/`; `read`: no worktree, no edits; `scratch` gives a throwaway `scratch/` worktree that never lands) |
 | `message_agent(id, prompt)` | `send` (queues while busy) |
 | `stop_and_send(id, prompt)` | `stop_and_send` |

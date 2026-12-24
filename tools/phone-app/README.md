@@ -26,7 +26,7 @@ glasses speakers <-- SpeechPlayer <--<id><rate> + PCM-- HubConnection <------- a
 
 ### One-time
 
-1. **For the voice bridge, do PHONE.md's one-time steps**: Tailscale on the PC and the phone, `tailscale serve`, and `[phone] allowed_hosts` in `audiohub.toml`. The app uses the same `https://<pc>.<tailnet>.ts.net/` address as the page.
+1. **For the voice bridge, do PHONE.md's one-time steps**: Tailscale on the PC and the phone, `tailscale serve`, and `[phone] allowed_hosts` and `owner_login` in `audiohub.toml`. Sign the phone in with the `owner_login` account. The app uses the same `https://<pc>.<tailnet>.ts.net/` address as the page.
 2. **Install Android Studio** (it bundles the JDK and downloads the Android SDK and Gradle itself): https://developer.android.com/studio
 3. **Open the project.** Use *File > Open* and pick `tools/phone-app`, then let Gradle sync.
    - The Gradle wrapper is committed (Gradle 8.11.1), so Studio and command-line builds use that Gradle and no separate install is needed. On Windows, command-line builds use `gradlew.bat`.
@@ -98,7 +98,7 @@ Pairing again replaces the phone's pairing; the old device stays listed on the P
    - the audio route ("Bluetooth headset: ...")
 4. Lock the phone and talk: "Hey Claude, ...". Stop it from the app or from the notification's **Stop** button.
 
-**After the hub restarts** it has a new token, and the app says "The PC refused the pairing link". Paste the new link from `audiohub phone-link`, save it and tap Start.
+**After the hub restarts** it has a new token, and the app says "The PC refused the pairing link". Paste the new link from `audiohub phone-link`, save it and tap Start. If a new link is refused too, check `[phone] allowed_hosts` and `owner_login` on the PC, then restart the hub and use its new link.
 
 ## The console page (phase 3)
 
@@ -114,7 +114,7 @@ The source of truth is `tools/console/src/signal_console/server/remote/` (the ph
 
 The source of truth is `tools/audiohub/src/audiohub/phone/` (`protocol.py`, `server.py`, `auth.py`, `link.py`, `page/app.js`, `page/player.js`, `page/mic-worklet.js`).
 
-- **Login.** `GET https://<host>/?token=T` returns the `audiohub_phone` session cookie. That's the request the browser makes when you open the link. A 403 means a wrong or old token, or a host that isn't allowed, and the app stops rather than retrying.
+- **Login.** `GET https://<host>/?token=T` returns the `audiohub_phone` session cookie. That's the request the browser makes when you open the link. A 403 means a wrong or old token, a host that isn't allowed, or a Tailscale login that isn't `[phone] owner_login`, and the app stops rather than retrying.
 - **Socket.** `wss://<host>/ws` with `Cookie: audiohub_phone=...` and `Origin: https://<host>`. The hub requires the page's own origin, port included.
 - **Mic up.** Binary messages of 1024 int16 little-endian samples (64 ms) at 16 kHz mono. They're dropped while the hub says `{"type":"mic","on":false}` (half-duplex), and also while more than 64 KiB is waiting to send, so the audio never lags behind.
 - **Speech down.** Binary `<uint32 id><uint32 rate>` little-endian, then int16 PCM. Chunks play back to back, and each is acked with `{"type":"played","id":N}` 0.3 s before it ends. An empty chunk is acked at once. `{"type":"stop"}`, or the socket closing, cuts all speech without acking it.
@@ -188,7 +188,7 @@ There's one runtime dependency, OkHttp, because Android has no WebSocket client.
 - **Mobile data.** Streaming all the time uses about 115 MB an hour.
 - **New token each hub run.** The token changes every time the hub restarts, so you paste a new link each time.
 - **One phone at a time.** Opening the browser page or another phone takes over, and this app stops.
-- **The link is stored in plain private app storage**, not encrypted with Keystore. It's short-lived (one hub run), but anyone on your tailnet who has it can talk to Claude with your tools, so treat the phone accordingly.
+- **The link is stored in plain private app storage**, not encrypted with Keystore. It's short-lived (one hub run), but anyone using one of your own Tailscale devices who has it can talk to Claude with your tools, so treat the phone accordingly.
 - **The route is set once per Start.** If the glasses connect after Start, tap Stop and then Start. TODO: re-route when the communication device changes (`addOnCommunicationDeviceChangedListener` on 12+).
 - **No camera QR scan yet.** Pairing is by pasting the link.
 

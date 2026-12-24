@@ -1,6 +1,6 @@
 """ApprovalGate: routes one session's tool-call approvals to the Approver and tracks the wait.
 
-Local full auto is read on every call, before anything else: when the
+Local full auto is read on every call, before anyone is asked: when the
 Approver is an AutoAllower (the daemon's ApprovalRouter) and full auto is on,
 the call is allowed at once and logged to the brief, with no state change or
 note (spec 7.4, plan D10). A room session's call that its room doesn't allow is refused
@@ -8,6 +8,9 @@ under full auto, the owner's own full auto approves nothing for it, and its ques
 reach this PC's owner. Sessions
 stay in their normal permission mode, so the SDK's deny rules still apply first. Turning
 full auto off makes running sessions ask again on their next call.
+
+A command on the owner's list of read-only commands (claude_sessions.read_only) runs at once
+for every agent but a room's, private jobs included, with or without full auto.
 
 While any approval is pending a working session shows "awaiting_permission"
 (with the call's description in status); an idle, stopped or error session
@@ -26,6 +29,7 @@ session is back to "working" once nothing waits.
 """
 
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 from signal_hub_notify import Notifier
 
@@ -44,7 +48,8 @@ from claude_sessions.daemon.questions import Answers, QuestionRequest, QuestionR
 from claude_sessions.daemon.session.private.notes import approval_note
 from claude_sessions.daemon.session.record import SessionRecord, SessionState
 from claude_sessions.daemon.session.room_policy import is_outside_room
-from claude_sessions.roles import ROOM_ROLES
+from claude_sessions.read_only import ListedCommands
+from claude_sessions.roles import MAIN_ROLE, ROOM_ROLES
 
 # A private job's card shows the whole command: what the owner can't see they can't judge.
 _WHOLE_DETAIL_CHARS = 20_000
@@ -64,6 +69,7 @@ class ApprovalGate:
         notifier: Notifier,
         set_state: Callable[[SessionState], None],
         questions: QuestionRouter | None = None,
+        listed: ListedCommands | None = None,
     ) -> None:
         """Create the gate.
 
@@ -74,6 +80,7 @@ class ApprovalGate:
             set_state: Changes and persists the session's state.
             questions: Routes the agent's questions; None (a daemon built without
                 it, in tests) skips every question.
+            listed: The owner's list of read-only commands; None has none.
         """
         # A room session's questions go here (daemon.rooms sets it); None skips them.
         self.room_ask: QuestionAsker | None = None
@@ -82,6 +89,7 @@ class ApprovalGate:
         self._notifier = notifier
         self._set_state = set_state
         self._questions = questions
+        self._listed = listed or ListedCommands()
         # The SDK runs each permission request in its own task, so several can overlap.
         self._pending_descriptions: list[str] = []
         self._pending_questions = 0
@@ -90,6 +98,15 @@ class ApprovalGate:
     def pending_description(self) -> str | None:
         """The oldest call still waiting for an answer, or None."""
         return self._pending_descriptions[0] if self._pending_descriptions else None
+
+    @property
+    def told_commands(self) -> tuple[str, ...]:
+        """The owner's read-only commands to name in the agent's prompt. Main has no shell,
+        and a room's agent may not run them."""
+        role = self._record.role.value
+        if role == MAIN_ROLE or role in ROOM_ROLES or self._record.room_policy is not None:
+            return ()
+        return self._listed.commands(self._record.is_private)
 
     @property
     def _is_room_full_auto(self) -> bool:
@@ -184,7 +201,8 @@ class ApprovalGate:
             call: The tool call the CLI wants approved.
 
         Returns:
-            True at once under full auto; otherwise the Approver's answer.
+            True at once for a command on the owner's read-only list, and under full auto;
+            otherwise the Approver's answer.
             Errors propagate; make_can_use_tool denies on them (CallRefusedError with
             its own text).
         """
@@ -198,7 +216,9 @@ class ApprovalGate:
         # An unpicked MCP tool is never a question for the owner: the hook refuses it first.
         if request.is_outside_room and call.tool_name.startswith("mcp__"):
             raise CallRefusedError(OUTSIDE_ROOM_MESSAGE.format(tool=call.tool_name))
-        # No auto-allow for a private job, so every one of its outside calls is asked.
+        if not request.is_room and self._is_listed(call):
+            return True
+        # No auto-allow for a private job, so its outside calls are asked, listed commands aside.
         may_auto = not is_private and isinstance(self._approver, AutoAllower)
         if may_auto and self._approver.auto_allow(request):
             return True
@@ -210,3 +230,9 @@ class ApprovalGate:
             self._pending_descriptions.remove(description)
             # A stop while waiting leaves the session stopped, not working.
             self._show_waiting()
+
+    def _is_listed(self, call: ToolCall) -> bool:
+        """Whether the call is a command on the owner's read-only list, read at this call."""
+        record = self._record
+        folder = Path(record.worktree or record.repo_path)
+        return self._listed.allows(call.tool_name, call.tool_input, folder, record.is_private)

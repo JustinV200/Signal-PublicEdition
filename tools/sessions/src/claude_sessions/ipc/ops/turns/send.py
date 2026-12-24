@@ -10,12 +10,14 @@ from claude_sessions.ipc.ops.text_origin import ORIGIN_ARGS, take_origin
 async def handle(ctx: OpContext, args: dict[str, Any]) -> Any:
     """Send now when idle, else queue; returns the status with turn_id and queued."""
     # Imported here: clients load op specs without the daemon's code.
+    from claude_sessions.daemon.named import refuse_command
     from claude_sessions.daemon.room_text import refuse_to_main
     from claude_sessions.daemon.session.reader import WAIT_MARKER
 
     origin, _ = take_origin(args)
     sessions = ctx.manager.by_id()
     refuse_to_main(sessions, origin.sender, args["id"])
+    refuse_command(sessions, origin.sender, args["id"], args["prompt"])
     # Before the send: a send that then fails leaves a mark, never the reverse.
     ctx.manager.set_room_mark(args["id"], ctx.manager.incoming_mark(origin))
     status = await ctx.manager.send(args["id"], args["prompt"])

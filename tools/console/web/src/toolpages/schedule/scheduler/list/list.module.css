@@ -219,6 +219,12 @@
   gap: var(--sp-3);
 }
 
+.errorActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) 1ch;
+}
+
 .errorRow {
   display: inline-flex;
   align-items: center;

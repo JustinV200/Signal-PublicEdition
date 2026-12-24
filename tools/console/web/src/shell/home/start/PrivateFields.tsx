@@ -20,7 +20,9 @@ const TOOLS = [
   {
     name: "shell",
     label: "Shell",
-    note: "It can reach the internet from the shell. Signal asks you each time.",
+    note:
+      "It can reach the internet from the shell. Signal asks you each time. Commands that only " +
+      "read run without this, unasked.",
   },
   { name: "web", label: "Web", note: "What it searches for leaves this PC. Signal asks." },
   { name: "mail", label: "Mail", note: "Your mail. Signal asks you each time." },

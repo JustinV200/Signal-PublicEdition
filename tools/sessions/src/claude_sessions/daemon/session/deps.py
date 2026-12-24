@@ -12,6 +12,7 @@ from claude_sessions.daemon.events import EventBus
 from claude_sessions.daemon.questions import QuestionRouter
 from claude_sessions.daemon.throttled_mode import ThrottledMode
 from claude_sessions.daemon.usage_report import UsageReporter
+from claude_sessions.read_only import ListedCommands
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,8 @@ class SessionDeps:
         usage_reporter: Sends plan usage and turn cost to the usage tool; None reports nothing.
         throttled_mode: Lets fewer agents work at once (a private one, off, when not given).
         private_root: Where private agents' data folders go; None runs no private agent.
+        is_closing: Whether the daemon is stopping: no process starts from then on.
+        listed_commands: The owner's read-only commands (an empty list when not given).
     """
 
     adapter: AgentAdapter
@@ -45,6 +48,8 @@ class SessionDeps:
     usage_reporter: UsageReporter | None = None
     throttled_mode: ThrottledMode = field(default_factory=ThrottledMode)
     private_root: Path | None = None
+    is_closing: Callable[[], bool] = lambda: False
+    listed_commands: ListedCommands = field(default_factory=ListedCommands)
 
     def __post_init__(self) -> None:
         """Refuse an adapter missing part of the minimum, so the daemon fails at start.

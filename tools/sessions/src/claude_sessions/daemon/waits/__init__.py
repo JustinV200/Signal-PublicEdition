@@ -7,7 +7,8 @@ waits in the tree and ends them when their agent is removed.
 from claude_sessions.daemon.waits.change import WaitChange
 from claude_sessions.daemon.waits.ending import TellAgent
 from claude_sessions.daemon.waits.link import SchedulerError, SchedulerLink
-from claude_sessions.daemon.waits.registry import WaitError, WaitRegistry, WaitRequest
+from claude_sessions.daemon.waits.registry import WaitRegistry
+from claude_sessions.daemon.waits.request import WaitError, WaitRequest
 
 __all__ = [
     "SchedulerError",

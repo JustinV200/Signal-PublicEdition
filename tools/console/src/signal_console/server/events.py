@@ -15,7 +15,8 @@ Agent replies from the stream bridge (signal_console.agents.bridge) are kept as
 SSE streams are open (the bridge reports viewer presence from it, plan D8).
 `add_observer` registers a callback that sees every published event (kept or not)
 without counting as a listener, so presence is unchanged (the tool pages' activity
-recorder uses it).
+recorder uses it). A stream that shows only one agent subscribes with `is_viewer=False`: it
+gets every event like the others but isn't counted either, as it can't show every approval.
 
 A private agent's events (private_events.py) are replayed from memory only, never written
 to the file, and observers aren't given them.
@@ -68,36 +69,44 @@ class EventHub:
 
         Args:
             history_path: The history file (.state/history.jsonl).
-            on_listeners_changed: Called with the open stream count whenever it changes.
+            on_listeners_changed: Called with `listener_count` whenever it changes.
         """
         self._path = history_path
         self._on_listeners_changed = on_listeners_changed
         self._history: deque[Event] = deque(maxlen=HISTORY_LIMIT)
         self._listeners: set[asyncio.Queue[Event]] = set()
+        self._viewers: set[asyncio.Queue[Event]] = set()  # the listeners that count
         self._observers: list[Callable[[str, dict[str, Any]], None]] = []
         self._private = PrivateAgents()
         self._lines_in_file = self._load()
 
     @property
     def listener_count(self) -> int:
-        """How many SSE streams are open."""
-        return len(self._listeners)
+        """How many SSE streams that count as a viewer are open."""
+        return len(self._viewers)
 
     def history(self) -> list[Event]:
         """The kept events (HISTORY_EVENTS), oldest first."""
         return list(self._history)
 
-    def subscribe(self) -> asyncio.Queue[Event]:
-        """Start receiving events; END_OF_STREAM on the queue means stop."""
+    def subscribe(self, *, is_viewer: bool = True) -> asyncio.Queue[Event]:
+        """Start receiving events; END_OF_STREAM on the queue means stop.
+
+        Args:
+            is_viewer: False to stay out of `listener_count` and `on_listeners_changed`.
+        """
         queue: asyncio.Queue[Event] = asyncio.Queue(LISTENER_QUEUE_SIZE)
         self._listeners.add(queue)
-        self._listeners_changed()
+        if is_viewer:
+            self._viewers.add(queue)
+            self._listeners_changed()
         return queue
 
     def unsubscribe(self, queue: asyncio.Queue[Event]) -> None:
         """Stop sending to a listener."""
-        if queue in self._listeners:
-            self._listeners.discard(queue)
+        self._listeners.discard(queue)
+        if queue in self._viewers:
+            self._viewers.discard(queue)
             self._listeners_changed()
 
     def add_observer(self, observer: Callable[[str, dict[str, Any]], None]) -> None:
@@ -151,7 +160,7 @@ class EventHub:
 
     def _listeners_changed(self) -> None:
         if self._on_listeners_changed is not None:
-            self._on_listeners_changed(len(self._listeners))
+            self._on_listeners_changed(self.listener_count)
 
     def _keep(self, event: Event) -> None:
         self._history.append(event)

@@ -49,6 +49,17 @@ describe("closeQuestion", () => {
   });
 });
 
+describe("a named manager's close", () => {
+  it("says the close ends its lasting chat", () => {
+    const ends = "This ends its chat. Opening it again from Settings starts a new one.";
+    expect(closeQuestion(check({ hasWorktree: false }), "Shop", true)).toBe(`Stop Shop? ${ends}`);
+    expect(closeQuestion(check({ hasWorktree: false }), "Shop")).not.toContain(ends);
+    expect(closeAllQuestion([check({ name: "Shop" })], [], 0, ["Shop"])).toContain(
+      "Closing Shop ends its chat.",
+    );
+  });
+});
+
 describe("closeAllQuestion", () => {
   it("counts, names who has unlanded work, and says which pinned ones stay", () => {
     const checks = [

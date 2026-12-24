@@ -73,6 +73,7 @@ class Services:
         appearance_path: The saved theme and High contrast (the phone's app has its own file).
         rooms: The rooms daemon's client and the Rooms page's shared state.
         desktop_key: The key a desktop shell signs in with, if one may (signal_console.desktop).
+        state_dir: The console's .state folder.
         page: Which page this app serves, in feed notes' words ("the PC" or "the phone").
     """
 
@@ -96,6 +97,7 @@ class Services:
     appearance_path: Path
     rooms: RoomsService
     desktop_key: DesktopKey
+    state_dir: Path
     page: str = PC_PAGE
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from claude_sessions.agents.adapter import LaunchSpec, ToolCall
+from claude_sessions.agents.adapter import LaunchSpec, PrivateSpec, ToolCall
 from claude_sessions.agents.tool_gate import ToolGate
 from claude_sessions.models import (
     Launch,
@@ -37,6 +37,7 @@ from claude_sessions.models.abliterated.limits import (
     limits_now,
 )
 from claude_sessions.models.rules import NOT_PINNED_WORDS, ROOMS_OFF_WORDS
+from claude_sessions.read_only import ListedCommands
 from claude_sessions.roles import HELPER_ROLES, MAIN_LIMITS, OTHER_LIMITS, ROOM_ROLES
 
 HERETIC = "local/example-heretic"
@@ -135,6 +136,20 @@ async def test_opt_out_stops_the_next_edit(model_settings: Path, tmp_path: Path)
     write(model_settings, write_roles=["building"])
     model_settings.write_text("not json")
     assert not await gate.allows(edit, ())
+
+
+@pytest.mark.asyncio
+async def test_a_cut_model_gets_no_read_only_commands(model_settings: Path, tmp_path: Path) -> None:
+    async def no(call):
+        return False
+
+    write(model_settings)
+    spec = LaunchSpec(tmp_path, "example", "default", session_id="s", role="manager")
+    private = PrivateSpec((), tmp_path)
+    for changed in ({}, {"private": private}):
+        cut = dataclasses.replace(spec, is_abliterated=True, **changed)
+        gate = ToolGate(cut, OTHER_LIMITS, no, None, None, ListedCommands())
+        assert not await gate.allows(ToolCall("Bash", {"command": "pwd"}, None), ())
 
 
 def test_a_mark_made_later_reaches_a_running_agent(model_settings: Path, tmp_path: Path) -> None:

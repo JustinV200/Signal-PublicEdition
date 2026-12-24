@@ -12,6 +12,7 @@ from claude_sessions.daemon.session.hold import PICKED_WORDS, switch_view
 from claude_sessions.daemon.session.managed import ManagedSession
 from claude_sessions.daemon.session.queue import Sent
 from claude_sessions.daemon.session.record import SessionRecord
+from claude_sessions.daemon.session.room_policy import name_is_room_text
 from claude_sessions.models import (
     ModelRefused,
     Source,
@@ -70,15 +71,6 @@ def room_mark_view(record: SessionRecord) -> dict[str, Any] | None:
     }
 
 
-def name_is_room_text(record: SessionRecord) -> bool:
-    """Whether the agent's name, repo, folder, branch and model may be a room member's words:
-    it has a spreading mark from no later than its creation."""
-    mark = record.room_mark
-    if mark is None or not mark.does_spread:
-        return False
-    return mark.at is None or mark.at <= record.created_at
-
-
 def _local_or_none(moment: float | None) -> str | None:
     """A local date-time string, or None when there is no moment."""
     return None if moment is None else format_local_time(moment)
@@ -102,7 +94,8 @@ def agent_node(
         worktree, branch, ctx_pct, current task, compaction count, last handoff,
         reported progress_pct and next_step, the running turn's id, how many
         prompts wait for it, whether it waits for other agents to finish (waits_turn),
-        pinned / pinned_at / last_interaction_at / last_message_at, unread, and "waits" when given.
+        pinned / pinned_at / last_interaction_at / last_message_at, unread, named (the
+        setup it was made from, or None), and "waits" when given.
     """
     record = session.record
     node = {
@@ -133,6 +126,7 @@ def agent_node(
         "last_interaction_at": _local_or_none(record.last_interaction_at),
         "last_message_at": _local_or_none(record.last_message_at),
         "unread": record.unread,
+        "named": record.named,
     }
     if waits is not None:
         node["waits"] = list(waits)
@@ -178,6 +172,14 @@ def session_status(
         "created_at": format_local_time(record.created_at),
         "last_texts": record.last_texts[-last_n:] if last_n > 0 else [],
     }
+
+
+def resumed_status(session: ManagedSession) -> dict[str, Any]:
+    """sent_status for the prompt an agent was just resumed with: throttled mode may hold that
+    turn back, and the prompt then waits last in the queue."""
+    if session.waits_turn:
+        return sent_status(session, Sent(session.last_queued_id, queued=True))
+    return sent_status(session, Sent(session.turn_id, queued=False))
 
 
 def sent_status(session: ManagedSession, sent: Sent) -> dict[str, Any]:

@@ -11,8 +11,10 @@ async def handle(ctx: OpContext, args: dict[str, Any]) -> Any:
     """Return {state: "switched", label}, or refuse in words."""
     # Imported here: clients load op specs without the daemon's code.
     from claude_sessions.daemon.lifecycle import switch_model
+    from claude_sessions.daemon.session import one_at_a_time
 
-    return await switch_model(ctx.manager, args["agent"], args["model"].strip())
+    async with one_at_a_time(ctx.manager.session(args["agent"])):
+        return await switch_model(ctx.manager, args["agent"], args["model"].strip())
 
 
 OP = OpSpec("switch_model", (session_id_arg("agent"), MODEL), handle)

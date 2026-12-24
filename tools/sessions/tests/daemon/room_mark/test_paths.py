@@ -33,6 +33,10 @@ OP_DECISIONS: dict[str, str] = {
     "owner_start": OWNER,
     "owner_start_result": "no text: a state and an id",
     "private_start": "no text: the console's, refused to any named sender",
+    **dict.fromkeys(
+        ["open_named", "named_models", "switch_named", "stop_named"],
+        "no text: the console's, refused to any named sender",
+    ),
     "room_run_start": ROOM_RUN,
     "room_request": ROOM_RUN,
     "room_run_stop": "no text: stops a room run",

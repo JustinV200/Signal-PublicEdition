@@ -6,7 +6,8 @@ too) and LOCAL_ONLY (it never does) are views of that registry; a test pins
 both sets, so a change to either shows up in review. A route the door doesn't
 register doesn't exist there (404), so no bug in a check can expose setup,
 models or the local routes. The phone app's rooms service is cut down too
-(`for_phone`), so no route there can sign, approve or raise a dialog.
+(`for_phone`), so no route there can sign, approve or raise a dialog. Every reply of
+status 400 or above closes its connection (`_close_after_error`).
 """
 
 from dataclasses import replace
@@ -106,6 +107,8 @@ def build_phone_app(
     )
     app[PHONE_KEY] = phone
     app.on_response_prepare.append(add_security_headers)
+    # A signal, not the guard: aiohttp answers a bad Expect header before middleware runs.
+    app.on_response_prepare.append(_close_after_error)
     app.router.add_post(PAIR_PATH, phone_pair)
     app.router.add_post(REMOTE_LOGIN_KEY_PATH, phone_login_key)
     for spec in route_specs():
@@ -114,6 +117,15 @@ def build_phone_app(
             app.router.add_route(spec.method, spec.path, handler)
     add_mobile_static_routes(app, web_dir)  # last: its catch-alls would shadow the rest
     return app
+
+
+async def _close_after_error(_: web.Request, response: web.StreamResponse) -> None:
+    # aiohttp's parser adds a chunked request's trailers to the next request's headers,
+    # which could forge the login, so a client that got an error gets no next request.
+    if response.status >= 400:
+        response.force_close()
+        # aiohttp has already chosen its Connection header by now, so say it here.
+        response.headers["Connection"] = "close"
 
 
 def _check_phone_handlers() -> None:

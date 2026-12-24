@@ -25,14 +25,17 @@ phone mic -> page (16 kHz int16) -> /ws -> PhoneLink -> RemoteFrameSource -> Hea
 
 ## Security
 
-Any local web page can reach 127.0.0.1, and Tailscale Serve forwards to it, so:
+Any local web page can reach 127.0.0.1, and Tailscale Serve forwards to it for anyone who can reach this PC on Tailscale, so:
 - **Token.** `start()` writes `secrets.token_urlsafe(32)` to `.cache/phone-token`, owner-only, using the kernel's token helpers, and `close()` deletes it. A new run means a new token, so reopen the link after a restart.
 - **Cookie.** `GET /?token=T` with the right token sets the `audiohub_phone` cookie (HttpOnly, Secure, SameSite=Strict, path `/`) and redirects to `/`.
   - The cookie holds an HMAC-SHA256 of the token, never the token itself.
   - The redirect is a meta refresh, not a 303, because a SameSite=Strict cookie isn't sent on a 303 in a navigation that began on another site, such as tapping the link in webmail.
   - Every other route (the page, its scripts, `/ws`) needs the cookie, compared in constant time.
 - **Host and Origin.** Every request's Host must be `localhost`, `127.0.0.1` or a `[phone] allowed_hosts` name, which blocks DNS rebinding. The `/ws` handshake's Origin must be one of those names too, over `https` (or `http` for localhost), and must be the page's own origin, port included, because cookies and SameSite ignore ports.
-- **Refusal.** A refused request gets a 403 and its connection is closed. Every request is refused while the server has no token (before start, or while stopping).
+- **Tailscale login.** A request is local only if its Host is `localhost` or `127.0.0.1` and it has no `X-Forwarded-*` or `Tailscale-*` header (Serve forwards the client's own Host, but always adds `X-Forwarded-*`). Every other request needs exactly one `Tailscale-User-Login` header, equal to `[phone] owner_login`. With no `owner_login`, all of them are refused. A refused login is logged.
+  - This relies on `tailscale serve --https`. A raw TCP forwarder can fake both, leaving only the token.
+  - It doesn't stop programs on this PC, which can send any header and read the token file.
+- **Refusal.** A refused request gets a 403. Every error response (status 400 and up, including aiohttp's own) closes its connection, because aiohttp's parser can carry a chunked request's trailers into the next request's headers. Every request is refused while the server has no token (before start, or while stopping).
 - **Socket limits.** One phone at a time. Messages are capped at 32 KiB (aiohttp closes with 1009), and the first message that breaks the protocol closes the socket with 1008. Pings every 10 s drop a phone that went to sleep. Request bodies over 1 KiB are refused.
 - **Logging.** aiohttp's access log is off, because it would print the token link.
 - **Page headers.** CSP `default-src 'self'` (no external resources), `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
@@ -66,7 +69,7 @@ Any local web page can reach 127.0.0.1, and Tailscale Serve forwards to it, so:
 | `speaker.py` | `RemoteSpeaker` |
 | `server.py` | `PhoneServer`: lifecycle, routes, guard middleware, login |
 | `socket_handler.py` | the `/ws` message loop |
-| `auth.py` | cookie HMAC, Host and Origin checks |
+| `auth.py` | cookie HMAC, Host, login and Origin checks |
 | `protocol.py` | wire format, size caps, `FrameError` |
 | `page_links.py` | `phone_link_lines` |
 | `page/` | the phone page (HTML, JS, AudioWorklet) |

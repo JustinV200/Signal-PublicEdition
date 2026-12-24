@@ -48,11 +48,17 @@ class LaunchSpec:
         role: "main", "manager" or "adopted" (claude_sessions.roles), or None for a
             plain session. It picks the role's prompt and tool limits.
         agent_id: The daemon's id for the agent, written into its role prompt.
+        name: What the owner calls the agent, else its repo's name. "" where that may be a
+            room member's words.
         room: A room agent's policy (mode, picks, folder; roles.room_limits), else None.
         job: A helper agent's job ("building", "reviewing", ...), else None.
         is_abliterated: The model had its refusals removed, so the tool gate cuts its
             limits (models/abliterated/limits.py). Set by the router and nowhere else.
         private: Set for a private agent, else None.
+        instructions: What the owner adds to a named manager's role prompt ("" for nothing
+            more), else None.
+        listed_commands: The owner's read-only commands this agent is told of. Only words for
+            its prompt: whether a call may run is read from the list itself.
     """
 
     cwd: Path
@@ -62,10 +68,13 @@ class LaunchSpec:
     resume: str | None = None
     role: str | None = None
     agent_id: str | None = None
+    name: str = ""
     room: RoomPolicy | None = None
     job: str | None = None
     is_abliterated: bool = False
     private: PrivateSpec | None = None
+    instructions: str | None = None
+    listed_commands: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

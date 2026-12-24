@@ -45,6 +45,8 @@ from signal_console.server.services import SERVICES_KEY
 SHOW_EVENT = "show"
 # The only actions a phone may run; every board action is refused.
 REMOTE_ACTIONS = frozenset({"voice.start", "voice.stop"})
+# Named managers' tool calls and turn ends, for the PC (agents/bridge/named_events.py).
+PC_ONLY_EVENTS = frozenset({"tool", "turn_end"})
 # State keys a phone never sees: a local path, the model pickers' settings and the PC page's look.
 HIDDEN_STATE_KEYS = frozenset({"openCommand", "models", "appearance"})
 BAD_KEY = "that key is wrong, used or expired"
@@ -62,9 +64,12 @@ def remote_event(name: str, data: dict[str, Any]) -> dict[str, Any] | None:
     """What the phone's stream sends for one event: the trimmed state, errors made generic,
     a room event trimmed as a room reply is, and None (nothing) for any other room event or a
     desktop shell's `show`, which is for the PC's windows.
-    A private agent's events are never sent: its text stays on the PC."""
-    if name == SHOW_EVENT or data.get("private"):
+    A private agent's events are never sent: its text stays on the PC. Nor are a named
+    manager's tool calls and turn ends, or the mark on its deltas."""
+    if name == SHOW_EVENT or name in PC_ONLY_EVENTS or data.get("private"):
         return None
+    if name == "delta":
+        return {key: value for key, value in data.items() if key != "isNamed"}
     if name.startswith("room."):
         return trimmed(data) if name in PHONE_ROOM_EVENTS else None
     return remote_state(data) if name == "state" else redact_event(name, data)

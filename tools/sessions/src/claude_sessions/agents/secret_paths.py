@@ -7,6 +7,7 @@ agents whose file tools Signal gates itself (tool_gate.py).
 import fnmatch
 import os
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
 from claude_sessions.agents.claude.secret_rules import (
@@ -21,6 +22,10 @@ from claude_sessions.agents.claude.secret_rules import (
 # Folder names that are also everyday attributes: they count only with no letter or digit
 # before the dot, so "self.state" is code. ".env" counts anywhere, as in "prod.env".
 _ALONE_ONLY = frozenset({".state", ".cache", ".profile"})
+
+
+# Committed in many repos to show which settings there are.
+SAMPLE_NAME = ".env.example"
 
 
 def _spelling(word: str) -> str:
@@ -86,6 +91,56 @@ def is_secret_path(path: Path) -> bool:
         return True
 
 
+def holds_secret(folder: Path, max_entries: int) -> bool:
+    """Whether a search of everything in folder could come across a secret or a private job.
+
+    Goes by name, like the lists. Links in it aren't followed, as searches don't. `.git` is
+    left out, and so is the sample file, which holds no secrets.
+
+    Args:
+        folder: The folder, resolved.
+        max_entries: Past this many files and folders the answer is True.
+
+    Returns:
+        True also when part of the folder can't be listed.
+    """
+    if is_secret_path(folder):
+        return True
+    count = 0
+    try:
+        if any(p.is_relative_to(folder) and p.exists() for p in _secret_roots()):
+            return True
+        for root, folders, files in os.walk(folder, onerror=_raise):
+            folders[:] = [name for name in folders if name != ".git"]
+            count += len(folders) + len(files)
+            if count > max_entries or any(map(_is_secret_name, (*folders, *files))):
+                return True
+            # A private job may search its own folder; nobody else's search may meet one.
+            if _in_private(Path(root)) and not _in_private(folder):
+                return True
+            # The whole path, as the agent's folder may be in the middle of such a name.
+            parts = [part.casefold() for part in Path(root).parts]
+            if any(_has_run(parts, name.casefold().split("/")) for name in SECRET_PROJECT_DIRS):
+                return True
+    except (OSError, RuntimeError):
+        return True
+    return False
+
+
+def _raise(error: OSError) -> None:
+    raise error
+
+
+def _is_secret_name(name: str) -> bool:
+    """Whether a file or folder of this name is secret, or holds private jobs' worktrees."""
+    folded = name.casefold()
+    if folded == SAMPLE_NAME:
+        return False
+    if folded in SECRET_DIRS or folded == ".signal-worktrees":
+        return True
+    return any(fnmatch.fnmatchcase(folded, pattern) for pattern in SECRET_NAME_PATTERNS)
+
+
 def secret_word(text: str) -> str | None:
     """The secret file's name a command or pattern spells, or None."""
     found = _COMMAND_WORD.search(text)
@@ -101,16 +156,19 @@ def _is_listed(path: Path) -> bool:
         return True
     if any(_has_run(parts, folder.casefold().split("/")) for folder in SECRET_PROJECT_DIRS):
         return True
+    folded = Path(str(path).casefold())
+    return any(folded.is_relative_to(str(root).casefold()) for root in _secret_roots())
+
+
+def _secret_roots() -> Iterator[Path]:
+    """The secret files and folders with a fixed place, each as named and where it leads."""
     home = Path.home()
     roots = [home / entry for entry in SECRET_HOME_PATHS]
     # "//x/y" is the rule spelling of the absolute path "/x/y".
     roots += [Path(entry[1:]) for entry in ABSOLUTE_SECRET_PATHS]
-    folded = Path(str(path).casefold())
-    return any(
-        folded.is_relative_to(str(spelling).casefold())
-        for root in roots
-        for spelling in (root, root.resolve())
-    )
+    for root in roots:
+        yield root
+        yield root.resolve()
 
 
 def _has_run(parts: list[str], wanted: list[str]) -> bool:

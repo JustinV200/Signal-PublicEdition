@@ -6,7 +6,9 @@ TOOLS_TEXT = (
     "To search files, run plain `rg` in the shell; it skips hidden files. There is no grep "
     "tool. Never name `.env` or another secret file in a command, not even to leave it out: "
     "the command is refused. A command is stopped after 2 minutes; for tests and builds "
-    "pass `timeout` in milliseconds, at most 600000. Never use `background`."
+    "pass `timeout` in milliseconds, at most 600000. Never use `background`. "
+    "ls, cat, head, tail, wc, grep and rg run without asking the owner when they read files in "
+    "this folder and are typed alone: one command, no pipe, no redirect."
 )
 
 
@@ -17,8 +19,15 @@ PRIVATE_TEXT = (
 )
 
 
-def role_text(role: str | None, agent_id: str, is_private: bool = False) -> str:
-    """The agent's role prompt, when its role has one (a private job's own text instead),
-    then TOOLS_TEXT."""
-    about = PRIVATE_TEXT if is_private else role_prompt(role, agent_id)
-    return "\n\n".join(filter(None, (about, TOOLS_TEXT))) + "\n"
+def role_text(
+    role: str | None,
+    agent_id: str,
+    is_private: bool = False,
+    listed: str = "",
+    instructions: str | None = None,
+) -> str:
+    """The agent's role prompt with the owner's instructions, when its role has one (a private
+    job's own text instead), then TOOLS_TEXT and what it is told of the owner's read-only
+    commands."""
+    about = PRIVATE_TEXT if is_private else role_prompt(role, agent_id, instructions)
+    return "\n\n".join(filter(None, (about, TOOLS_TEXT, listed))) + "\n"

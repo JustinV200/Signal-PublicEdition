@@ -14,10 +14,21 @@ from typing import Any
 from claude_sessions.agents import AgentEvent, LaunchSpec, RoutingAdapter
 from claude_sessions.agents.local import LocalModel
 from claude_sessions.models import Source
+from claude_sessions.models.picks import pick_inputs
 from support.fakes import FakeAdapter, FakeAgentSession
 
 TARGET = "local/warm"
 TARGET_LABEL = "warm, local"
+USED_UP = json.dumps(
+    {
+        "verdict": "pause",
+        "code": "over_limit",
+        "reason": "",
+        "windows": {
+            "seven_day": {"used_pct": 100, "resets_at": "2099-01-01T09:00:00Z", "is_fresh": True}
+        },
+    }
+).encode()
 
 
 def silent(prompt: str, session_id: str) -> list[AgentEvent]:
@@ -102,3 +113,13 @@ def turn_local_on(settings_file: Path, monkeypatch) -> None:
         """No server to look at for the file behind the name."""
 
     monkeypatch.setattr("claude_sessions.models.pins.verify.refuse_disguised", unchecked)
+
+
+def use_up_claude(monkeypatch: Any) -> None:
+    """Have the usage tool say Claude's weekly usage is gone."""
+
+    async def used_up(args, stdin, timeout_s) -> bytes:
+        return USED_UP
+
+    monkeypatch.setattr("claude_sessions.daemon.usage_guard.check.run_usage_command", used_up)
+    pick_inputs.forget()
