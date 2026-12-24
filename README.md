@@ -92,12 +92,12 @@ Each tool has its own README with the details.
 |---|---|
 | [mail](tools/mail/README.md) | Searches, reads and drafts Gmail |
 | [calendar](tools/calendar/README.md) | Reads Google Calendar and adds events. Needs mail |
-| [mail-digest](tools/mail-digest/README.md) | Emails you a short digest each morning. Needs mail, and can read urgent items aloud if you set up audiohub |
+| [mail-digest](tools/mail-digest/README.md) | Emails you a short digest each morning: what's due, what your new mail means and one top news story. Needs mail, and can read urgent items aloud if you set up audiohub |
 | [browser](tools/browser/README.md) | Lets agents use their own browser profile on sites you allow. Needs vault |
 | [vault](tools/vault/README.md) | Fills logins without showing the AI your password |
 | [scheduler](tools/scheduler/README.md) | Runs things at a set time or when something happens. Needs sessions |
 | [rcs](tools/rcs/README.md) | Searchable archive of your Android phone's texts. You build its engine with Go |
-| [fleet](tools/fleet/README.md) | Moves Signal to a new PC over Tailscale |
+| [fleet](tools/fleet/README.md) | Shows which of your devices are online and moves Signal to a new PC, over Tailscale |
 
 ### Voice and hardware
 
@@ -136,7 +136,7 @@ The browser also starts with no sites allowed.
 - **Approvals.** By default, sending mail and browser purchases, sends and deletes wait for you to click Allow. So do risky actions by the console's agents, and no answer counts as no. You can loosen these in settings.
 - **Exceptions.** jobhunt and analysis-chamber run Claude with its permission checks off, and jobhunt submits applications without asking you each time. Read their READMEs before you turn them on.
 - **What stays on your PC.** Sign-ins, your email address, logs and your notes are kept in local files that git ignores, and speech recognition and Claude's voice run locally.
-- **What leaves it.** Anything an agent reads to do a job, such as an email or a web page, goes to the company that runs its model, so Anthropic for Claude and OpenAI for Codex. A local model runs on your PC, but its agent can still send text out through a tool or a shell command, and a job that fails on it can move to Claude or Codex if they're on. Private mode never moves a job. Tools also talk to the services they're for, such as Google or Spotify.
+- **What leaves it.** Anything an agent reads to do a job, such as an email or a web page, goes to the company that runs its model, so Anthropic for Claude and OpenAI for Codex. A local model runs on your PC, but its agent can still send text out through a tool or a shell command, and a job that fails on it can move to Claude or Codex if they're on. Private mode never moves a job. Tools also talk to the services they're for, such as Google, Spotify or the digest's news feed (BBC by default).
 
 ## Local models, Codex and private mode
 
