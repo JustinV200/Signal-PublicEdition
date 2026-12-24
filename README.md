@@ -12,6 +12,8 @@ Once the tools are set up, just ask. For example:
 - "Every weekday at 8, brief me"
 - "Sleep mode until 7"
 
+You can also set up named managers in the console under Settings > Named managers. Each has its own model, folder and starting instructions, and keeps one conversation going. To get a second opinion on something, right-click an agent, schedule or health check and copy its context, then paste it to another agent.
+
 For bigger coding jobs, the agents follow rules where one plans the work, others build it and a fresh reviewer checks each result.
 
 ## Which AI it works with
@@ -133,7 +135,7 @@ The browser also starts with no sites allowed.
 
 ## Staying in control
 
-- **Approvals.** By default, sending mail and browser purchases, sends and deletes wait for you to click Allow. So do risky actions by the console's agents, and no answer counts as no. You can loosen these in settings.
+- **Approvals.** By default, sending mail and browser purchases, sends and deletes wait for you to click Allow. So do risky actions by the console's agents, and no answer counts as no. Common commands that only read, like `ls`, run without asking, and you can list more with `sessions read-only add`. You can loosen the rest in settings.
 - **Exceptions.** jobhunt and analysis-chamber run Claude with its permission checks off, and jobhunt submits applications without asking you each time. Read their READMEs before you turn them on.
 - **What stays on your PC.** Sign-ins, your email address, logs and your notes are kept in local files that git ignores, and speech recognition and Claude's voice run locally.
 - **What leaves it.** Anything an agent reads to do a job, such as an email or a web page, goes to the company that runs its model, so Anthropic for Claude and OpenAI for Codex. A local model runs on your PC, but its agent can still send text out through a tool or a shell command, and a job that fails on it can move to Claude or Codex if they're on. Private mode never moves a job. Tools also talk to the services they're for, such as Google, Spotify or the digest's news feed (BBC by default).
@@ -174,6 +176,8 @@ git checkout upstream/main -- tools/mail/src/mail_tool/service/self_send.py tool
 ```
 
 Then save your address again with `.\setup.cmd step mail email` (Linux: `./setup.sh step mail email`).
+
+If you use voice from your phone, add `owner_login` under `[phone]` in `tools/audiohub/audiohub.toml` after updating. The page refuses your phone through Tailscale until you do. [PHONE.md](tools/audiohub/PHONE.md) says where to find your login.
 
 If you built the Android app, delete the old `tools/glasses` folder after updating. It's now `tools/phone-app`, so move your signing key there first if you kept it in the old folder.
 
