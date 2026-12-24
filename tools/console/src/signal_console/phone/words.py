@@ -9,6 +9,12 @@ from datetime import date, datetime
 from signal_console.phone.config import RemoteConfig
 from signal_console.phone.devices_file import Device
 
+CONFIG_FILE_FIX = "Turn it off with console phone disable, then on again with console phone enable."
+DEVICES_FILE_FIX = (
+    "Fix or restore tools/console/.state/remote-devices.json, or delete it and pair the phone "
+    "again."
+)
+
 
 def phone_status_words(config: RemoteConfig | None, device_count: int) -> str:
     """`off`, or `ON for pc.tail1234.ts.net · 1 phone paired` (doctor, `console phone status`)."""

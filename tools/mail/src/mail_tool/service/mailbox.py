@@ -222,8 +222,10 @@ class MailService:
         client = self._client_for(account)
         return save_attachment(client, message_id, attachment_id, self._settings.downloads)
 
-    def send_to_self(self, subject: str, body: str) -> dict[str, Any]:
-        """Send a plain-text email from the owner's own address to itself, with no dialog.
+    def send_to_self(self, subject: str, body: str, html: str = "") -> dict[str, Any]:
+        """Send an email from the owner's own address to itself, with no dialog.
+
+        Plain text, or plain text then HTML (multipart/alternative) when html is given.
 
         See self_send.py for why this one send skips the owner's Allow dialog.
 
@@ -232,11 +234,11 @@ class MailService:
 
         Raises:
             MailError: The owner's address isn't set or isn't one address, or the subject
-                or body breaks self_message's rules (all checked before any network
+                body or html breaks self_message's rules (all checked before any network
                 call); no saved account has that address; or as read().
         """
         address = load_owner_address()
-        raw = self_message(address, subject, body)
+        raw = self_message(address, subject, body, html)
         client = self._client(self._store.find(address))
         sent = client.post("messages/send", {"raw": raw})
         return {"sent": True, "to": address, "message_id": sent.get("id")}

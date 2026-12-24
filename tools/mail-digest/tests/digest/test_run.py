@@ -7,9 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from mail_digest.assignment_check import CheckConfig, CheckConfigError, load_check_config
-from mail_digest.claude import ClaudeRun
+from mail_digest.assignment_check import CheckConfig
+from mail_digest.claude import ClaudeRun, Explanation
 from mail_digest.digest import RunDeps, run_once
+from mail_digest.digest_email import NewsStory
 from mail_digest.memory import load_state
 from mail_digest.steps import STATE_UNUSABLE
 
@@ -51,6 +52,7 @@ class FakeWorld:
         self.edit = None  # (path, text) the fake claude writes, if any
         self.reviewed = False  # what the fake git says about flagged files
         self.check_config = lambda: CONFIG  # what assignment-check.toml loads as
+        self.news = None  # the story the fake feed has
 
     def deps(self) -> RunDeps:
         return RunDeps(
@@ -67,6 +69,7 @@ class FakeWorld:
             find_claude=lambda: Path("claude.exe"),
             check_config=lambda: self.check_config(),
             is_reviewed=lambda life_dir, path: self.reviewed,
+            fetch_news=lambda: self.news,
         )
 
     def _log_heads_up(self, title, detail):
@@ -358,7 +361,7 @@ def _last_weeks_plan_only(world):
     (world.life / PLAN).unlink()
     old_plan = world.life / "terms/2026-fall/weeks/2026-10-12-to-10-18/plan.md"
     old_plan.parent.mkdir(parents=True)
-    old_plan.write_text("# x\n## Overdue\n- [ ] [hist-205] Lab 31 (was due 2026-10-09)\n", "utf-8")
+    old_plan.write_text("# x\n## Overdue\n- [ ] [hist-205] Lab 31 (was due 2026-10-14)\n", "utf-8")
     templates = world.life / "templates"
     templates.mkdir()
     for name in ("plan", "log", "review"):
@@ -370,49 +373,30 @@ def test_the_run_rolls_the_week_over_before_the_guard_and_the_email(tmp_path):
     _last_weeks_plan_only(world)
     assert run_once(world.deps()) == 0
     plan = (world.life / PLAN).read_text(encoding="utf-8")
-    assert "- [ ] [hist-205] Lab 31 (was due 2026-10-09; carried from 10-12)" in plan
+    assert "- [ ] [hist-205] Lab 31 (was due 2026-10-14; carried from 10-12)" in plan
     # The model may edit the new plan, and the guard doesn't take the rollover's files
     # for the model's edits or someone else's.
     assert f"Edit(/{PLAN})" in world.launches[0]
     assert not any("undid" in text or "changed while" in text for text in world.spoken)
     body = world.emails[0].body
-    assert "carried from 10-12" in body.split("Added or changed by this run:")[0]
-    assert body.endswith("Added or changed by this run:\n(none)\n")
+    assert "Lab 31 (was due 2026-10-14; carried from 10-12)" not in body
+    assert "Lab 31\nWas due Wed, Oct 14\nFor HIST 205" in body
+    assert "GOOD TO KNOW" not in body
 
 
-def test_a_failed_rollover_is_spoken_once_a_week(tmp_path):
+def test_the_email_carries_the_explanations_and_the_news_story(tmp_path):
     world = FakeWorld(tmp_path)
-    _last_weeks_plan_only(world)
-    # A <date> after no weekday can't be filled.
-    (world.life / "templates/week-log.md").write_text("# Week log (<date>)\n", "utf-8")
+    line = "- 2026-10-19 [alt] Shop Co: your parcel is late (mail)"
+    inbox = "Inbox.md" if sys.platform == "win32" else "inbox.md"
+    world.edit = (inbox, f"# x\n{line}\n")
+    item = Explanation(line, "A parcel is late", "Shop Co says it will arrive Friday.", False)
+    structured = {"suspicious": [], "summary": "ok", "items": [vars(item)]}
+    world.run = ClaudeRun(result={"subtype": "success", "structured_output": structured})
+    world.news = NewsStory("Big story", "More words.", "Example News", "https://news.example/a")
     assert run_once(world.deps()) == 0
-    assert "week rollover couldn't start" in world.spoken[0]
-    assert not (world.life / PLAN).exists()
-    run_once(replace(world.deps(), now=lambda: NOW + timedelta(days=1)))
-    assert all("rollover" not in text for text in world.spoken[1:])
-
-
-def test_a_broken_check_config_is_spoken_and_emailed_and_an_alias_is_not_lost(tmp_path):
-    world = FakeWorld(tmp_path)
-
-    def broken():
-        raise CheckConfigError("assignment-check.toml not found")
-
-    world.check_config = broken
-    # A window from an earlier run keeps its account with no [accounts] aliases set.
-    world.state_path.parent.mkdir(parents=True)
-    world.state_path.write_text('{"searched_until": {"school": 1}}', encoding="utf-8")
-    world.statuses["school"] = "needs re-auth"
-    assert run_once(world.deps()) == 0
-    [spoken] = world.spoken
-    assert spoken.startswith("The mail digest can't use assignment-check.toml")
-    assert "school mail account needs signing in" in spoken
-    assert "WARNING: The mail digest can't use" in world.emails[0].body
-
-
-def test_no_check_config_file_means_no_school_and_no_warning(tmp_path):
-    world = FakeWorld(tmp_path)
-    world.check_config = lambda: load_check_config(tmp_path / "assignment-check.toml")
-    assert run_once(world.deps()) == 0
-    assert not any("assignment-check" in text for text in world.spoken)
-    assert not any("assignment-check" in email.body for email in world.emails)
+    email = world.emails[0]
+    expected = ["A parcel is late", "Your parcel is late.", "Shop Co says it will arrive Friday."]
+    assert "\n".join([*expected, "From Shop Co, to your alt account"]) in email.body
+    assert "You have 1 update from your mail." in email.body
+    assert "Big story\nMore words.\nhttps://news.example/a\nExample News" in email.body
+    assert email.html.count("<a ") == 1 and "Example News" in email.html

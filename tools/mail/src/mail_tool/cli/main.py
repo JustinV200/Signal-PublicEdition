@@ -51,10 +51,11 @@ def build_parser() -> argparse.ArgumentParser:
     read.add_argument("message_id")
     # No recipient option on purpose: send-self only ever mails the owner's own address.
     send_self = sub.add_parser(
-        "send-self", help="email a plain-text file to your own address, no dialog"
+        "send-self", help="email a text file (and an optional HTML version) to you, no dialog"
     )
     send_self.add_argument("--subject", required=True)
     send_self.add_argument("--body-file", required=True, help="UTF-8 text file")
+    send_self.add_argument("--html-file", help="UTF-8 HTML file, sent as the alternative part")
     own = sub.add_parser("owner-address", help="save your own address")
     own.add_argument("address")
     sub.add_parser("mcp", help="run the stdio MCP server")

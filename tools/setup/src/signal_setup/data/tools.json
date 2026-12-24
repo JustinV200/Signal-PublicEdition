@@ -1162,8 +1162,8 @@
     },
     {
       "id": "fleet",
-      "name": "Move to another PC",
-      "description": "Moves this Signal install, with your files and settings, to a new PC over your own Tailscale network (fleet migrate).",
+      "name": "Fleet",
+      "description": "Lists your devices on your own Tailscale network, and moves this Signal install, with your files and settings, to a new PC (fleet migrate).",
       "group": "Everyday",
       "cost": "5 min",
       "platforms": [
@@ -1320,7 +1320,7 @@
     },
     {
       "id": "sessions",
-      "name": "Background Claude sessions",
+      "name": "Background agents",
       "description": "Starts and drives headless Claude Code sessions in your other git repos, and lists past sessions to resume.",
       "consent": "Claude can list your sessions and repos and check on a session without asking. Starting or messaging a session still asks.",
       "group": "Extras",

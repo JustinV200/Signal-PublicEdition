@@ -6,7 +6,7 @@ Each tool's page in the new shell (plan D5, D10).
 - `frame/`: the page shape every tool shares (see its README). `ToolPageFrame({page, route, tool, state})` is what the shell mounts for a tool tab; `useToolTabWords(tools)` gives each shown tool tab its status words from the frame's page data.
 - `agents/`: the sessions, usage and analysis-chamber pages.
 - `comms/`: the mail, calendar, Texts, mail digest and brief pages (see its README).
-- `hardware/`: the Audio hub, Whiteboard and Sleep mode pages (see its README).
+- `hardware/`: the Audio hub, Whiteboard, Sleep mode and Fleet pages (see its README).
 - `desk/`: the Trading desk, KeyForge, Job hunt, Browser and Vault pages (see its README).
 - `schedule/`: the Scheduler page (see its README).
 

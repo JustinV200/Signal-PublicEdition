@@ -5,10 +5,11 @@ import logging
 import sys
 
 from signal_fleet import checklist
-from signal_fleet.cli import check, new_side, old_side, status, undo
+from signal_fleet.cli import check, devices, new_side, old_side, status, undo
 from signal_fleet.cli.context import FLEET, Context, one_at_a_time, real_context, require_owner
 from signal_fleet.cli.ops import Receiving
 from signal_fleet.errors import FleetError, Refused
+from signal_fleet.link import TailscaleNet
 from signal_fleet.move import WasOn
 
 _QUESTION = "Is this the old PC (sending) or the new PC (receiving)? Type `old` or `new`: "
@@ -33,6 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
         ("check", "one line for setup: whether Tailscale is ready"),
     ):
         commands.add_parser(name, help=text)
+    listing = commands.add_parser("devices", help="your devices on Tailscale, and which are online")
+    listing.add_argument("--json", action="store_true", help="one JSON object, for the console")
     return parser
 
 
@@ -110,13 +113,18 @@ def _log_to(ctx: Context) -> None:
     log.setLevel(logging.INFO)
 
 
-def run(argv: list[str], make_context) -> int:
+def run(argv: list[str], make_context, make_net=TailscaleNet) -> int:
     """Parse `argv`, run it and put any failure in words.
+
+    `devices` only reads the network, so it runs without a context: it works from any checkout
+    and whatever state a move is in.
 
     Returns:
         0 done, 1 it stopped, 130 the owner stopped it.
     """
     args = build_parser().parse_args(argv)
+    if args.command == "devices":
+        return devices.devices(make_net, args.json, print)
     ctx = None
     try:
         ctx = make_context()

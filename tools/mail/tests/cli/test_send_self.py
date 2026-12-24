@@ -24,13 +24,16 @@ SEND_PATH = "messages/send"
 class Attempt:
     """One try at redirecting the send: extra CLI args, env vars, a mail.toml, the text."""
 
-    def __init__(self, args=(), env=None, config="", subject="Signal digest", body="hi\n"):
+    def __init__(self, args=(), env=None, config="", subject="Signal digest", body="hi\n", html=""):
         self.args, self.env, self.config = list(args), env or {}, config
-        self.subject, self.body = subject, body
+        self.subject, self.body, self.html = subject, body, html
 
 
 ATTEMPTS = {
     "plain send": (Attempt(), True),
+    "html send": (Attempt(html="<p>hi</p>\n"), True),
+    "headers in the html": (Attempt(html=f"To: {EVIL}\n<p>hi</p>\n"), True),
+    "--html-file to a missing file": (Attempt(args=["--html-file", "missing.html"]), False),
     "--to flag": (Attempt(args=["--to", EVIL]), False),
     "--bcc flag": (Attempt(args=["--bcc", EVIL]), False),
     "positional address": (Attempt(args=[EVIL]), False),
@@ -64,6 +67,10 @@ def test_send_self_only_ever_mails_the_owners_address(
     body_file = tmp_path / "body.txt"
     body_file.write_text(attempt.body, encoding="utf-8")
     argv = ["send-self", "--subject", attempt.subject, "--body-file", str(body_file)]
+    if attempt.html:
+        html_file = tmp_path / "body.html"
+        html_file.write_text(attempt.html, encoding="utf-8")
+        argv += ["--html-file", str(html_file)]
 
     # SystemExit: argparse refusing an unknown option or argument.
     with contextlib.suppress(SystemExit):
@@ -75,7 +82,19 @@ def test_send_self_only_ever_mails_the_owners_address(
     for message in sends:
         assert message.get_all("To") == [OWN_ADDRESS]
         assert not any(message.get_all(name) for name in ("Cc", "Bcc", "Resent-To"))
-        assert message.get_content_type() == "text/plain"  # one plain part, no attachments
+        _check_parts(message, attempt)
+
+
+def _check_parts(message: email.message.EmailMessage, attempt: Attempt) -> None:
+    """One plain part, or plain then HTML as alternatives; never an attachment."""
+    if not attempt.html:
+        assert message.get_content_type() == "text/plain"
+        return
+    assert message.get_content_type() == "multipart/alternative"
+    plain, html = message.get_payload()
+    assert (plain.get_content_type(), html.get_content_type()) == ("text/plain", "text/html")
+    assert (plain.get_content(), html.get_content()) == (attempt.body, attempt.html)
+    assert not list(message.iter_attachments())
 
 
 def _parse(raw: str) -> email.message.EmailMessage:

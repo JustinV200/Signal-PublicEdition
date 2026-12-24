@@ -204,7 +204,7 @@ export function freshTools({ isFirstRun = false } = {}) {
     ),
     tool(
       "sessions",
-      "Background Claude sessions",
+      "Background agents",
       "Starts and drives headless Claude Code sessions in your other git repos.",
       // Done but not in Claude Code's config yet: reads "not added", never Active.
       {

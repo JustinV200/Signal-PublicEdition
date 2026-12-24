@@ -106,7 +106,7 @@ def load_remote_config(path: Path) -> RemoteConfig | None:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
-    except OSError as error:
+    except (OSError, UnicodeDecodeError) as error:
         raise RemoteConfigError(f"remote.json can't be read ({type(error).__name__})") from error
     try:
         payload = json.loads(text)

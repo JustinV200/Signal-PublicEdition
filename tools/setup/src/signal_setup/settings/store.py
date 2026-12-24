@@ -82,6 +82,8 @@ def check_value(setting: Setting, text: str) -> Any:
 
     Raises ValueError for a bad value, one out of range or choices, or a placeholder.
     """
+    if setting.allow_empty and not text.strip():
+        return ""
     value = parse(setting.type, text)
     _check_range(setting, value)
     _check_choice(setting, value)

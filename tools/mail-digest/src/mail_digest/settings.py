@@ -86,6 +86,16 @@ MAIL_PROJECT: Path = REPO_ROOT / "tools" / "mail"
 MAIL_SEND_TIMEOUT_S = 60
 # The body file send-self reads, overwritten each run (so the last one sent stays readable).
 DIGEST_EMAIL_PATH: Path = STATE_DIR / "digest-email.txt"
+# The same email as HTML, which send-self sends as the alternative part. Its own cap is
+# send-self's 200,000; an email that comes out longer goes out as plain text only.
+DIGEST_EMAIL_HTML_PATH: Path = STATE_DIR / "digest-email.html"
+MAX_EMAIL_HTML_CHARS = 150_000
+
+# The top news story in the digest email (digest_email/news.py): runner code reads one RSS
+# feed, no model sees it. `[news] feed` in mail-digest.toml picks the feed; "" turns it off.
+NEWS_FEED_DEFAULT = "https://feeds.bbci.co.uk/news/world/rss.xml"
+NEWS_TIMEOUT_S = 10
+NEWS_MAX_BYTES = 1_000_000
 # Kept under send-self's own 100,000-char cap, so a big catch-up run is cut, not refused.
 MAX_EMAIL_BODY_CHARS = 50_000
 
@@ -107,6 +117,11 @@ DUE_SOON_HOURS = 24
 # Caps on the model's structured output, which untrusted email shapes.
 MAX_OUTPUT_ITEMS = 20
 MAX_SUMMARY_CHARS = 2000
+# The model's plain-words explanation of each new inbox line, for the digest email: how
+# many are kept (the guard allows 60 added lines per file), and the longest title and meaning.
+MAX_EXPLANATIONS = 40
+MAX_TITLE_CHARS = 60
+MAX_MEANING_CHARS = 140
 
 # The KB guard (kb/guard.py): every line the digest adds carries this tag.
 MAIL_TAG = "(mail)"

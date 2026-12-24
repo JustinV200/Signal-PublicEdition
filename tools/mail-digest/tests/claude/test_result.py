@@ -67,3 +67,37 @@ def test_error_subtype_or_launch_error_is_a_failure_that_still_reports_denials()
 def test_spoken_items_drop_planted_sentences_and_are_capped(sentence, spoken):
     # Spoken items are built from plan lines that email may have shaped.
     assert clean_sentence(sentence) == spoken
+
+
+def _item(**overrides):
+    item = {"line": "- 2026-12-23 [alt] Shop: late (mail)", "title": "Late", "meaning": "Soon."}
+    return {**item, "needs_you": False, **overrides}
+
+
+def test_explanations_keep_only_well_formed_entries_within_their_caps():
+    items = [
+        _item(),
+        _item(title="  A  long title " + "x" * 61),  # kept: the email cuts it
+        _item(meaning="x" * 141),  # kept without its overlong meaning
+        _item(title=" "),
+        _item(needs_you="yes"),  # not a real bool
+        _item(line=7),
+        {"line": "- a (mail)"},  # missing fields
+        "junk",
+    ]
+    result = parse_result(_run({**EMPTY_OUTPUT, "items": items}), ALIASES)
+    found = [(item.title, item.meaning) for item in result.items]
+    assert found == [("Late", "Soon."), ("A long title " + "x" * 61, "Soon."), ("Late", "")]
+    assert result.dropped == 5
+
+
+@pytest.mark.parametrize("items", [None, "junk", {"a": 1}, 5])
+def test_a_result_with_no_usable_items_is_still_a_success(items):
+    output = EMPTY_OUTPUT if items is None else {**EMPTY_OUTPUT, "items": items}
+    result = parse_result(_run(output), ALIASES)
+    assert result.is_success and result.items == ()
+
+
+def test_explanations_are_capped_in_number():
+    result = parse_result(_run({**EMPTY_OUTPUT, "items": [_item()] * 60}), ALIASES)
+    assert len(result.items) == 40 and result.dropped == 20

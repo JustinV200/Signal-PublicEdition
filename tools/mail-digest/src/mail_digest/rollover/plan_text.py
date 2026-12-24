@@ -3,8 +3,9 @@
 The template's sections come first, in its order, each with its carried todos
 appended. Sections only last week's plan had (`## Errands`, say) follow, in that
 plan's order. A note under the title says where the carried todos came from, as the
-hand-made plans did. That note also marks a plan as carried into: a plan made early
-(by hand, before Monday) lacks it, so merge_plan adds the missing todos to it once.
+hand-made plans did, plus how many older todos were left behind. That note also marks
+a plan as carried into: a plan made early (by hand, before Monday) lacks it, so
+merge_plan adds the missing todos to it once.
 """
 
 import re
@@ -16,8 +17,9 @@ from mail_digest.rollover.weeks import Week
 
 CARRIED_NOTE = (
     "Due format: `(due YYYY-MM-DD HH:MM)`, 24-hour clock. "
-    '"carried" = moved over from the {source} week, not confirmed done.'
+    '"carried" = moved over from the {source} week, not confirmed done{left}.'
 )
+LEFT_NOTE = "; {count} older {ones} left in that week's plan"
 # Found in every plan carried into, by hand or by code.
 CARRIED_NOTE_MARK = '"carried" = moved over from the'
 # A ticked todo, read as open so it counts as present when merging (never re-opened).
@@ -61,6 +63,7 @@ def merge_plan(plan_text: str, carry: Carry, source: Week) -> tuple[str, Carry]:
             for heading, items in carry.by_section
         ),
         done=carry.done,
+        left_behind=carry.left_behind,
     )
     plan = split_sections(plan_text)
     _add_carry(plan, kept, source)
@@ -72,7 +75,9 @@ def _add_carry(plan: WeekFile, carry: Carry, source: Week) -> None:
 
     A plan without `## Overdue` gets it as its first section, and only if it has items.
     """
-    plan.preamble += ["", CARRIED_NOTE.format(source=source.monday.isoformat())]
+    n = len(carry.left_behind)
+    left = LEFT_NOTE.format(count=n, ones="ones were" if n != 1 else "one was") if n else ""
+    plan.preamble += ["", CARRIED_NOTE.format(source=source.monday.isoformat(), left=left)]
     if carry.overdue:
         plan.ensure_section(OVERDUE, is_first=True).lines.extend(carry.overdue)
     for heading, items in carry.by_section:

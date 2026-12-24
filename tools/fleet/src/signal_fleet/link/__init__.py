@@ -8,13 +8,25 @@ from signal_fleet.link.connection import Connection
 from signal_fleet.link.door import ROUTES, Door, open_door
 from signal_fleet.link.pairing import Gate
 from signal_fleet.link.routes import Inbox, Routes
-from signal_fleet.link.tailscale import SERVE_PORT, Me, Net, PeerPc, TailscaleNet
+from signal_fleet.link.tailscale import (
+    SERVE_PORT,
+    UNREADABLE,
+    Device,
+    DevicesUnavailable,
+    Me,
+    Net,
+    PeerPc,
+    TailscaleNet,
+)
 
 __all__ = [
     "ROUTES",
     "SERVE_PORT",
+    "UNREADABLE",
     "Client",
     "Connection",
+    "Device",
+    "DevicesUnavailable",
     "Door",
     "Gate",
     "Inbox",

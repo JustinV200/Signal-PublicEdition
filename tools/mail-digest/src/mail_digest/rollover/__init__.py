@@ -5,7 +5,20 @@ The digest and the assignment checker call roll_over before they read the week
 (digest/rollover_cli.py).
 """
 
+from mail_digest.rollover.carry import carried_since
+from mail_digest.rollover.plan_text import template_todos
 from mail_digest.rollover.roll import BETWEEN_TERMS, RolloverResult, describe, roll_over
-from mail_digest.rollover.templates import TemplateError
+from mail_digest.rollover.templates import TemplateError, fill_template
+from mail_digest.rollover.weeks import week_of
 
-__all__ = ["BETWEEN_TERMS", "RolloverResult", "TemplateError", "describe", "roll_over"]
+__all__ = [
+    "BETWEEN_TERMS",
+    "RolloverResult",
+    "TemplateError",
+    "carried_since",
+    "describe",
+    "fill_template",
+    "roll_over",
+    "template_todos",
+    "week_of",
+]

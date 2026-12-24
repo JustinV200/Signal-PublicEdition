@@ -4,7 +4,9 @@ and attachments.
 A draft with attachments is multipart/mixed: the text body first, then one
 base64 part per file with its Content-Type and file name. Gmail only files a
 draft into a thread when it has the thread id, In-Reply-To and References
-pointing at the original, and a matching subject. Gmail fills in From itself.
+pointing at the original, and a matching subject. Gmail fills in From itself. A draft
+with an `html` body (only the self-only send sets one) is multipart/alternative: the
+plain text first, then the HTML.
 """
 
 import base64
@@ -36,6 +38,7 @@ class DraftContent:
     in_reply_to: str = ""
     references: str = ""
     attachments: tuple[DraftAttachment, ...] = ()
+    html: str = ""
 
 
 def as_reply(content: DraftContent, original_headers: dict[str, str]) -> DraftContent:
@@ -82,6 +85,8 @@ def draft_bytes(content: DraftContent) -> bytes:
         # The email package refuses CR/LF in headers, which would let text inject new headers.
         raise MailError("`to` and `subject` can't contain line breaks.") from None
     message.set_content(content.body)
+    if content.html:
+        message.add_alternative(content.html, subtype="html")
     for attachment in content.attachments:
         maintype, _, subtype = attachment.mime.partition("/")
         maintype, subtype = (maintype, subtype) if subtype else FALLBACK_MIME

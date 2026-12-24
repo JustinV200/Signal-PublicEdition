@@ -10,7 +10,7 @@ const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 /** The tools with a page, by id. */
 export const TOOL_NAMES = {
-  sessions: "Background Claude sessions",
+  sessions: "Background agents",
   usage: "Usage tracker",
   "analysis-chamber": "Analysis chamber",
   ...HARDWARE_NAMES,

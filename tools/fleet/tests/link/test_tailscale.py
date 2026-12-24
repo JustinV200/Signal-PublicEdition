@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from signal_fleet.errors import Refused
+from signal_fleet.errors import FleetError, Refused
 from signal_fleet.link import PeerPc, TailscaleNet, tailscale
 from signal_fleet.proc import Done
 
@@ -58,6 +58,114 @@ def test_only_own_untagged_pcs_are_offered(monkeypatch):
         ("desk", "desk.tail.test", "id-desk")
     ]
     assert net.me().login == "owner@example.com"
+
+
+ZERO = "0001-01-01T00:00:00Z"
+
+
+def _devices_net(monkeypatch, peers, own=None):
+    own = own or pc("desk-pc", os_name="windows")
+    answering(
+        monkeypatch,
+        status={
+            "BackendState": "Running",
+            "Self": own,
+            "User": {"1": {"LoginName": "owner@example.com"}},
+            "Peer": {f"key{i}": peer for i, peer in enumerate(peers)},
+        },
+    )
+    return TailscaleNet()
+
+
+def test_devices_lists_own_untagged_ones_this_pc_first_then_pcs_then_phones(monkeypatch):
+    peers = [
+        pc("pixel", os_name="android", Online=False, LastSeen="2026-12-18T10:00:00Z"),
+        pc("zeta"),
+        pc("friend", user=2),
+        pc("server", Tags=["tag:server"]),
+        pc("Alpha", LastSeen=ZERO),
+        pc("iphone", os_name="iOS"),
+    ]
+    found = _devices_net(monkeypatch, peers).my_devices()
+    assert [(d.name, d.is_this_pc, d.is_phone) for d in found] == [
+        ("desk-pc", True, False),
+        ("Alpha", False, False),
+        ("zeta", False, False),
+        ("iphone", False, True),
+        ("pixel", False, True),
+    ]
+    by_name = {d.name: d for d in found}
+    assert by_name["Alpha"].last_seen is None  # Tailscale's zero time means not known
+    assert by_name["pixel"].last_seen == "2026-12-18T10:00:00Z" and not by_name["pixel"].online
+
+
+def test_a_device_missing_fields_is_still_listed(monkeypatch):
+    bare = {"UserID": 1, "DNSName": "lonely.tail.test."}
+    nameless = {"UserID": 1}
+    found = _devices_net(monkeypatch, [bare, nameless]).my_devices()
+    assert [(d.name, d.online, d.os, d.last_seen) for d in found[1:]] == [
+        ("lonely", False, "", None),
+        ("unnamed device", False, "", None),
+    ]
+
+
+def test_devices_use_the_short_timeout(monkeypatch):
+    seen = []
+
+    def run(argv, **kwargs):
+        seen.append(kwargs["timeout_s"])
+        raise FleetError("tailscale didn't finish in 8 seconds")
+
+    monkeypatch.setattr(tailscale, "run_program", run)
+    with pytest.raises(tailscale.DevicesUnavailable):
+        TailscaleNet().my_devices()
+    assert seen == [tailscale.DEVICES_TIMEOUT_S] and seen[0] < 20
+
+
+@pytest.mark.parametrize(
+    ("done", "expected"),
+    [
+        (FleetError("couldn't run tailscale: secret path"), tailscale.NOT_INSTALLED),
+        (FleetError("tailscale didn't finish in 8 seconds"), tailscale.UNREADABLE),
+        (Done(1, b"", "node key abc123 failed"), tailscale.UNREADABLE),
+        (Done(0, b"not json", ""), tailscale.UNREADABLE),
+        (Done(0, b"null", ""), tailscale.UNREADABLE),
+        (Done(0, b"[]", ""), tailscale.UNREADABLE),
+        (Done(0, b'{"BackendState": "NeedsLogin"}', ""), tailscale.SIGNED_OUT),
+        (Done(0, b'{"BackendState": "Running", "Self": null}', ""), tailscale.UNREADABLE),
+    ],
+)
+def test_devices_fail_with_fixed_words_only(monkeypatch, done, expected):
+    def run(argv, **kwargs):
+        if isinstance(done, Exception):
+            raise done
+        return done
+
+    monkeypatch.setattr(tailscale, "run_program", run)
+    with pytest.raises(tailscale.DevicesUnavailable) as caught:
+        TailscaleNet().my_devices()
+    assert caught.value is expected
+    assert "abc123" not in caught.value.words + caught.value.fix
+
+
+def test_odd_peers_are_skipped_not_a_crash(monkeypatch):
+    net = _devices_net(monkeypatch, [None, "x", pc("ok")])
+    assert [d.name for d in net.my_devices()] == ["desk-pc", "ok"]
+    answering(monkeypatch, status=None)
+    with pytest.raises(FleetError):
+        TailscaleNet().my_other_pcs()
+
+
+def test_this_pc_is_online_only_when_tailscale_says_so_and_names_are_unique(monkeypatch):
+    own = pc("desk-pc", Online=False)
+    twin_a = {**pc("same"), "DNSName": "same.tail.test."}
+    twin_b = {**pc("same"), "DNSName": "same-1.tail.test."}
+    found = _devices_net(monkeypatch, [twin_a, twin_b], own).my_devices()
+    assert [(d.name, d.online) for d in found] == [
+        ("desk-pc", False),
+        ("same", True),
+        ("same-1", True),
+    ]
 
 
 def test_a_port_already_served_is_refused(monkeypatch):

@@ -2,7 +2,8 @@
 // the page reads on open and on Refresh only; each request prints one line so a screen check can
 // count them), plus the hardware providers' `view` and `advanced` and their settings rows for the
 // frame's page route (mock-toolpages.mjs delegates here).
-// Flags: --hw-devices normal|missing|bluetooth|error
+// Flags: --hw-fleet many|only-this-pc|no-phone|phone-off|phone-error|error (mock-fleet.mjs)
+//   --hw-devices normal|missing|bluetooth|error
 //   missing: the saved speaker is not found (with the fallback); bluetooth: the Bluetooth hint;
 //   error: the device read fails with the tool's words and fix.
 //   --hw-voices normal|missing|empty|error|slow  the audio hub's voice list (the settings Select):
@@ -11,6 +12,7 @@
 //   --hw-preview ok|down|old  what Preview answers (Voice playing, not running, or too old).
 //   --hw-feed-rows N seeds N more voice feed rows (so the feed box scrolls on its own);
 //   --hw-feed-every S adds a live heard row every S seconds (the `↓ N new` pill).
+import { fleetAdvanced, fleetView } from "./mock-fleet.mjs";
 import { getSleepMock } from "./mock-sleep.mjs";
 import {
   audiohubSettings,
@@ -97,6 +99,7 @@ export function makeHardwareMock(args) {
     ),
     whiteboard: whiteboardSettings(args["wb-settings"]),
     sleepmode: getSleepMock(args).settings,
+    fleet: [],
   };
   const saved = (id) => settings.audiohub.find((row) => row.id === id)?.value;
 
@@ -105,12 +108,17 @@ export function makeHardwareMock(args) {
     isHardware: (tool) => tool in HARDWARE_NAMES,
     /** The tool's live settings rows (a save changes them in place). */
     settings,
-    /** The provider's `view` part: nothing for the SSE pages, the status for Sleep mode. */
-    view: (tool) => (tool === "sleepmode" ? getSleepMock(args).view() : { ok: true, data: {} }),
-    advanced: (tool) =>
-      tool === "sleepmode"
+    /** The provider's `view` part: nothing for the SSE pages, the status for Sleep mode, the devices for Fleet. */
+    view: (tool) => {
+      if (tool === "fleet") return fleetView(args);
+      return tool === "sleepmode" ? getSleepMock(args).view() : { ok: true, data: {} };
+    },
+    advanced: (tool) => {
+      if (tool === "fleet") return fleetAdvanced();
+      return tool === "sleepmode"
         ? getSleepMock(args).advanced()
-        : { ok: true, data: hardwareAdvanced(tool) },
+        : { ok: true, data: hardwareAdvanced(tool) };
+    },
     /** The provider's list for a settings Select, or null for a tool or source it hasn't. */
     async choices(tool, source) {
       if (tool !== "audiohub" || source !== "voices") return null;

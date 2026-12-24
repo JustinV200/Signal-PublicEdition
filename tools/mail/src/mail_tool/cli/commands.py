@@ -75,18 +75,24 @@ def read(args: argparse.Namespace) -> int:
 
 
 def send_self(args: argparse.Namespace) -> int:
-    """`mail send-self --subject S --body-file F`: email the body to the owner, no dialog.
+    """`mail send-self --subject S --body-file F [--html-file H]`: email the owner, no dialog.
 
     Raises:
-        MailError: The body file can't be read as UTF-8, or as MailService.send_to_self.
+        MailError: A file can't be read as UTF-8, or as MailService.send_to_self.
     """
-    try:
-        body = Path(args.body_file).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        raise MailError(f"Can't read the body file: {error}") from None
-    result = build_service().send_to_self(args.subject, body)
+    body = _read_text(args.body_file, "body")
+    html = _read_text(args.html_file, "HTML") if args.html_file else ""
+    result = build_service().send_to_self(args.subject, body, html)
     print(f"Sent to {result['to']} (message {result['message_id']}).")
     return EXIT_OK
+
+
+def _read_text(path: str, what: str) -> str:
+    """A UTF-8 text file's content; raises MailError saying which file (what) failed."""
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise MailError(f"Can't read the {what} file: {error}") from None
 
 
 def serve_mcp(args: argparse.Namespace) -> int:

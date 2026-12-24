@@ -44,7 +44,7 @@ def clean_sentence(text: str) -> str:
     text = text[:MAX_INPUT_CHARS]
     text = " ".join(UNSPOKEN.sub("", URL.sub("", text)).split())
     text = "".join(ch for ch in text if ch.isprintable())
-    text = " ".join(s for s in SENTENCE_BREAK.split(text) if _is_safe_to_speak(s))
+    text = " ".join(s for s in SENTENCE_BREAK.split(text) if is_safe_to_speak(s))
     if len(text) > MAX_SENTENCE_CHARS:
         text = text[: MAX_SENTENCE_CHARS + 1].rsplit(" ", 1)[0].rstrip(",;:- ")
     text = text.strip()
@@ -53,7 +53,7 @@ def clean_sentence(text: str) -> str:
     return text
 
 
-def _is_safe_to_speak(sentence: str) -> bool:
+def is_safe_to_speak(sentence: str) -> bool:
     """True unless the sentence has a domain, an @ or a long number (see DOMAIN)."""
     return (
         "@" not in sentence

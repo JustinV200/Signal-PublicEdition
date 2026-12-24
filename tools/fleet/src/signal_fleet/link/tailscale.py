@@ -21,6 +21,10 @@ from signal_fleet.proc import run_program
 
 SERVE_PORT = 8480
 STATUS_TIMEOUT_S = 30
+# `fleet devices` is read by the console, which gives a command 20 s including `uv`'s start.
+DEVICES_TIMEOUT_S = 8
+ZERO_TIME_PREFIX = "0001-01-01"  # Tailscale's "never" in LastSeen
+UNNAMED = "unnamed device"
 PUBLISH_TIMEOUT_S = 60  # the first certificate takes a while
 POLL_S = 0.5
 PHONE_SYSTEMS = ("android", "ios", "tvos")
@@ -47,6 +51,40 @@ class PeerPc:
     os: str
     online: bool
     last_seen: str
+
+
+class DevicesUnavailable(FleetError):
+    """The device list can't be read; `words` and `fix` are fixed text, never Tailscale's own."""
+
+    def __init__(self, words: str, fix: str) -> None:
+        super().__init__(words)
+        self.words, self.fix = words, fix
+
+
+NOT_INSTALLED = DevicesUnavailable(
+    "Tailscale isn't installed here.",
+    "Install Tailscale, sign in with your login, then Check again.",
+)
+SIGNED_OUT = DevicesUnavailable(
+    "Tailscale is signed out or stopped here.",
+    "Open Tailscale and sign in, then Check again.",
+)
+UNREADABLE = DevicesUnavailable(
+    "Tailscale's device list couldn't be read.",
+    "Check that Tailscale is running, then Check again.",
+)
+
+
+@dataclass(frozen=True)
+class Device:
+    """One of the owner's devices on the tailnet, for the Fleet page (never its address or key)."""
+
+    name: str
+    os: str
+    online: bool
+    last_seen: str | None  # None when Tailscale doesn't know
+    is_this_pc: bool
+    is_phone: bool
 
 
 class Net(Protocol):
@@ -96,7 +134,6 @@ class TailscaleNet:
 
     def my_other_pcs(self) -> list[PeerPc]:
         status = self._status()
-        user_id = status["Self"]["UserID"]
         return [
             PeerPc(
                 name=peer["HostName"],
@@ -107,11 +144,25 @@ class TailscaleNet:
                 online=peer["Online"],
                 last_seen=peer.get("LastSeen", ""),
             )
-            for peer in (status.get("Peer") or {}).values()
-            if peer.get("UserID") == user_id
-            and not peer.get("Tags")
-            and peer.get("OS", "").lower() not in PHONE_SYSTEMS
+            for peer in _own_peers(status, status["Self"]["UserID"])
+            if peer.get("OS", "").lower() not in PHONE_SYSTEMS
         ]
+
+    def my_devices(self) -> list[Device]:
+        """This PC and every untagged device of the same login, listed as far as each is known.
+
+        Raises:
+            DevicesUnavailable: Tailscale isn't installed, is signed out, didn't answer in time
+                or answered something unreadable; its words and fix are fixed text.
+        """
+        status = _devices_status()
+        own = status.get("Self")
+        if not isinstance(own, dict):
+            raise UNREADABLE
+        user_id = own.get("UserID")
+        peers = [] if user_id is None else _own_peers(status, user_id)
+        devices = [_device(own, is_this_pc=True)] + [_device(peer) for peer in peers]
+        return sorted(devices, key=lambda d: (not d.is_this_pc, d.is_phone, d.name.casefold()))
 
     def _status(self) -> dict:
         status = _json_of(["status", "--json"])
@@ -143,6 +194,63 @@ class TailscaleNet:
                 child.wait()
 
 
+def _own_peers(status: dict, user_id: object) -> list[dict]:
+    """The peers signed in with `user_id`'s login and carrying no tag."""
+    return [
+        peer
+        for peer in _peer_list(status)
+        if peer.get("UserID") == user_id and not peer.get("Tags")
+    ]
+
+
+def _peer_list(status: dict) -> list[dict]:
+    """The peers that are objects (a null or odd entry is skipped)."""
+    peers = status.get("Peer")
+    return (
+        [peer for peer in peers.values() if isinstance(peer, dict)]
+        if isinstance(peers, dict)
+        else []
+    )
+
+
+def _devices_status() -> dict:
+    """`tailscale status --json` for `devices`, with every failure as fixed words."""
+    try:
+        done = run_program(["tailscale", "status", "--json"], timeout_s=DEVICES_TIMEOUT_S)
+    except FleetError as error:
+        raise (NOT_INSTALLED if str(error).startswith("couldn't run") else UNREADABLE) from None
+    try:
+        status = json.loads(done.out or b"{}") if done.code == 0 else None
+    except ValueError:
+        status = None
+    if not isinstance(status, dict):
+        raise UNREADABLE
+    if status.get("BackendState") != "Running":
+        raise SIGNED_OUT
+    return status
+
+
+def _device(raw: dict, is_this_pc: bool = False) -> Device:
+    """A Device from one status entry; a missing field reads as unknown, never a crash."""
+    system = str(raw.get("OS") or "")
+    seen = str(raw.get("LastSeen") or "")
+    return Device(
+        name=_device_name(raw),
+        os=system,
+        online=raw.get("Online") is True,
+        last_seen=None if not seen or seen.startswith(ZERO_TIME_PREFIX) else seen,
+        is_this_pc=is_this_pc,
+        is_phone=system.lower() in PHONE_SYSTEMS,
+    )
+
+
+def _device_name(raw: dict) -> str:
+    """The DNS name's first label (unique, as Tailscale shows it), else HostName, else "unnamed"."""
+    label = str(raw.get("DNSName") or "").split(".")[0].strip()
+    host = raw.get("HostName")
+    return label or (host.strip() if isinstance(host, str) else "") or UNNAMED
+
+
 def _json_of(args: list[str]) -> dict:
     try:
         done = run_program(["tailscale", *args], timeout_s=STATUS_TIMEOUT_S)
@@ -151,9 +259,12 @@ def _json_of(args: list[str]) -> dict:
     if done.code != 0:
         raise Refused(f"`tailscale {args[0]}` failed: {done.err.strip()}")
     try:
-        return json.loads(done.out or b"{}")
+        found = json.loads(done.out or b"{}")
     except ValueError:
         raise FleetError(f"`tailscale {args[0]}` answered something unreadable") from None
+    if not isinstance(found, dict):
+        raise FleetError(f"`tailscale {args[0]}` answered something unreadable")
+    return found
 
 
 def _is_served() -> bool:

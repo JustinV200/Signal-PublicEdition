@@ -3,7 +3,7 @@
 Active lives in setup's state (`setup active`, which enforces it); only Show tab and
 the touched flag live in the console. Every switchable setup tool has a row here: a
 drift test checks the rows against setup's `tools.json` (rows for tools that aren't
-registered yet, such as rooms and fleet, are allowed). console, setup, publish and
+registered yet, such as rooms, are allowed). console, setup, publish and
 phone-app have no switches and no row.
 """
 

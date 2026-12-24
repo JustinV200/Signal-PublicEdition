@@ -167,6 +167,15 @@
       "hint": "yes or no; only works if Voice is set up, otherwise they go to your brief"
     },
     {
+      "key": "news.feed",
+      "file": "tools/mail-digest/mail-digest.toml",
+      "type": "str",
+      "level": "basic",
+      "description": "Top news story: the RSS feed to use, empty for none",
+      "hint": "an https RSS address; the digest email shows its first story. Leave it empty to show no news.",
+      "allow_empty": true
+    },
+    {
       "key": "triage.skip_senders",
       "file": "tools/mail-digest/mail-digest.toml",
       "type": "list",

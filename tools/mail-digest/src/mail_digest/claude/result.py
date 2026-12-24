@@ -10,7 +10,13 @@ from dataclasses import dataclass
 
 from mail_digest.claude.fields import is_email, is_message_id
 from mail_digest.claude.launcher import ClaudeRun
-from mail_digest.settings import MAX_OUTPUT_ITEMS, MAX_SUMMARY_CHARS
+from mail_digest.settings import (
+    MAX_ADDED_LINE_CHARS,
+    MAX_EXPLANATIONS,
+    MAX_MEANING_CHARS,
+    MAX_OUTPUT_ITEMS,
+    MAX_SUMMARY_CHARS,
+)
 
 SUCCESS_SUBTYPE = "success"
 
@@ -25,6 +31,23 @@ class SuspiciousEmail:
 
 
 @dataclass(frozen=True)
+class Explanation:
+    """The model's plain-words explanation of one inbox line it added.
+
+    line: the exact line. title and meaning: what the digest email adds to the line's own
+    words. A meaning may be empty, and one over MAX_MEANING_CHARS is "". needs_you: the owner
+    has to do something.
+    Only the shape and sizes are checked here; the digest email checks that line is one
+    this run added and that the words are safe (digest_email/explain.py).
+    """
+
+    line: str
+    title: str
+    meaning: str
+    needs_you: bool
+
+
+@dataclass(frozen=True)
 class RunResult:
     """One run's outcome as the runner sees it.
 
@@ -32,11 +55,13 @@ class RunResult:
     dropped: model entries dropped as malformed or over the cap.
     denials: one "tool path" string per tool call the permission layer refused.
     claude_version: from claude's init event.
+    items: the model's explanations of its new inbox lines (none if missing or malformed).
     error: why the run isn't a success ("" when it is).
     """
 
     is_success: bool
     suspicious: tuple[SuspiciousEmail, ...] = ()
+    items: tuple[Explanation, ...] = ()
     summary: str = ""
     dropped: int = 0
     cost_usd: float | None = None
@@ -57,11 +82,13 @@ def parse_result(run: ClaudeRun, aliases: tuple[str, ...]) -> RunResult:
     if output is None:
         return RunResult(is_success=False, error=error, **common)
     suspicious, dropped = _parse_list(output, "suspicious", _suspicious(aliases))
+    items, items_dropped = _parse_list(output, "items", _explanation, MAX_EXPLANATIONS)
     return RunResult(
         is_success=True,
         suspicious=suspicious,
+        items=items,
         summary=str(output.get("summary", ""))[:MAX_SUMMARY_CHARS],
-        dropped=dropped,
+        dropped=dropped + items_dropped,
         **common,
     )
 
@@ -88,13 +115,13 @@ def run_cost(run: ClaudeRun) -> float | None:
 
 
 def _parse_list[T](
-    output: dict, name: str, parse_item: Callable[[dict], T | None]
+    output: dict, name: str, parse_item: Callable[[dict], T | None], limit: int = MAX_OUTPUT_ITEMS
 ) -> tuple[tuple[T, ...], int]:
-    """(valid items of output[name], how many were dropped), at most MAX_OUTPUT_ITEMS kept."""
+    """(valid items of output[name], how many were dropped), at most `limit` kept."""
     value = output.get(name)
     items = value if isinstance(value, list) else []
     parsed = [parse_item(item) if isinstance(item, dict) else None for item in items]
-    kept = [item for item in parsed if item is not None][:MAX_OUTPUT_ITEMS]
+    kept = [item for item in parsed if item is not None][:limit]
     return tuple(kept), len(items) - len(kept)
 
 
@@ -110,6 +137,24 @@ def _suspicious(aliases: tuple[str, ...]) -> Callable[[dict], SuspiciousEmail | 
         return SuspiciousEmail(alias, message_id, sender)
 
     return parse
+
+
+def _explanation(item: dict) -> Explanation | None:
+    """One explanation entry: a line, a title and meaning within their caps, and a real bool."""
+    line, title, meaning = item.get("line"), item.get("title"), item.get("meaning")
+    needs_you = item.get("needs_you")
+    if not all(isinstance(text, str) for text in (line, title, meaning)):
+        return None
+    if not isinstance(needs_you, bool):
+        return None
+    # One line each, single spaces.
+    title, meaning = " ".join(title.split()), " ".join(meaning.split())
+    if not (0 < len(line) <= MAX_ADDED_LINE_CHARS and 0 < len(title) <= MAX_ADDED_LINE_CHARS):
+        return None
+    # A little too long isn't worth losing the item: the email cuts a long title, and a
+    # meaning is left out rather than cut mid-sentence.
+    meaning = meaning if len(meaning) <= MAX_MEANING_CHARS else ""
+    return Explanation(line, title, meaning, needs_you)
 
 
 def _denials(value: object) -> tuple[str, ...]:

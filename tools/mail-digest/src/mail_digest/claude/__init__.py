@@ -3,7 +3,7 @@
 from mail_digest.claude.command import build_command, edit_rules
 from mail_digest.claude.context import build_context, target_lines
 from mail_digest.claude.deny_retry import run_denying_unknown
-from mail_digest.claude.fields import clean_sentence, slugify
+from mail_digest.claude.fields import clean_sentence, is_safe_to_speak, slugify
 from mail_digest.claude.init_check import init_problems
 from mail_digest.claude.launcher import (
     CLAUDE_NAME,
@@ -21,6 +21,7 @@ from mail_digest.claude.lockdown import (
 )
 from mail_digest.claude.prompt import compose_prompt
 from mail_digest.claude.result import (
+    Explanation,
     RunResult,
     SuspiciousEmail,
     parse_result,
@@ -35,6 +36,7 @@ __all__ = [
     "DISALLOWED_TOOLS",
     "ClaudeNotFoundError",
     "ClaudeRun",
+    "Explanation",
     "LaunchOptions",
     "Lockdown",
     "RunResult",
@@ -43,6 +45,7 @@ __all__ = [
     "build_command",
     "build_context",
     "clean_sentence",
+    "is_safe_to_speak",
     "closed_object",
     "compose_prompt",
     "edit_rules",

@@ -20,6 +20,11 @@ skip_senders = []
 # Mail from these always gets at least an inbox.md line. Wins over skip_senders.
 always_senders = []
 
+# The one news story at the bottom of the digest email: the first item of this RSS feed (an
+# https address). The runner reads it, no model sees it. Leave it "" to show no news.
+[news]
+feed = "https://feeds.bbci.co.uk/news/world/rss.xml"
+
 # Reading urgent items aloud. It needs the Voice tool set up; without it (or with this
 # false) nothing is spoken and the same alerts go to your brief as heads-ups instead.
 [announce]

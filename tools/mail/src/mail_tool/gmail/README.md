@@ -18,7 +18,7 @@ A small client for the Gmail REST API (`https://gmail.googleapis.com/gmail/v1/us
 - `find_attachment(payload, part_id)`: looks an attachment up again by its MIME part id, which stays the same across fetches (Gmail's `attachmentId` doesn't). `decode_base64url(data)` decodes attachment data.
 - `html_to_text(html)`: stdlib `html.parser`. It drops script, style, title, noscript and template, turns blocks into line breaks and tidies whitespace. Links keep their target as `text <url>` (http/https only, not repeated when the text equals the URL, each URL cut at 2,000 chars with a marker).
 - `strip_quoted(text)`: removes `>` lines and `On ... wrote:` lines, and cuts a top-posted reply at the `On ... wrote:` line, for the thread view.
-- `DraftContent`, `as_reply(content, original_headers)`, `encode_draft(content)` (base64url) and `draft_bytes(content)`: the RFC 2822 draft with `In-Reply-To`/`References` and the `Re:` subject. Line breaks in headers are refused. `DraftContent.attachments` holds `DraftAttachment(name, data, mime)`s, which make it multipart/mixed.
+- `DraftContent`, `as_reply(content, original_headers)`, `encode_draft(content)` (base64url) and `draft_bytes(content)`: the RFC 2822 draft with `In-Reply-To`/`References` and the `Re:` subject. Line breaks in headers are refused. `DraftContent.attachments` holds `DraftAttachment(name, data, mime)`s, which make it multipart/mixed. `DraftContent.html` (only the self-only send sets it) makes it multipart/alternative: the plain body, then the HTML.
 
 ## Depends on
 

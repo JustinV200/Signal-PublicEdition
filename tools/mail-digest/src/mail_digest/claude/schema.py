@@ -3,7 +3,8 @@
 The schema shapes what the model returns; result.py still validates every field,
 because the model has read untrusted email. The runner works out the completed
 accounts and what to announce itself (mailbox/, deadlines/), so the model returns
-only what needs judgement: the emails that tried to steer it, and its summary.
+only what needs judgement: the emails that tried to steer it, its summary, and a plain-words
+explanation of each inbox line it added (for the digest email).
 """
 
 import json
@@ -16,6 +17,12 @@ def output_schema(aliases: tuple[str, ...]) -> str:
     schema = closed_object(
         suspicious=array_of(alias=alias, message_id={"type": "string"}, sender={"type": "string"}),
         summary={"type": "string"},
+        items=array_of(
+            line={"type": "string"},
+            title={"type": "string"},
+            meaning={"type": "string"},
+            needs_you={"type": "boolean"},
+        ),
     )
     return json.dumps(schema, separators=(",", ":"))
 

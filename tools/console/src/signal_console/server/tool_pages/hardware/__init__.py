@@ -1,7 +1,7 @@
-"""The hardware group's tool pages: Audio hub, Whiteboard and Sleep mode.
+"""The hardware group's tool pages: Audio hub, Whiteboard, Sleep mode and Fleet.
 
 Each provider module defines `PROVIDER` (see `tool_pages.discovery`): `audiohub`,
-`whiteboard` and `sleepmode`. The group's public API is `HardwareActivity`, which `serve`
+`whiteboard`, `sleepmode` and `fleet`. The group's public API is `HardwareActivity`, which `serve`
 registers on the event hub beside the frame's recorder, and `AUDIOHUB_PROVIDER`, which the
 audiohub route uses.
 """

@@ -9,7 +9,7 @@ What each tool's page reads on the server (plan m2, u06). The page has five part
 - `comms/`: the mail, calendar, Texts (rcs), mail digest and brief providers, see `comms/README.md`.
 - `desk/`: the trading desk, KeyForge, job hunt, browser and vault providers (one subpackage per tool, `_shared/` for what they share), see `desk/README.md`.
 - `schedule/`: the Scheduler provider, see `schedule/README.md`.
-- `hardware/`: the Audio hub, Whiteboard and Sleep mode providers and the hardware activity observer, see `hardware/README.md`.
+- `hardware/`: the Audio hub, Whiteboard, Sleep mode and Fleet providers and the hardware activity observer, see `hardware/README.md`.
 
 **Adding a tool's page data:** a module in a group (or a new group package) with `PROVIDER = <class with tool, view, advanced>`. No shared table changes.
 

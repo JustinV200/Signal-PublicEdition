@@ -75,3 +75,24 @@ def test_list_shows_model_fields_and_a_missing_model_file_is_not_a_placeholder(
         for i in settings.tool_leftovers(tmp_path, tool, progress.load(tmp_path))
         if "mail-digest.toml" in i
     ]
+
+
+def test_the_news_feed_can_be_emptied_but_other_text_settings_cant(
+    tmp_path: Path, repo_file: RepoFile
+) -> None:
+    (tmp_path / MODEL_EXAMPLE).parent.mkdir(parents=True)
+    shutil.copyfile(repo_file(MODEL_EXAMPLE), tmp_path / MODEL_EXAMPLE)
+    news = next(s for s in settings.load("mail-digest").settings if s.id == "news.feed")
+    assert settings.store.default(tmp_path, settings.load("mail-digest"), news).startswith(
+        "https://"
+    )
+    assert config.set_settings(tmp_path, "mail-digest", ["news.feed="]) == 0
+    assert 'feed = ""' in (tmp_path / MODEL_FILE).read_text("utf-8")
+    assert config.set_settings(tmp_path, "mail-digest", ["models.digest="]) == 1
+
+
+@pytest.mark.parametrize("extra", [{"type": "list"}, {"choices": ["a"]}, {"required": True}])
+def test_only_a_plain_text_setting_may_allow_empty(extra: dict) -> None:
+    raw = {"key": "k", "file": "f.toml", "type": "str", "allow_empty": True, **extra}
+    with pytest.raises(ValueError, match="bad choices"):
+        schema._setting(raw, {"f.toml": ""})

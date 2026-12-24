@@ -11,6 +11,7 @@ export const HARDWARE_NAMES = {
   audiohub: "Voice and music control",
   whiteboard: "Projector whiteboard",
   sleepmode: "Sleep mode",
+  fleet: "Fleet",
 };
 
 export const HARDWARE_REGISTRY = {
@@ -27,6 +28,7 @@ export const HARDWARE_REGISTRY = {
     platform: "Windows",
     stateFolder: "tools/sleepmode/.state",
   },
+  fleet: { mcp: [], hooks: [], platform: "Windows + Linux", stateFolder: "tools/fleet/.state" },
 };
 
 export const HARDWARE_HEALTH_WORDS = {
@@ -34,6 +36,7 @@ export const HARDWARE_HEALTH_WORDS = {
   whiteboard: "running",
   // Its check prints no summary line, so setup says `installed`.
   sleepmode: "installed",
+  fleet: "Tailscale is ready",
 };
 
 const HEADSET = { index: 5, name: "Headset (AH-100)", hostapi: "Windows WASAPI" };

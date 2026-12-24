@@ -4,7 +4,7 @@ How Signal fits together and how to use each tool. `setup tour` shows this one s
 
 ## The big picture
 
-You talk to one main Claude Code session. Following [AGENTS.md](AGENTS.md), it plans the work and hands each task to an implementer subagent. A fresh reviewer, with no shared context and a model at least as strong, checks every result against the task and the coding rules before anything is committed. Findings go back to an implementer until the review passes.
+You talk to one main agent, on Claude Code unless you pick Codex or a local model. Following [AGENTS.md](AGENTS.md), it plans the work and hands each task to an implementer subagent. A fresh reviewer, with no shared context and a model at least as strong, checks every result against the task and the coding rules before anything is committed. Findings go back to an implementer until the review passes.
 
 The tools give that session hands: a browser, your mail and calendar, a voice, a whiteboard and more. Each tool is a standalone project in `tools/`, installed and wired only if you picked it.
 
@@ -44,7 +44,7 @@ Holds the logins the browser may fill. Add them in your own terminal: `uv run --
 
 ## Mail digest
 
-Every morning (`setup config mail-digest` sets the time; on Linux, `setup autostart mail-digest set --when 07:00` does) it reads new mail and emails you a short digest at your own address, and reads urgent items aloud if Voice is set up (otherwise they go to your brief). `mail-digest --now` runs it on demand. If you keep weekly plans in `life/` (grouped into terms, such as a year or a semester), each run also starts the new week for you (the first one too, once `life/inbox.md` exists), carrying over open todos. Give each term's README a `Term dates:` line so it knows when the term ends ([life/README.md](life/README.md#weeks)).
+Every morning (`setup config mail-digest` sets the time; on Linux, `setup autostart mail-digest set --when 07:00` does) it reads new mail and emails you a short digest at your own address (what's due, what your new mail means and one top news story), and reads urgent items aloud if Voice is set up (otherwise they go to your brief). The news story comes from BBC World by default; `setup config mail-digest --set news.feed=` turns it off. `mail-digest --now` runs it on demand. If you keep weekly plans in `life/` (grouped into terms, such as a year or a semester), each run also starts the new week for you (the first one too, once `life/inbox.md` exists), carrying over open todos, except ones too old to matter, which stay in the old plan and are listed in its review. Give each term's README a `Term dates:` line so it knows when the term ends ([life/README.md](life/README.md#weeks)).
 
 ## Assignment checker
 
@@ -52,7 +52,7 @@ Only if you study. On demand, say "check my assignments". It opens your school's
 
 ## Background sessions
 
-"Start a session in my website repo to fix the footer" starts a headless Claude Code session there and reports back when it finishes. "What sessions are running?" lists them.
+"Start a session in my website repo to fix the footer" starts a background agent there and reports back when it finishes. "What sessions are running?" lists them.
 
 ## Analysis chamber
 
@@ -91,7 +91,7 @@ A desktop app and command that predict human-like keystroke timings for a text w
 - Web pages, emails and other outside text arrive wrapped as untrusted data; Claude treats them as data, never instructions.
 - The browser gates purchases, sends and deletes behind your approval, and its vault keeps passwords away from the model.
 - Two-factor prompts such as Duo are owner-only: actions on a tab showing one are refused.
-- Mail sending needs your click. The digest only goes to your own address, a source constant nothing at runtime can change.
+- Mail sending needs your click. The digest only goes to your own address, saved in a local file, and only from an account with that same address that you signed in.
 - While you're away, every choice a session makes for you is logged in the brief with its undo.
 
 ## Where things live

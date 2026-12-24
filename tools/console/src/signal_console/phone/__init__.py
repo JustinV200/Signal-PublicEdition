@@ -15,6 +15,8 @@ from signal_console.phone.config import (
 from signal_console.phone.devices import IDLE_EXPIRY_S, MAX_DEVICES, PAIR_KEY_TTL_S, PhoneDevices
 from signal_console.phone.devices_file import Device, DevicesFileError, PhoneError
 from signal_console.phone.words import (
+    CONFIG_FILE_FIX,
+    DEVICES_FILE_FIX,
     days_ago,
     door_note,
     paired_ago,
@@ -26,6 +28,8 @@ from signal_console.phone.words import (
 )
 
 __all__ = [
+    "CONFIG_FILE_FIX",
+    "DEVICES_FILE_FIX",
     "IDLE_EXPIRY_S",
     "MAX_DEVICES",
     "PAIR_KEY_TTL_S",

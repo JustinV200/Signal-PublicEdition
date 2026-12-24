@@ -13,7 +13,9 @@ skipping the week, the carried todos it lacks are merged into it (status `merged
 and the note is added so that happens once.
 
 Catch-up: after a gap (the PC was off for weeks) it jumps straight to the current
-week and carries everything from the last plan there. Empty in-between weeks would
+week and carries what's still live from the last plan there (age is judged at that
+plan's Sunday, so nothing live is lost to the gap; the rest is left behind, see
+carry.py). Empty in-between weeks would
 hold nothing but the same carried list, and every reader looks at this week and next.
 
 First week: with no earlier plan anywhere, start.py starts this week from the plan
@@ -21,7 +23,7 @@ template alone (status `started`), if life/inbox.md says life/ is in use.
 
 Idempotent: a week whose plan.md has the carried note is left alone, and other
 existing files are never overwritten (only a blank review is filled). Nothing is
-ever ticked or deleted.
+ever ticked or deleted: a todo too old to carry (carry.py) stays open in the old plan.
 """
 
 import logging
@@ -58,7 +60,8 @@ class RolloverResult:
     """What a rollover did (or, on a dry run, would do).
 
     week: the target week's folder name. status: one of the statuses above.
-    source: the plan carried from, relative to life/. carried, overdue: todo counts.
+    source: the plan carried from, relative to life/. carried, overdue: todo counts
+    (overdue is part of carried). left_behind: how many open todos were too old to carry.
     writes: (path relative to life/, text) per file created or filled, in write order.
     """
 
@@ -67,6 +70,7 @@ class RolloverResult:
     source: str | None = None
     carried: int = 0
     overdue: int = 0
+    left_behind: int = 0
     writes: tuple[tuple[str, str], ...] = field(default=())
 
 
@@ -134,7 +138,8 @@ def describe(result: RolloverResult) -> str:
         )
     return (
         f"week {result.week}: {result.status} from {result.source}, "
-        f"{result.carried} todo(s) carried ({result.overdue} overdue), "
+        f"{result.carried} todo(s) carried ({result.overdue} overdue, "
+        f"{result.left_behind} left behind), "
         f"{len(result.writes)} file(s)"
     )
 
@@ -161,7 +166,7 @@ def _plan_writes(life_dir: Path, source_dir: Path, target: Target, today: date) 
         plan_text, added = build_plan(plan_template, carry, source_week), carry
     else:
         plan_text, added = merge_plan(early_text, carry, source_week)
-    if not added.count and early_text is not None:
+    if not added.count and not carry.left_behind and early_text is not None:
         return RolloverResult(week.name, CURRENT)
     new_plan = target_dir / PLAN_FILE
     writes = week_files(life_dir, target_dir, week)
@@ -178,6 +183,7 @@ def _plan_writes(life_dir: Path, source_dir: Path, target: Target, today: date) 
         source=_relative(life_dir, source_dir / PLAN_FILE),
         carried=added.count,
         overdue=len(added.overdue),
+        left_behind=len(carry.left_behind),
         writes=tuple((_relative(life_dir, p), t) for p, t in writes.items()),
     )
 

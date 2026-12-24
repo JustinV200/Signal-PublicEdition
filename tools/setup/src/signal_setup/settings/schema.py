@@ -2,16 +2,17 @@
 
 {"files": [{"path", "example", "group"}], "settings": [{"key", "file", "type", "level",
 "description", "hint", "rerun", "id", "min", "max", "required",
-"choices", "choices_from", "empty_label", "unit", "recommended", "is_model"}]}. A file with an
-example is copied from it when missing; one without is a tracked file edited in place. A
-setting's group is its file's group ("" for the tool's main settings step, e.g. "checker"
+"choices", "choices_from", "empty_label", "unit", "recommended", "is_model", "allow_empty"}]}.
+A file with an example is copied from it when missing; one without is a tracked file edited in
+place. A setting's group is its file's group ("" for the tool's main settings step, e.g. "checker"
 for an optional one; a group no step names, e.g. "models", is never prompted for or counted
 as placeholders left). A `required` setting with no
 value counts as a placeholder left. `id` defaults to `key` and must be unique in the tool. Defaults
 come
 from the example files. `is_model` marks a Claude model setting: it offers MODEL_CHOICES
 unless it lists its own, and `recommended` (one of its choices) is the value the console
-labels "(recommended)".
+labels "(recommended)". `allow_empty` lets a str setting be set to nothing, which the tool reads
+as "off" (every other str setting refuses an empty value).
 """
 
 import json
@@ -77,6 +78,8 @@ class Setting:
     is_model: bool = False
     # An empty or missing value leaves the tool not set up.
     required: bool = False
+    # A str setting that may be set to the empty string (the tool reads that as "off").
+    allow_empty: bool = False
 
 
 @dataclass(frozen=True)
@@ -129,6 +132,8 @@ def _check_options(setting: Setting) -> None:
     if setting.empty_label and not setting.choices_from:
         raise bad
     if setting.unit and setting.type not in ("int", "float"):
+        raise bad
+    if setting.allow_empty and (setting.type != "str" or setting.choices or setting.required):
         raise bad
 
 

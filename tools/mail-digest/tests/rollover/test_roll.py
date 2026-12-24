@@ -75,7 +75,7 @@ def _files(root):
 def test_carries_open_todos_and_overdue_but_not_ticked_ones(life):
     result = roll_over(life, date(2026, 11, 9))  # the new Monday
     plan = (life / NEW / "plan.md").read_text(encoding="utf-8")
-    assert result.carried == 6 and result.overdue == 3
+    assert (result.carried, result.overdue, result.left_behind) == (5, 2, 1)
     assert "<date>" not in plan and plan.startswith(
         "# Week plan (Mon 2026-11-09 to Sun 2026-11-15)"
     )
@@ -84,7 +84,6 @@ def test_carries_open_todos_and_overdue_but_not_ticked_ones(life):
     assert overdue == [
         # Already carried: the old mark stays, never a second one.
         "- [ ] [hist-205] Memo (was due 2026-10-27 09:15; carried; late)",
-        "- [ ] [hist-205] Lab 32 (was due 2026-10-14; carried from 10-12)",
         # Due before the new Monday: late, so it moves to Overdue as "was due".
         "- [ ] [chem-120] A70 Titration (was due 2026-11-04; posted 2026-11-02; carried from 11-02)"
         " (mail)",
@@ -97,6 +96,9 @@ def test_carries_open_todos_and_overdue_but_not_ticked_ones(life):
         # Regression: an impossible date is no due date, not a crash.
         "- [ ] [chem-120] Typo date (due 2026-02-30; carried from 11-02)\n"
     ) in plan
+    # Lab 32 was due 26 days ago: it isn't carried, and the note says so.
+    assert "Lab 32" not in plan
+    assert "not confirmed done; 1 older one was left in that week's plan." in plan
     # The template's own placeholder isn't doubled; a section the template lacks is kept.
     assert plan.count("fill from backlog") == 1
     assert plan.endswith(
@@ -104,9 +106,11 @@ def test_carries_open_todos_and_overdue_but_not_ticked_ones(life):
     )
     review = (life / OLD / "review.md").read_text(encoding="utf-8")
     assert "- 2 todo(s) ticked in plan.md:\n  - [chem-120] Lab 35" in review
-    assert f"- 6 open todo(s) moved to {NEW}/plan.md" in review
-    # Only Lab 32 has a dated mark 3+ weeks old; a plain "carried" has no age.
-    assert "weeks:\n  - [hist-205] Lab 32 (was due 2026-10-14; carried from 10-12)\n" in review
+    assert f"- 5 open todo(s) moved to {NEW}/plan.md" in review
+    # Lab 32 stays open in the old plan and the review names it; nothing is still marked old.
+    assert "## Slipped\n- Left behind (too old to carry):\n  - [hist-205] Lab 32 (was" in review
+    assert "weeks:" not in review
+    assert (life / OLD / "plan.md").read_text(encoding="utf-8") == OLD_PLAN
     assert (life / NEW / "workspace" / "README.md").is_file()
     log = (life / NEW / "log.md").read_text(encoding="utf-8")
     assert log == (
@@ -136,7 +140,10 @@ def test_catch_up_jumps_to_this_week_and_carries_everything(life):
     result = roll_over(life, date(2026, 11, 25))  # a Wednesday, 3 weeks after the last plan
     weeks = sorted(p.name for p in (life / "terms/2026-fall/weeks").iterdir())
     assert weeks == ["2026-11-02-to-11-08", "2026-11-23-to-11-29"]
-    assert result.carried == 7 and result.overdue == 5  # Lab 38 and Form are late by now
+    assert (result.carried, result.overdue) == (
+        6,
+        4,
+    )  # age is judged at the old Sunday: only Lab 32 is left behind
     plan = (life / "terms/2026-fall/weeks/2026-11-23-to-11-29/plan.md").read_text(encoding="utf-8")
     assert "Lab 38 (was due 2026-11-12 10:00; carried from 11-02) (site)" in plan
     assert "- [ ] [errands] Form (was due 2026-11-23; carried from 11-02)" in plan
@@ -149,7 +156,7 @@ def test_an_early_plan_gets_the_missing_todos_merged_in_once(life):
     )
     _write(life, f"{NEW}/plan.md", early)  # made by hand on the Sunday
     result = roll_over(life, date(2026, 11, 9))
-    assert (result.status, result.carried) == ("merged", 5)  # only what was added (not Lab 38)
+    assert (result.status, result.carried) == ("merged", 4)  # only what was added (not Lab 38)
     plan = (life / NEW / "plan.md").read_text(encoding="utf-8")
     # The early plan had no Overdue: it's added as the first section.
     assert plan.index("## Overdue") < plan.index("## CHEM 120")
@@ -161,6 +168,7 @@ def test_an_early_plan_gets_the_missing_todos_merged_in_once(life):
     assert "[ ] [chem-120] Lab 38" not in plan
     assert plan.count("Pick up the package") == 1 and "Typo date" in plan
     assert '"carried" = moved over from the 2026-11-02 week' in plan
+    assert "1 older one was left in that week's plan" in plan
     merged = _files(life)
     assert roll_over(life, date(2026, 11, 10)).status == "current"
     assert _files(life) == merged
@@ -219,3 +227,59 @@ def test_first_week(tmp_path, files, status, term):
     started = _files(tmp_path)
     assert roll_over(tmp_path, date(2026, 11, 12)).status == "current"
     assert _files(tmp_path) == started
+
+
+def _old_plan(*lines):
+    return "# Week plan (Mon 2026-11-02 to Sun 2026-11-08)\n\n## Work\n" + "\n".join(lines) + "\n"
+
+
+@pytest.mark.parametrize(
+    ("line", "is_carried"),
+    [
+        ("- [ ] [work] A (due 2026-11-09)", True),  # due today: always
+        ("- [ ] [work] A (due 2026-11-30; carried from 09-01)", True),  # future, old mark
+        ("- [ ] [work] A (due 2026-11-09 08:00)", True),  # today, time passed
+        ("- [ ] [work] A (due 2026-10-25)", True),  # 14 days before the old Sunday (11-08)
+        ("- [ ] [work] A (due 2026-10-24)", False),  # 15 days
+        ("- [ ] [work] A (was due 2026-10-24; carried from 10-26)", False),  # was due, too old
+        ("- [ ] [work] A (due 2026-10-24; carried)", False),
+        ("- [ ] [work] A (due 2026-02-30)", True),  # not a date, no mark
+        ("- [ ] [work] A (due 2026-02-30; carried from 10-26)", True),  # not a date, 2 weeks
+        ("- [ ] [work] A (due 2026-02-30; carried from 10-18)", False),  # not a date, 3 weeks
+        ("- [ ] [work] A (carried from 10-19)", True),  # 20 days
+        ("- [ ] [work] A (carried from 10-18)", False),  # 21 days: STALE_WEEKS
+        ("- [ ] [work] A (carried)", True),  # a plain mark has no age
+        ("- [ ] [work] A", True),
+        # A real date today or later anywhere keeps it, whatever the form.
+        ("- [ ] [work] A (due 2026-10-01)\n  - see 2026-11-20", True),
+        ("- [ ] [work] A (due 2026-10-01; 2026-11-20 10:00, Main St)", True),
+        ("- [ ] [work] A (due 2026-11-20 11:59 PM; carried from 09-01)", True),
+        ("- [ ] [work] A (due 2026-10-01; was due 2026-11-12)", True),  # the latest marker
+        ("- [ ] [work] A (due 2026-10-01; 2026-11-08 was it)", False),  # not today or later
+    ],
+)
+def test_which_todos_are_carried(life, line, is_carried):
+    _write(life, f"{OLD}/plan.md", _old_plan(line))
+    result = roll_over(life, date(2026, 11, 9))
+    plan = (life / NEW / "plan.md").read_text(encoding="utf-8")
+    assert (result.carried, result.left_behind) == ((1, 0) if is_carried else (0, 1))
+    assert ("[work] A" in plan) is is_carried
+    assert (life / OLD / "plan.md").read_text(encoding="utf-8") == _old_plan(line)
+
+
+def test_a_week_with_only_old_todos_still_starts_and_names_them(life):
+    _write(life, f"{OLD}/plan.md", _old_plan("- [ ] [work] A (due 2026-10-01)"))
+    _write(life, f"{NEW}/plan.md", "# Week plan (Mon 2026-11-09 to Sun 2026-11-15)\n")
+    assert roll_over(life, date(2026, 11, 9)).status == "merged"
+    plan = (life / NEW / "plan.md").read_text(encoding="utf-8")
+    assert "1 older one was left in that week's plan" in plan and "[work] A" not in plan
+    assert roll_over(life, date(2026, 11, 10)).status == "current"
+
+
+def test_a_review_filled_by_hand_stays_and_the_plan_note_still_says_it(life):
+    _write(life, f"{OLD}/review.md", "# Review\n\n## Done\n- mine\n")
+    _write(life, f"{OLD}/plan.md", _old_plan("- [ ] [work] A (due 2026-10-01)"))
+    roll_over(life, date(2026, 11, 9))
+    review = (life / OLD / "review.md").read_text(encoding="utf-8")
+    assert review == "# Review\n\n## Done\n- mine\n"
+    assert "1 older one was left" in (life / NEW / "plan.md").read_text(encoding="utf-8")

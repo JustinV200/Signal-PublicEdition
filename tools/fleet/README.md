@@ -19,9 +19,13 @@ Run every command in your own terminal, in the Signal folder, as
 | `status` | Where the move stands and the one command to run next. |
 | `checklist` | What is left to do by hand on the new PC. |
 | `check` | One JSON line for setup: whether Tailscale is ready here. |
+| `devices [--json]` | Your devices on Tailscale (this PC, other PCs, phones) with online or offline and last seen. Read only; works from any checkout and during a move. `--json` prints one object on the last line, for the console's Fleet page; it never prints your login, addresses, keys or DNS names. |
 
 If a move stops (a dropped link, a closed window, a full disk), fix what the words name and run
 the same commands again. Nothing is lost by rerunning.
+
+The console's Fleet page shows the `devices` list and the phones paired with the console. Turn on its
+Show tab in the console under Settings > Tools.
 
 ## If the new PC died while placing Signal's own files
 

@@ -62,6 +62,7 @@
 //                                               # makes those three not set up (no tab, as on Linux)
 //   node dev/mock-server.mjs --hw-voice stopped  # running | starting | stopped | external (the hub)
 //   node dev/mock-server.mjs --hw-devices missing  # normal | missing | bluetooth | error (toolpages/mock-hardware); --hw-sleep: see toolpages/mock-sleep
+//   node dev/mock-server.mjs --hardware-tabs --hw-fleet no-phone  # many | only-this-pc | no-phone | phone-off | phone-error | error (toolpages/mock-fleet)
 //   node dev/mock-server.mjs --hw-voices missing  # normal | missing | empty | error | slow (the voice Select's list); --hw-preview ok|down|old (Preview's answer)
 //   node dev/mock-server.mjs --hw-feed-rows 30  # more voice rows; --hw-feed-every 5 adds a live one each 5 s
 //   node dev/mock-server.mjs --hw-board-error-after 3  # good first, then the error (last rows stay)

@@ -198,7 +198,13 @@ def _write(
         is_ok=result.is_success and not edit.guard.failed,
         state=replace(state, needs_review=edit.needs_review),
         guard=edit.guard,
-        edits=RunEdits(deps.life_dir, now.date(), targets.editable, edit.before),
+        edits=RunEdits(
+            deps.life_dir,
+            now.date(),
+            targets.editable,
+            edit.before,
+            source="your course sites",
+        ),
         waiting=selection.spilled,
     )
 

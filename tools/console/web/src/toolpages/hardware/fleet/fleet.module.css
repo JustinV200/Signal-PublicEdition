@@ -1,0 +1,93 @@
+/* The Fleet page. Tokens only; a state is a word and a Mark, the colours only repeat them. */
+.view {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.summary {
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.quiet {
+  color: var(--fg-2);
+  font-size: var(--font-small);
+}
+
+.rows {
+  list-style: none;
+}
+
+/* Name, system, state: one line on a desk, stacked on a phone. Order is by name, never by state. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(8ch, 1fr) minmax(0, 2fr);
+  gap: var(--sp-1) 2ch;
+  align-items: baseline;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.here {
+  margin-left: 1ch;
+  color: var(--fg-2);
+  font-size: var(--font-small);
+  font-weight: 400;
+}
+
+.system,
+.state {
+  font-size: var(--font-small);
+}
+
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.5ch;
+}
+
+.seen {
+  color: var(--fg-2);
+}
+
+.paired {
+  display: grid;
+  gap: var(--sp-1);
+  margin-top: var(--sp-4);
+}
+
+.pairedRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-1) 2ch;
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--font-small);
+}
+
+.pairedWhen {
+  color: var(--fg-2);
+}
+
+.warn {
+  color: var(--warn);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.quiet code {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .row,
+  .pairedRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

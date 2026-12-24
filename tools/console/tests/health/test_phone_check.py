@@ -17,6 +17,11 @@ HOST = "pc.tail1234.ts.net"
         ("on", "ok", f"Phone access is ON for {HOST} · 1 phone paired."),
         ("invalid", "attention", "Phone access is shut because remote.json isn't JSON."),
         (
+            "not utf-8",
+            "attention",
+            "Phone access is shut because remote.json can't be read (UnicodeDecodeError).",
+        ),
+        (
             "devices file",
             "attention",
             f"Phone access is ON for {HOST}, but the paired phones' file can't be read"
@@ -31,6 +36,8 @@ def test_phone_row(tmp_path, setup, level, words):
         devices.pair(devices.issue_pair_key("Pixel"))
     if setup == "devices file":
         (tmp_path / PHONE_DEVICES_FILE).write_text("{", encoding="utf-8")
+    elif setup == "not utf-8":
+        (tmp_path / "remote.json").write_bytes(b"\xff\xfe{")
     elif setup == "invalid":
         (tmp_path / "remote.json").write_text("{", encoding="utf-8")
     row = phone_row(tmp_health_paths(tmp_path))

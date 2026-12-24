@@ -12,8 +12,8 @@ mail search ACCOUNT QUERY [--max N] [--paged] [--page-token T]
                                     Gmail query syntax; a bare JSON list of summaries by default;
                                     --paged or --page-token prints {messages, next_page_token?, estimated_total?}
 mail read ACCOUNT ID                one message as JSON
-mail send-self --subject S --body-file F
-                                    email the UTF-8 file to the owner's own address, no dialog
+mail send-self --subject S --body-file F [--html-file H]
+                                    email the UTF-8 file (and H as its HTML version) to the owner's own address, no dialog
 mail owner-address ADDRESS          save the owner's own address
 mail mcp                            the stdio MCP server
 ```

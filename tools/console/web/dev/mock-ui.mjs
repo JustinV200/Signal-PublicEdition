@@ -78,6 +78,7 @@ function startUi(args) {
         row("whiteboard", "Whiteboard", { active: false, showTab: false }),
         row("sleepmode", "Sleep mode", { needs: ["whiteboard"] }),
         row("audiohub", "Voice"),
+        row("fleet", "Fleet", { showTab: Boolean(args["hardware-tabs"]) }),
         row("brief", "Brief"),
         row("copytone", "Copytone", { active: false, showTab: false }),
         row("rcs", "Texts", {

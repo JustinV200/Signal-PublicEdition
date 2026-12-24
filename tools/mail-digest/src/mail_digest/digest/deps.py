@@ -19,7 +19,7 @@ from mail_digest.claude import (
     run_denying_unknown,
 )
 from mail_digest.digest.school import read_school
-from mail_digest.digest_email import DigestEmail, send_digest_email
+from mail_digest.digest_email import DigestEmail, NewsStory, no_news, send_digest_email, top_story
 from mail_digest.kb import is_reviewed
 from mail_digest.mailbox import CliMailClient, MailClient
 from mail_digest.settings import (
@@ -66,6 +66,9 @@ class RunDeps:
     find_claude: Callable[[], Path]
     check_config: Callable[[], CheckConfig]
     is_reviewed: Callable[[Path, str], bool] = is_reviewed
+    # Gets the email's top news story (it never raises). The default fetches nothing, so a
+    # test makes no network call; default_deps reads the configured feed.
+    fetch_news: Callable[[], NewsStory | None] = no_news
 
 
 def default_deps() -> RunDeps:
@@ -84,6 +87,7 @@ def default_deps() -> RunDeps:
         now=lambda: datetime.now().astimezone(),
         find_claude=find_claude,
         check_config=_load_config,
+        fetch_news=top_story,
     )
 
 

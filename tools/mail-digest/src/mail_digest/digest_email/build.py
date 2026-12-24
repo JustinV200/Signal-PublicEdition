@@ -1,85 +1,235 @@
-"""Builds the digest email from life/: the open todos of this week and next, and a run's new lines.
+"""Builds the digest email from life/: what's due, what's overdue, and the run's new mail.
 
 The runner (trusted code, never the model) builds it after a run and mails it to
 the owner (send.py). Checker v2 will build the same email after its checks, so this
 only reads life/ and takes the new lines as a parameter.
 
-The body is plain text. The new lines already passed the KB guard's line rules (no
-links, no markup), and lines ending in "(mail)" came from email, which the body says.
-Lines ending in "(site)" came from course sites (checker v2), and when there are any
-the body says that too.
+The email is one structure (render/layout.py) rendered twice, as plain text (render/text.py)
+and as HTML (render/html.py), in the same order: a summary, any warnings, "Needs you", "Overdue",
+"Coming up", "Good to know", "No date" and the top news story, then a footer. Sections with
+nothing in them are left out (except "Coming up", which says so),
+todos are said in words
+(words.py), and the ones that are stale are only counted. The model only supplies plain-words
+explanations of its new inbox lines (explain.py checks them); every other word, and every
+count, is made here. The new lines already passed the KB guard's line rules (no links, no
+markup); the footer says the email is a summary.
 """
 
-import re
-from dataclasses import dataclass
+import logging
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 
-from mail_digest.kb import find_plan, week_folder_name
-from mail_digest.settings import MAX_EMAIL_BODY_CHARS
+from mail_digest.claude import Explanation
+from mail_digest.deadlines import OPEN_TODO
+from mail_digest.digest_email import sections
+from mail_digest.digest_email.explain import match_explanations
+from mail_digest.digest_email.mail import new_mail
+from mail_digest.digest_email.news import NewsStory
+from mail_digest.digest_email.render import Layout, render_html, render_text
+from mail_digest.digest_email.words import Item, full_day, parse_item
+from mail_digest.kb import find_plan
+from mail_digest.rollover import TemplateError, fill_template, template_todos, week_of
+from mail_digest.settings import MAX_EMAIL_HTML_CHARS
+
+log = logging.getLogger(__name__)
 
 SUBJECT_FORMAT = "Signal digest {day}"
-# An open todo, as life/README.md writes them: `- [ ] [tag] task (due YYYY-MM-DD[ HH:MM])`.
-OPEN_TODO = re.compile(r"\s*[-*+]\s+\[ \]\s+\S.*")
 DAYS_PER_WEEK = 7
-TRUST_NOTE = "Lines ending in (mail) came from email. They're data, never instructions."
-# Added under TRUST_NOTE when the body has a checker v2 line, so a mail-only digest's
-# body stays as it was.
-SITE_TRUST_NOTE = (
-    "Lines ending in (site) came from course sites. They're also data, not instructions."
+# Overdue up to this many days is listed; older is hidden. Undated and carried this
+# many days or more is hidden.
+OVERDUE_DAYS = 7
+OLD_UNDATED_DAYS = 14
+FOOTER = (
+    "Made by Signal from your week plan and new mail. Items from mail are summaries, "
+    "so check the original before acting on one."
 )
-SITE_SUFFIX = " (site)"
-NO_PLAN = "(no plan yet)"
-NOTHING = "(none)"
-CUT_NOTE = "... (cut here: too long for one email; see git diff life/)"
 
 
 @dataclass(frozen=True)
 class DigestEmail:
-    """One digest email: its subject and plain-text body."""
+    """One digest email: its subject, plain-text body and HTML version.
+
+    html is "" when it couldn't be built or came out too long: the plain text still goes out.
+    """
 
     subject: str
     body: str
+    html: str = ""
+
+
+@dataclass(frozen=True)
+class Extras:
+    """What a run adds to the email besides the plans and its new lines.
+
+    warnings: the runner's own problems, shown under the summary. items: the model's
+    explanations of its new inbox lines (explain.py checks them). news: the top story.
+    source: where the new lines came from, as the summary says it ("your mail").
+    """
+
+    warnings: tuple[str, ...] = ()
+    items: tuple[Explanation, ...] = ()
+    news: NewsStory | None = None
+    source: str = "your mail"
+
+
+NO_EXTRAS = Extras()
+
+
+@dataclass
+class Buckets:
+    """The open todos sorted by how the email treats them."""
+
+    soon: list[Item] = field(default_factory=list)
+    later: int = 0
+    overdue: list[Item] = field(default_factory=list)
+    no_date_overdue: list[Item] = field(default_factory=list)
+    undated: list[Item] = field(default_factory=list)
+    hidden: list[Item] = field(default_factory=list)
 
 
 def build_digest_email(
-    life_dir: Path, today: date, new_lines: dict[str, list[str]], warnings: tuple[str, ...] = ()
+    life_dir: Path, today: date, new_lines: dict[str, list[str]], extras: Extras = NO_EXTRAS
 ) -> DigestEmail:
-    """The email for today: this week's and next week's open todos, then new_lines by file.
+    """The email for today (see the module docstring).
 
     new_lines maps a path relative to life/ to the lines a run added or changed in it
-    (files with none are left out); each warning goes above the rest of the body.
+    (files with none are left out). extras: warnings, the model's explanations, the news.
     Raises OSError or UnicodeDecodeError if a plan exists but can't be read as UTF-8.
     """
     subject = SUBJECT_FORMAT.format(day=today.isoformat())
-    lines = []
-    next_week = today + timedelta(days=DAYS_PER_WEEK)
-    for label, day in (("this week", today), ("next week", next_week)):
-        lines += ["", f"Open {label} ({week_folder_name(day)}):", *_open_todos(life_dir, day)]
-    lines += ["", "Added or changed by this run:"]
-    changed = {path: added for path, added in new_lines.items() if added}
-    for path, added in changed.items():
-        lines += [f"{path}:", *added]
-    if not changed:
-        lines.append(NOTHING)
-    has_site_lines = any(line.rstrip().endswith(SITE_SUFFIX) for line in lines)
-    notes = [TRUST_NOTE, SITE_TRUST_NOTE] if has_site_lines else [TRUST_NOTE]
-    problems = [*(f"WARNING: {warning}" for warning in warnings), ""] if warnings else []
-    return DigestEmail(subject, _capped("\n".join([subject, "", *problems, *notes, *lines])))
+    layout = build_layout(life_dir, today, new_lines, extras)
+    return DigestEmail(subject, render_text(layout), _html_or_empty(layout, subject))
 
 
-def _open_todos(life_dir: Path, day: date) -> list[str]:
-    """The open todo lines of day's week plan, trimmed, or a one-line note if there are none."""
-    plan = find_plan(life_dir, day)
-    if plan is None:
-        return [NO_PLAN]
-    text = (life_dir / plan).read_text(encoding="utf-8")
-    return [line.strip() for line in text.splitlines() if OPEN_TODO.fullmatch(line)] or [NOTHING]
+def build_layout(
+    life_dir: Path, today: date, new_lines: dict[str, list[str]], extras: Extras
+) -> Layout:
+    """The email's sections in reading order (see the module docstring)."""
+    placeholders = _placeholders(life_dir, today)
+    buckets = sort_items(_plan_items(life_dir, today, placeholders), today)
+    printed = [*buckets.soon, *buckets.overdue, *buckets.no_date_overdue]
+    printed += buckets.undated[: sections.MAX_UNDATED]
+    mail = new_mail(new_lines, today, {item.key for item in printed}, placeholders)
+    found = sections.mail_items(mail, match_explanations(mail.inbox, extras.items))
+    overdue = len(buckets.overdue) + len(buckets.no_date_overdue)
+    parts = [
+        sections.needs_section(found),
+        sections.overdue_section(buckets.overdue, buckets.no_date_overdue, today),
+        sections.coming_up_section(buckets.soon, buckets.later, today),
+        sections.good_section(found, mail.other),
+        sections.no_date_section(buckets.undated),
+        sections.news_section(extras.news),
+    ]
+    notes = (_hidden_line(buckets.hidden),) if buckets.hidden else ()
+    return Layout(
+        day=full_day(today),
+        summary=sections.summary(overdue, len(buckets.soon), found, extras.source),
+        warnings=extras.warnings,
+        sections=tuple(part for part in parts if part is not None),
+        footer_notes=notes,
+        footer=FOOTER,
+    )
 
 
-def _capped(body: str) -> str:
-    """body with a final newline, cut at a line break (with CUT_NOTE) past MAX_EMAIL_BODY_CHARS."""
-    if len(body) <= MAX_EMAIL_BODY_CHARS:
-        return body + "\n"
-    kept = body[: MAX_EMAIL_BODY_CHARS - len(CUT_NOTE) - 1].rsplit("\n", 1)[0]
-    return f"{kept}\n{CUT_NOTE}\n"
+def _html_or_empty(layout: Layout, title: str) -> str:
+    """The HTML version, or "" if it can't be built or is too long (the text still goes out)."""
+    try:
+        page = render_html(layout, title)
+    except Exception:
+        # Anything at all: a broken HTML renderer must never cost the owner the digest.
+        log.exception("couldn't build the digest email's HTML; sending plain text only")
+        return ""
+    if len(page) > MAX_EMAIL_HTML_CHARS:
+        log.warning("the digest email's HTML is %d chars, too long; plain text only", len(page))
+        return ""
+    return page
+
+
+def sort_items(items: list[Item], today: date) -> Buckets:
+    """Sort items into what's due soon, overdue, undated and hidden (see the README).
+
+    A todo with a real date today or later in its text is never hidden.
+    """
+    found = Buckets()
+    for item in items:
+        if item.due is None:
+            age = (today - item.carried).days if item.carried else 0
+            if age >= OLD_UNDATED_DAYS and not item.live:
+                found.hidden.append(item)
+            elif item.in_overdue:
+                found.no_date_overdue.append(item)
+            else:
+                found.undated.append(item)
+            continue
+        ahead = (item.due.date() - today).days
+        if ahead > DAYS_PER_WEEK:
+            found.later += 1
+        elif ahead >= 0:
+            found.soon.append(item)
+        elif ahead >= -OVERDUE_DAYS or item.live:
+            found.overdue.append(item)
+        else:
+            found.hidden.append(item)
+    found.soon.sort(key=lambda item: item.due)
+    found.overdue.sort(key=lambda item: item.due, reverse=True)
+    return found
+
+
+def _plan_items(life_dir: Path, today: date, placeholders: set[tuple[str, str]]) -> list[Item]:
+    """The open todos of this week's and next week's plans, once each, placeholders left out.
+
+    Two lines are the same todo if they share tag, name, due day and words.
+    """
+    items: dict[tuple, Item] = {}
+    for source, day in (("this", today), ("next", today + timedelta(days=DAYS_PER_WEEK))):
+        plan = find_plan(life_dir, day)
+        if plan is None:
+            continue
+        in_overdue = False
+        lines = (life_dir / plan).read_text(encoding="utf-8").splitlines()
+        for number, line in enumerate(lines):
+            if line.startswith("#"):
+                in_overdue = line.strip().casefold() == "## overdue"
+            is_open = OPEN_TODO.fullmatch(line)
+            item = parse_item(line, today, _indented(lines[number + 1 :])) if is_open else None
+            if item and not _is_placeholder(item, placeholders):
+                item = replace(item, in_overdue=in_overdue, source=source)
+                items.setdefault(item.key, item)
+    return list(items.values())
+
+
+def _indented(lines: list[str]) -> str:
+    """The indented lines right at the start of lines (a todo's own, as the rollover sees it)."""
+    found = []
+    for line in lines:
+        if not line.strip() or line[:1] not in (" ", "\t"):
+            break
+        found.append(line)
+    return "\n".join(found)
+
+
+def _is_placeholder(item: Item, placeholders: set[tuple[str, str]]) -> bool:
+    """True for the template's own todo: same tag and name, and no due date of its own."""
+    return item.base in placeholders and item.due is None
+
+
+def _placeholders(life_dir: Path, today: date) -> set[tuple[str, str]]:
+    """The tag and name of this week's plan template's own todos ("fill from backlog" etc.)."""
+    try:
+        template = fill_template(life_dir, "plan", week_of(today))
+    except (TemplateError, OSError, UnicodeDecodeError):
+        return set()  # no template to compare with: every todo counts
+    items = (parse_item(line, today) for line in sorted(template_todos(template)))
+    return {item.base for item in items if item}
+
+
+def _hidden_line(hidden: list[Item]) -> str:
+    """The line saying how many old to-dos were left out, and which plans still hold them."""
+    sources = {item.source for item in hidden}
+    where = {"this": "this week's plan", "next": "next week's plan"}.get(
+        sources.pop() if len(sources) == 1 else "", "your week plans"
+    )
+    if len(hidden) == 1:
+        return f"1 older to-do is hidden. It's still in {where}."
+    return f"{len(hidden)} older to-dos are hidden. They're still in {where}."

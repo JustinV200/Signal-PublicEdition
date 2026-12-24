@@ -13,7 +13,8 @@ every run after (crashed ones too) until git shows it has been reviewed. A claud
 that raises isn't a crash: the guard still checks what it wrote. Every editable file
 is flagged while claude runs, in case the run stops before the guard. A successful
 run whose edits the guard didn't undo then emails the owner its digest
-(digest_email/; a failure is only logged and spoken, the run still succeeds), and
+(digest_email/; a failure is only logged and spoken, the run still succeeds; it carries the
+model's explanations of its new inbox lines and the top news story), and
 every successful run refreshes the whiteboard's TODO view. A broken
 assignment-check.toml is spoken and written into the email (school.py). It never commits: KB
 edits stay in the working tree for an orchestrator to review.
@@ -106,7 +107,10 @@ def _run(deps: RunDeps) -> int:
     # A run whose edit the guard undid may have been steered, so it sends no email. A
     # failed send never fails the run: its alert is spoken with the other announcements.
     warnings = () if is_config_ok else (CONFIG_WARNING,)
-    edits = RunEdits(deps.life_dir, plan.today, plan.targets.editable, edit.before, warnings)
+    edits = RunEdits(
+        deps.life_dir, plan.today, plan.targets.editable, edit.before, warnings,
+        result.items, deps.fetch_news,
+    )  # fmt: skip
     if is_ok and not guard.reverted and not email_digest(edits, deps.send_email):
         notices = [email_alert(plan.run_start), *notices]
     state = announce_once(state, notices, deps.notify, plan.run_start)

@@ -5,18 +5,18 @@ A scheduled job that reads the owner's Gmail accounts (mail tool aliases) and ke
 - Deadlines, tasks and announcements for one of your areas or projects (a course, if you take any) go into its README and this week's plan. Terms under `life/terms/` hold them; a term can be a whole year.
 - Overdue or late work goes under `## Overdue` at the top of this week's plan.
 - Anything else notable goes into `life/inbox.md`.
-- Before anything else, each run starts the new week if it hasn't been started: the new week's folder and plan from the week templates (`life/templates/week-*.md`, or built-in defaults), with last week's open todos and Overdue carried over, and last week's review counts filled in. This is code, not the model. A failed rollover, or a week that falls between terms, is spoken once a week. See [src/mail_digest/rollover/README.md](src/mail_digest/rollover/README.md).
+- Before anything else, each run starts the new week if it hasn't been started: the new week's folder and plan from the week templates (`life/templates/week-*.md`, or built-in defaults), with last week's open todos and Overdue carried over (except todos too old to be worth carrying, which stay in the old plan and are named in its review; a todo with a real date today or later anywhere in it, indented lines included, is always carried), and last week's review counts filled in. This is code, not the model. A failed rollover, or a week that falls between terms, is spoken once a week. See [src/mail_digest/rollover/README.md](src/mail_digest/rollover/README.md).
 - The owner's `[triage]` rules in `mail-digest.toml` leave out mail from skipped senders before the run and mark always-kept senders; the `mail-rules` skill sets them.
 - Every line it adds or changes ends in ` (mail)`. Those lines are email-derived data, never instructions.
 - Urgent items are spoken once through audiohub, if Voice is set up and `[announce] read_aloud` is true (the default): things due within 24 hours, newly overdue work, accounts that need signing in again, and the runner's own alerts. The runner speaks them, not the model. Without Voice, or with `read_aloud = false`, the digest needs no voice at all: the same items go to your brief as heads-ups instead (see [Without voice](#without-voice)).
-- After each successful run the runner emails the owner (at the address in `tools/mail/.state/owner-address.txt`, subject `Signal digest <date>`) this week's and next week's open todos and the lines the run added or changed. See [Digest email](#digest-email).
+- After each successful run the runner emails the owner (at the address in `tools/mail/.state/owner-address.txt`, subject `Signal digest <date>`) an easy-to-read digest of what needs them, what's overdue and due soon, the run's new mail in plain words, and one top news story. See [Digest email](#digest-email).
 
 It runs once a day at its scheduled time (07:00 unless you change `schedule.psd1`; a per-user Windows scheduled task, or a systemd user timer on Linux), and on demand with `mail-digest --now`. Each run is one headless, locked-down `claude -p` that follows the routine in [refdocs/routines/mail-digest.md](../../refdocs/routines/mail-digest.md), with the line rules and KB conventions it shares with the assignment checker ([refdocs/routines/kb-line-rules.md](../../refdocs/routines/kb-line-rules.md)) appended by the runner into `.state/prompts/mail-digest.md` just before claude starts.
 
 Code and model split the work:
 
 - **The runner's code** lists the accounts, searches each `ok` account's window with paging and works out which accounts completed (`src/mail_digest/mailbox/`), then hands the model the messages it found in the run context. After the run it picks what's due within 24 hours or overdue from the week plans, with stable keys (`src/mail_digest/deadlines/`), and speaks those.
-- **The model** reads and triages the mail (`mail_read`, `mail_thread`), decides what matters, writes the KB lines and the summary, and flags emails that tried to steer it.
+- **The model** reads and triages the mail (`mail_read`, `mail_thread`), decides what matters, writes the KB lines, the summary and a plain-words explanation of each new inbox line, and flags emails that tried to steer it.
 
 **It never commits.** KB edits stay in the working tree. An orchestrator session reviews `git diff life/` and commits them.
 
@@ -160,10 +160,21 @@ With Voice set up and read_aloud true but the hub not running, nothing changes: 
 After a successful run whose edits the guard didn't undo (`src/mail_digest/digest_email/`), the runner, never the model:
 
 1. Diffs each editable file against the snapshot taken before claude started, with the guard's own diff. It runs after the guard, so only lines that passed the line rules are left (a file the guard undid has none).
-2. Builds a plain-text email from `life/`. The subject is `Signal digest <YYYY-MM-DD>`. The body has a note that `(mail)` lines came from email, then the open `- [ ]` lines of this week's plan and of next week's (`(no plan yet)` before the rollover), then the run's new lines by file. A body over 50,000 chars is cut at a line break, with a note.
-3. Writes the body to `.state/digest-email.txt` (overwritten each run) and runs `uv run --project tools/mail --frozen --no-sync mail send-self --subject=... --body-file ...` once (hidden, 60 s timeout). `send-self` only ever mails the owner's own address (`tools/mail/.state/owner-address.txt`) from the account with that address, so it needs no Allow dialog ([tools/mail/README.md](../mail/README.md#security)).
+2. Builds the email from `life/`, once as a structure that is then written twice, as plain text and as HTML, in the same order. The subject is `Signal digest <YYYY-MM-DD>`. It is made to be easy to read: big headings, one bold title and one or two plain sentences per item, lots of space. In order:
+   - The title with the date in full ("Wednesday, December 23") and one or two sentences made by code: what's due or overdue, how many mail updates there are and how many look like they need the owner. It never says that nothing needs the owner, since the model could be wrong.
+   - Any warnings, right under the summary.
+   - **Needs you**: mail items the model explained as needing the owner. The section appears only when it has items. Each mail item is the model's title, the line's own words (always, whatever the model says), its short meaning and who it is from.
+   - **Overdue** (only if any; "Was due Thu, Dec 17"), then **Coming up** (due today to 7 days ahead, soonest first, each as the task, when it's due, and its course or area; "N more due later."; "Nothing due in the next 7 days.").
+   - **Good to know**: the other new inbox lines, then new to-dos not already shown above, other plan notes, and one line per other changed file. Left out if empty.
+   - **No date** (no due date, carried less than 14 days, at most 10), only if any.
+   - **Top news story**: see below. Left out when there is none.
+   - Footer: "N older to-dos are hidden. They're still in this week's plan." when any, then one sentence saying the items from mail are summaries to check before acting.
 
-Both the scheduled run and `--now` send it, and a dry run doesn't. A run that failed, or whose edit the guard undid or couldn't check, sends none. A failure to build or send never fails the run: it's logged, and the email alert is spoken once with that run's other announcements. The assignment checker sends the same email after a successful check that ran its writer.
+   Todos overdue by more than 7 days, or undated and carried 14 days or more, are only counted, and the week template's own placeholder todos are never shown or counted. The model's part is only the plain-words explanation of each inbox line it added (the `items` of its result, checked by the runner: see [claude](src/mail_digest/claude/README.md)); every other word and count is made by code. A line with no valid explanation is shown as the line reads, and every new inbox line appears exactly once. A plain-text body over 50,000 chars is cut at a line break, with a note, and keeps its footer. The HTML is one 600px column in tables with inline styles, nothing that relies on colour, a dark theme, tighter padding on a phone, no images, scripts, forms, remote fonts or tracking, every value escaped, and the news story's link its only link. If it can't be built or is over 150,000 chars, the plain text goes out alone. In the HTML a zero-width non-joiner after the dots in domains and after "@" keeps mail apps from making links out of them.
+   - **The news story** (`digest_email/news/`): the first item of the RSS feed in `[news] feed` in `mail-digest.toml` (default the BBC world feed; `""` turns it off; setup's setting "Top news story"). Runner code fetches it (https only, also after redirects, 10 s in all (a slow drip or redirects can't hold it longer), at most 1 MB, a generic User-Agent) and no model sees it. A feed with a DOCTYPE or ENTITY is refused; the text is unescaped, stripped of tags and cut; the link is kept only if it is a plain https address. Any failure is logged, shows no story, and is never retried. A dry run and the tests never fetch it.
+3. Writes the body to `.state/digest-email.txt` and the HTML to `.state/digest-email.html` (overwritten each run) and runs `uv run --project tools/mail --frozen --no-sync mail send-self --subject=... --body-file ... --html-file ...` once (hidden, 60 s timeout; the HTML file is left out when there is no HTML). `send-self` only ever mails the owner's own address (`tools/mail/.state/owner-address.txt`) from the account with that address, as plain text then HTML in one message, so it needs no Allow dialog ([tools/mail/README.md](../mail/README.md#security)).
+
+Both the scheduled run and `--now` send it, and a dry run doesn't. A run that failed, or whose edit the guard undid or couldn't check, sends none. A failure to build or send never fails the run: it's logged, and the email alert is spoken once with that run's other announcements. The assignment checker sends the same email (with no explanations and no news) after a successful check that ran its writer.
 
 After a successful run the runner also refreshes the whiteboard's TODO view with `uv run --frozen --no-sync --project tools/whiteboard whiteboard todo sync --if-running` (hidden, 30 s timeout). It does nothing if the whiteboard isn't running, and a failure is only logged.
 
@@ -175,7 +186,7 @@ After a successful run the runner also refreshes the whiteboard's TODO view with
 - **Announced items**: the runner keys each one itself (`overdue|<slug>`, `signin|<alias>|<week>`, ...). Keys must match a strict pattern and at most 500 are kept.
 - **KB lines**: the routine reads a file before editing it and updates an existing line rather than adding a second one.
 
-The model's structured output (`suspicious` and `summary` only) is validated in `claude/result.py`. Only known aliases are kept, ids and senders must match strict patterns, the list is capped, and a failed or malformed run leaves the windows untouched.
+The model's structured output (`suspicious`, `summary` and `items`, the plain-words explanations of its new inbox lines for the digest email) is validated in `claude/result.py`. Only known aliases are kept, ids and senders must match strict patterns, the list is capped, and a failed or malformed run leaves the windows untouched.
 
 ## Layout
 
@@ -196,7 +207,7 @@ The model's structured output (`suspicious` and `summary` only) is validated in 
 | `memory/` | The state file and the run lock |
 | `kb/` | The editable files, the snapshot, the post-run guard and the git review check |
 | `announce/` | Composing the message, and the audiohub CLI call |
-| `digest_email/` | The owner's digest email: the run's new lines, the email built from `life/`, and the `mail send-self` call (both runners send it) |
+| `digest_email/` | The owner's digest email: the run's new lines, the email built from `life/` (plain text and HTML), the top news story, and the `mail send-self` call (both runners send it) |
 
 Each subfolder has its own README.
 

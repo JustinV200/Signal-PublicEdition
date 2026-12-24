@@ -9,6 +9,8 @@ from signal_console.health.inputs import HealthPaths
 from signal_console.health.row import ATTENTION, OK, HealthRow
 from signal_console.paths import PHONE_DEVICES_FILE, REMOTE_CONFIG_FILE
 from signal_console.phone import (
+    CONFIG_FILE_FIX,
+    DEVICES_FILE_FIX,
     DevicesFileError,
     PhoneDevices,
     RemoteConfigError,
@@ -26,8 +28,7 @@ def phone_row(paths: HealthPaths) -> HealthRow:
         config = load_remote_config(paths.state_dir / REMOTE_CONFIG_FILE)
     except RemoteConfigError as error:
         words = f"Phone access is shut because {error}."
-        fix = "Turn it off with console phone disable, then on again with console phone enable."
-        return HealthRow(ROW_ID, ROW_NAME, ATTENTION, "invalid", words, fix)
+        return HealthRow(ROW_ID, ROW_NAME, ATTENTION, "invalid", words, CONFIG_FILE_FIX)
     if config is None:
         return HealthRow(ROW_ID, ROW_NAME, OK, "off", "Phone access is off.")
     try:
@@ -35,7 +36,6 @@ def phone_row(paths: HealthPaths) -> HealthRow:
     except DevicesFileError as error:
         # Paired phones get a 503 (never "unpaired") until the file reads again.
         words = f"Phone access is ON for {config.host}, but {error}."
-        fix = "Fix or restore .state/remote-devices.json, or delete it and pair the phone again."
-        return HealthRow(ROW_ID, ROW_NAME, ATTENTION, "devices file", words, fix)
+        return HealthRow(ROW_ID, ROW_NAME, ATTENTION, "devices file", words, DEVICES_FILE_FIX)
     words = f"Phone access is {phone_status_words(config, count)}."
     return HealthRow(ROW_ID, ROW_NAME, OK, "on", words)

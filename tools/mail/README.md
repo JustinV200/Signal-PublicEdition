@@ -49,11 +49,11 @@ Settings live in `.state/mail.toml`, which is optional. [mail.example.toml](mail
 ```
 mail setup | add ALIAS [--email ADDRESS] | accounts | check | remove ALIAS
 mail search ACCOUNT QUERY [--max N] [--paged] [--page-token T] | read ACCOUNT ID | mcp
-mail send-self --subject SUBJECT --body-file FILE
+mail send-self --subject SUBJECT --body-file FILE [--html-file FILE]
 mail owner-address ADDRESS
 ```
 
-`send-self` emails a UTF-8 text file to the owner's own address (`.state/owner-address.txt`) from the saved account with that same address, whatever its alias, with no dialog. It prints `Sent to ... (message <id>).` and exits 0, or prints `mail: error: ...` and exits 2 (the address isn't set or isn't exactly one, no saved account for it, a refused subject or body, Gmail or network trouble). mail-digest's runner calls it after each run.
+`send-self` emails a UTF-8 text file (and, with `--html-file`, a UTF-8 HTML version of it) to the owner's own address (`.state/owner-address.txt`) from the saved account with that same address, whatever its alias, with no dialog. It prints `Sent to ... (message <id>).` and exits 0, or prints `mail: error: ...` and exits 2 (the address isn't set or isn't exactly one, no saved account for it, a refused subject or body, Gmail or network trouble). mail-digest's runner calls it after each run.
 
 `owner-address` saves that address. Setup's "Your Gmail address" step runs it.
 
@@ -83,7 +83,7 @@ mail owner-address ADDRESS
 - **Self-only send** (`mail send-self`, `service/self_send.py`): the one send with no dialog, and it stays that way because nobody else can receive it.
   - The recipient is the one address in `.state/owner-address.txt` (gitignored; `config/owner_address.py`), and the sending account is the saved account with that same address. A missing, empty or malformed file, or one with several addresses, sends nothing and says what to run; there's no default. There's no recipient argument, and no env var or `mail.toml` key is read for one; a `mail.toml` key for one is refused like any unknown key. So the mail only ever goes from that mailbox to itself.
   - `mail owner-address` changes the address, with no dialog, so an agent can change it too. Even then the mail could only go to another address that is itself signed in here.
-  - The message is one `text/plain` part with no attachments. The subject is at most 200 chars and the body at most 100,000. Neither may have a control character, except line breaks and tabs in the body. Nothing is stripped or escaped: anything else is refused before Gmail is called.
+  - The message is one `text/plain` part, or with `--html-file` a `multipart/alternative` of the plain text first and then the HTML, and never has attachments. The subject is at most 200 chars, the body at most 100,000 and the HTML at most 200,000. None may have a control character, except line breaks and tabs in the body and HTML. Nothing is stripped or escaped: anything else is refused before Gmail is called. The HTML is only a second rendering of the same message to the same one recipient, and nothing in it is fetched or run by this tool.
   - It's CLI-only, not an MCP tool, so the model can't call it. Its caller is trusted code (mail-digest's runner).
   - It needs that address signed in. Without it, it fails with "No mail account" and sends nothing.
 - **Sign-in listener**: `mail add` uses google-auth-oauthlib's one-shot redirect server. It binds `127.0.0.1` on a random port, serves one request, and is protected by OAuth `state` and PKCE rather than a token file (see `auth/browser_flow.py`). It runs only while the owner is signing in.
