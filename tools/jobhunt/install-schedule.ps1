@@ -5,7 +5,8 @@
 # The run times and days come from `jobhunt plan --json` (tools/jobhunt/config.toml),
 # or from a plan file the jobhunt CLI hands over: {"times": [...], "days": [...], "daily": bool}.
 # Runs as the current user, only while logged on, without elevation, so no admin
-# rights are needed. Missed runs (PC off or asleep) start when it's available.
+# rights are needed. Missed runs (PC off or asleep) start when it's available,
+# it wakes the PC for a run, and a failed start is retried.
 # Also copies browser-jobs.example.toml to tools/browser/browser-jobs.toml if
 # that local, gitignored config doesn't exist yet.
 #
@@ -25,6 +26,9 @@ $TaskName = 'Signal job applications'
 # MultipleInstances IgnoreNew plus run.ps1's lock make a run that's still going
 # skip the next trigger.
 $TimeLimit = New-TimeSpan -Hours 3
+# If the task fails to start, Task Scheduler retries this often, this many times.
+$RestartInterval = New-TimeSpan -Minutes 10
+$RestartCount = 3
 $DayNames = @{ mon = 'Monday'; tue = 'Tuesday'; wed = 'Wednesday'; thu = 'Thursday'; fri = 'Friday'; sat = 'Saturday'; sun = 'Sunday' }
 
 if ($Uninstall) {
@@ -95,8 +99,9 @@ $runScript = Join-Path $PSScriptRoot 'run.ps1'
 $action = New-ScheduledTaskAction -Execute 'conhost.exe' -WorkingDirectory $repoRoot `
     -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$runScript`""
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew `
-    -ExecutionTimeLimit $TimeLimit -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -MultipleInstances IgnoreNew `
+    -ExecutionTimeLimit $TimeLimit -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -RestartCount $RestartCount -RestartInterval $RestartInterval
 
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers -Principal $principal `
     -Settings $settings -Description 'Signal: one headless job-application run (tools/jobhunt/run.ps1).' -Force | Out-Null

@@ -15,10 +15,15 @@ $logs = @{
     ok = "$started`n2026-11-17T09:00:00 run ended with code 0"
     failed = "$started`n2026-11-17T09:00:00 run ended with code 1"
     noClaude = '2026-11-17T08:00:01 claude executable not found (PATH); exiting'
-    going = $started
+    # A run whose run.ps1 is this test's own (live) process.
+    going = "$started`n2026-11-17T08:00:01 run.ps1 pid $PID"
     spoofed = "$started`n2026-11-17T08:10:00 page said: stopped by the owner from the console`n2026-11-17T09:00:00 run ended with code 1"
     stopped = "$started`n2026-11-17T08:30:00 stopped by the owner from the console`n2026-11-17T08:30:02 run ended with code 1"
 }
+# A run killed by shutdown or logoff: its pid names a process that has exited.
+$exited = Start-Process (Get-Process -Id $PID).Path -ArgumentList '-NoProfile', '-Command', 'exit' -PassThru
+$exited.WaitForExit()
+$logs.killed = "$started`n2026-11-17T08:00:01 run.ps1 pid $($exited.Id)"
 
 function Invoke-Status([hashtable]$Files, [int]$AgeHours = 0) {
     # Writes the fixture logs (name -> body, aged by AgeHours) to a fresh folder and
@@ -50,6 +55,8 @@ Describe 'status.ps1' {
             expected = "1|the last run (2026-11-17 08:00) couldn't start" },
         @{ name = 'reads an old log with no end line as stopped'; files = @{ $newer = $logs.going }; age = 5
             expected = '1|the last run (2026-11-17 08:00) stopped without finishing' },
+        @{ name = 'reads a recent log whose run process is gone as stopped'; files = @{ $newer = $logs.killed }
+            expected = '1|the last run (2026-11-17 08:00) stopped without finishing' },
         @{ name = 'reads a recent log with no end line as going'; files = @{ $newer = $logs.going }
             expected = '0|a run is going (started 2026-11-17 08:00)' },
         @{ name = 'reads a run the owner stopped as fine, not failed'; files = @{ $newer = $logs.stopped }
@@ -68,7 +75,7 @@ Describe 'status.ps1' {
         $source = Get-Content $runScript -Raw
         foreach ($text in @('dry run: not starting claude', 'lock held by another run',
                 'claude executable not found', "couldn't open the lock file", "couldn't read jobhunt's settings",
-                'paused: not starting claude', 'run ended with code')) {
+                'paused: not starting claude', 'run ended with code', 'run.ps1 pid')) {
             $source.Contains($text) | Should Be $true
         }
     }

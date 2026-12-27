@@ -20,6 +20,7 @@ $ErrorActionPreference = 'Stop'
 $SkipPatterns = @('dry run: not starting claude', 'lock held by another run', 'paused: not starting claude')
 $StartFailPatterns = @('claude executable not found', "couldn't open the lock file", "couldn't read jobhunt's settings")
 $EndPattern = 'run ended with code (-?\d+)'
+$PidPattern = 'run\.ps1 pid (\d+)'
 # stop.ps1 writes this before it kills the run; the run's own end line follows.
 # Anchored to its own line: claude's output is copied into the log too.
 $StopPattern = '(?m)^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2} stopped by the owner from the console\r?$'
@@ -49,6 +50,17 @@ function Get-RunTime([string]$Name) {
     return $Name
 }
 
+function Test-RunGone([string]$Text, [datetime]$LogCreated) {
+    # True when the log names run.ps1's pid and no process with that pid
+    # started before the log (a later one is a reused pid). A process we can't
+    # inspect (SYSTEM, another user, elevated) has a null StartTime; run.ps1 runs
+    # as the owner, so that is a reused pid too. Older logs with no pid line
+    # return false and fall back to the age check.
+    if ($Text -notmatch $PidPattern) { return $false }
+    $proc = Get-Process -Id ([int]$Matches[1]) -ErrorAction SilentlyContinue
+    return (-not $proc) -or (-not $proc.StartTime) -or ($proc.StartTime -gt $LogCreated)
+}
+
 $logs = @()
 if (Test-Path $LogDir) {
     # Names are timestamps, so a reverse name sort is newest first.
@@ -70,8 +82,9 @@ foreach ($log in $logs) {
         Write-Summary "the last run ($when) ended with code $code" $fix
         exit 1
     }
-    # No end line: run.ps1 writes it when the run stops, unless the run was killed.
-    if ($log.LastWriteTime -lt (Get-Date).AddHours(-$MaxRunHours)) {
+    # No end line: run.ps1 writes it when the run stops, unless the run was
+    # killed (shutdown, logoff): its process is gone, or the log is too old.
+    if ((Test-RunGone $text $log.CreationTime) -or $log.LastWriteTime -lt (Get-Date).AddHours(-$MaxRunHours)) {
         Write-Summary "the last run ($when) stopped without finishing" $fix
         exit 1
     }

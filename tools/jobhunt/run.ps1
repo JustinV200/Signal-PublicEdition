@@ -36,6 +36,8 @@ $RunTimeoutMs = 165 * 60 * 1000
 # (165 min + 2 min) stays under the 3 h limit.
 $ContextTimeoutMs = 5 * 60 * 1000
 $AfterSyncTimeoutMs = 2 * 60 * 1000
+# Each job-notices call (before and after the run); kept short so a run still ends inside the task's limit.
+$NoticesTimeoutMs = 6 * 60 * 1000
 # Same code as GNU timeout, so a timed-out run reads as one in the log.
 $TimeoutExitCode = 124
 # Win32 ERROR_SHARING_VIOLATION: another process holds the file open.
@@ -159,6 +161,28 @@ function Stop-ProcessTree([int]$ProcessId) {
     cmd.exe /c "taskkill.exe /T /F /PID $ProcessId 2>&1" | ForEach-Object { Write-Log "$_" }
 }
 
+function Send-Notices {
+    # Emails the owner through tools/job-notices: employer replies with prep notes,
+    # standout jobs, rundowns and weekly totals. Best effort: a failure or timeout is
+    # logged (the tool also puts it in the brief) and never affects the run.
+    $outPath = Join-Path $LogDir "$stamp.notices.tmp"
+    $errPath = Join-Path $LogDir "$stamp.notices-err.tmp"
+    try {
+        $proc = Start-Process -FilePath 'uv' -ArgumentList 'run --project tools/job-notices --frozen --no-dev job-notices' `
+            -WorkingDirectory $RepoRoot -NoNewWindow -PassThru -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+        $null = $proc.Handle
+        if ($proc.WaitForExit($NoticesTimeoutMs)) { Write-Log "job-notices exited $($proc.ExitCode)" }
+        else {
+            Write-Log "job-notices passed $($NoticesTimeoutMs / 60000) min; killing it"
+            Stop-ProcessTree $proc.Id
+        }
+        foreach ($path in @($outPath, $errPath)) {
+            Get-Content $path | ForEach-Object { Write-Log "job-notices: $_" }
+            Remove-Item $path
+        }
+    } catch { Write-Log "job-notices failed: $($_.Exception.Message)" }
+}
+
 function Invoke-Claude([string]$Claude, [string[]]$ClaudeArgs) {
     # Runs claude with output to side files, waits up to $RunTimeoutMs, kills
     # the whole tree (MCP servers, browser tool, Edge) on timeout. Returns the
@@ -208,6 +232,9 @@ try {
 }
 
 try {
+    # A shutdown, logoff or Task Scheduler kill ends this process with no
+    # finally, so no end line: status.ps1 checks this pid to spot that soon.
+    Write-Log "run.ps1 pid $PID"
     $claude = Find-Claude
     if (-not $claude) {
         Write-Log 'claude executable not found (PATH, %APPDATA%\npm, ~\.local\bin, VS Code extension); exiting'
@@ -235,6 +262,7 @@ try {
     # Stays 1 if Invoke-Claude throws (e.g. claude couldn't start).
     $code = 1
     try {
+        Send-Notices
         Stop-JobsEdge
         $code = Invoke-Claude $claude $claudeArgs
     } finally {
@@ -243,6 +271,7 @@ try {
         # After the end line, so a slow sync can't make the run look unfinished; new
         # questions reach Home even when the run timed out or crashed.
         Sync-Questions $AfterSyncTimeoutMs
+        Send-Notices
     }
     exit $code
 } finally {
