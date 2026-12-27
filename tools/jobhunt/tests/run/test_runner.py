@@ -30,6 +30,7 @@ def service(tmp_paths, applicant, monkeypatch):
     monkeypatch.setattr(runner, "wait_for_desktop", lambda *_: {"WAYLAND_DISPLAY": "w"})
     monkeypatch.setattr(runner, "readable_vault", lambda _f: None)
     monkeypatch.setattr(runner, "past_list_words", lambda _r: None)
+    monkeypatch.setattr(runner, "send_notices", lambda _r, _e, write: write("notices sent"))
     old = signal.getsignal(signal.SIGTERM)
     yield tmp_paths, stand_in
     signal.signal(signal.SIGTERM, old)
@@ -52,8 +53,9 @@ def test_a_clean_run_logs_in_order(service):
     starts.append("args: -p Read AGENTS.md, then ")
     assert [x.startswith(s) for x, s in zip(lines, starts, strict=False)] == [True] * 4
     assert ".runbook.md" in lines[3]
-    assert lines[4:6] == ["stand-in ran", "run ended with code 0"]
-    assert lines[6].startswith("questions sync: ")
+    assert lines[4:7] == ["notices sent", "stand-in ran", "run ended with code 0"]
+    assert lines[7].startswith("questions sync: ")
+    assert lines[8] == "notices sent"
     copy = next((tmp_paths / "logs").glob("*.runbook.md")).read_text("utf-8")
     assert "jobhunt account" in copy and "account.ps1`." not in copy
 

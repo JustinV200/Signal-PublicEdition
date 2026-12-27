@@ -25,6 +25,7 @@ from jobhunt_tool.run.claude import find_claude, run_claude
 from jobhunt_tool.run.desktop import wait_for_desktop
 from jobhunt_tool.run.lock import take_run_lock
 from jobhunt_tool.run.log_lines import NOT_STARTED
+from jobhunt_tool.run.notices import send_notices
 from jobhunt_tool.run.past_list import past_list_words
 from jobhunt_tool.run.run_log import RunLog, new_log
 from jobhunt_tool.run.runbook import write_runbook_copy
@@ -176,6 +177,7 @@ def _run_claude_to_the_end(log: RunLog, argv: list[str], desktop: dict[str, str]
     local_bin = str(Path.home() / ".local" / "bin")
     env = {**os.environ, **desktop}
     env["PATH"] = os.pathsep.join(p for p in (env.get("PATH"), local_bin) if p)
+    send_notices(paths.REPO_ROOT, env, log.write)
     code = 1  # stays 1 if claude couldn't start
     try:
         code = run_claude(argv, paths.REPO_ROOT, env, log.path)
@@ -184,6 +186,7 @@ def _run_claude_to_the_end(log: RunLog, argv: list[str], desktop: dict[str, str]
     log.end(code)
     # After the end line, so a slow sync can't make the run look unfinished.
     _report_and_sync(log)
+    send_notices(paths.REPO_ROOT, env, log.write)
     return code
 
 

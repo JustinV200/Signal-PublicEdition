@@ -177,6 +177,8 @@ git checkout upstream/main -- tools/mail/src/mail_tool/service/self_send.py tool
 
 Then save your address again with `.\setup.cmd step mail email` (Linux: `./setup.sh step mail email`).
 
+If you set up the job hunt before December 27, 2026, your runbook is still the old copy, and it keeps working. The new job emails and preferred jobs stay off until you turn them on: [job-notices](tools/job-notices/README.md#turning-it-on-after-an-update) has the steps.
+
 If you use voice from your phone, add `owner_login` under `[phone]` in `tools/audiohub/audiohub.toml` after updating. The page refuses your phone through Tailscale until you do. [PHONE.md](tools/audiohub/PHONE.md) says where to find your login.
 
 If you built the Android app, delete the old `tools/glasses` folder after updating. It's now `tools/phone-app`, so move your signing key there first if you kept it in the old folder.

@@ -126,10 +126,61 @@
       "type": "int",
       "level": "basic",
       "description": "Draft a digest email after this many new applications",
-      "hint": "a whole number, e.g. 10",
-      "min": 1,
+      "hint": "a whole number, e.g. 10; 0 turns it off",
+      "min": 0,
       "max": 500,
       "unit": "applications"
+    },
+    {
+      "key": "Preferred jobs in priority order",
+      "file": "life/areas/job-search/runbook.md",
+      "type": "list",
+      "level": "basic",
+      "description": "The kinds of jobs you want most; runs look for, rank and apply to these first",
+      "hint": "plain words, comma-separated, most wanted first, e.g. AI/ML, automotive software, security clearance; or none"
+    },
+    {
+      "key": "High pay from",
+      "file": "life/areas/job-search/runbook.md",
+      "type": "int",
+      "level": "basic",
+      "description": "Email me a preferred job paying at least this much when a run can't complete it",
+      "hint": "a yearly figure in whole dollars, e.g. 120000",
+      "min": 0
+    },
+    {
+      "key": "Top places",
+      "file": "life/areas/job-search/runbook.md",
+      "type": "int",
+      "level": "basic",
+      "description": "How many of your places, from the first, are fine at any pay; anywhere else must list at least your high pay",
+      "hint": "a whole number, e.g. 2; 0 turns the rule off",
+      "min": 0
+    },
+    {
+      "key": "Rundown email every N days",
+      "file": "life/areas/job-search/runbook.md",
+      "type": "int",
+      "level": "basic",
+      "description": "Email a list of what was applied to, and what's waiting on you, this often",
+      "hint": "a whole number of days, e.g. 3; 0 turns it off",
+      "min": 0
+    },
+    {
+      "key": "Weekly total email",
+      "file": "life/areas/job-search/runbook.md",
+      "type": "bool",
+      "level": "basic",
+      "description": "Email the week's number of applications on Sunday evening",
+      "hint": "yes or no"
+    },
+    {
+      "key": "Employer reply emails",
+      "file": "life/areas/job-search/runbook.md",
+      "type": "bool",
+      "level": "basic",
+      "description": "Email me what each employer reply wants and how to prep for it",
+      "hint": "yes or no. A Claude run with no tools reads new mail in the inbox you apply with"
     },
     {
       "key": "Stop after jobs attempted",
